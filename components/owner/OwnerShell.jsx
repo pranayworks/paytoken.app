@@ -23,9 +23,8 @@ export default function OwnerShell({ shop, page, actions, children }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const [lang, setLang] = useState("en");
-  useEffect(() => { try { setLang(localStorage.getItem("pt_owner_lang") === "te" ? "te" : "en"); } catch {} }, []);
-  const switchLang = () => {
-    const next = lang === "te" ? "en" : "te";
+  useEffect(() => { try { const v = localStorage.getItem("pt_owner_lang"); setLang(v === "te" || v === "hi" ? v : "en"); } catch {} }, []);
+  const switchLang = (next) => {
     setLang(next);
     try { localStorage.setItem("pt_owner_lang", next); } catch {}
   };
@@ -56,7 +55,11 @@ export default function OwnerShell({ shop, page, actions, children }) {
             })}
           </nav>
           <div className="ad-side-foot">
-            <button type="button" className="ad-nav-item" onClick={switchLang}><Languages size={18} strokeWidth={1.8} /> {w.language}</button>
+            <label className="ad-nav-item own-lang"><Languages size={18} strokeWidth={1.8} aria-hidden="true" />
+              <select value={lang} onChange={(e) => switchLang(e.target.value)} aria-label={w.language}>
+                <option value="en">English</option><option value="te">తెలుగు</option><option value="hi">हिंदी</option>
+              </select>
+            </label>
             <a href={`/s/${shop.id}`} target="_blank" rel="noreferrer" className="ad-nav-item"><ExternalLink size={18} strokeWidth={1.8} /> {w.customerMenu}</a>
             <Link href="/dashboard" className="ad-nav-item"><Store size={18} strokeWidth={1.8} /> {w.myShops}</Link>
             <button type="button" className="ad-nav-item" onClick={() => supabaseBrowser().auth.signOut()}><LogOut size={18} strokeWidth={1.8} /> {w.signOut}</button>

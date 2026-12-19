@@ -46,7 +46,7 @@ export default function PlanCards({ plans }) {
           );
         })}
       </div>
-      <p className="muted plan-note">Prices are per shop. Cancel any time; yearly plans are paid in advance. See our <a href="/refund-policy">refund policy</a>.</p>
+      <p className="muted plan-note">Prices are per shop, per month. Cancel any time{hasYearly ? "; yearly plans are paid in advance" : ""}. See our <a href="/refund-policy">refund policy</a>.</p>
     </>
   );
 }

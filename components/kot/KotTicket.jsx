@@ -4,13 +4,15 @@ import { indiaTime, rupees } from "@/lib/format";
 import { handOver } from "@/components/kot/TokenMatch";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import { slotLabel, isOnTheWay } from "@/lib/schedule";
-import { useTr } from "@/components/owner/OwnerShell";
+import { useTr, useOwnerText } from "@/components/owner/OwnerShell";
+import { translateServer } from "@/lib/ownerTe";
 
 // One order on the KOT screen.
 // Online orders: Ready -> Hand over.
 // Cash orders:   Ready -> Cash received -> Hand over (hand over is locked until cash is collected).
 export default function KotTicket({ order, shopId, onPrint, onDone }) {
   const tr = useTr();
+  const { lang } = useOwnerText();
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const ready = !!order.ready_at;
@@ -68,7 +70,7 @@ export default function KotTicket({ order, shopId, onPrint, onDone }) {
           </li>
         ))}
       </ul>
-      {msg && <p className={msg === tr("Cash received. You can hand it over now.") ? "okmsg" : "err"} style={{ margin: 0 }}>{msg}</p>}
+      {msg && <p className={msg === tr("Cash received. You can hand it over now.") ? "okmsg" : "err"} style={{ margin: 0 }}>{translateServer(lang, msg)}</p>}
       <div className="kot-actions">
         {onPrint && <button className="btn-soft" onClick={() => onPrint(order)} aria-label={`Print KOT for token ${order.token}`}>{tr("Print")}</button>}
         {!ready && <button className="btn-tur" disabled={busy} onClick={() => rpc("mark_ready")}>{tr("Ready")}</button>}

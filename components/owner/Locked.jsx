@@ -23,7 +23,7 @@ export function YourPlan({ shop }) {
   const tr = useTr();
   const locked = FEATURE_KEYS.filter((k) => !hasFeature(shop, k));
   const wa = upgradeLink(shop, "");
-  const line = autopayLine(shop);
+  const line = autopayLine(shop, tr);
   return (
     <div className="card your-plan">
       <div className="row" style={{ justifyContent: "space-between" }}>

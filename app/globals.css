@@ -762,3 +762,5 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
   .pt-loader-logo, .pt-loader-logo rect, .pt-loader-ring { animation: none; }
   .pt-loader-bar span { animation-duration: 2.4s; }
 }
+.own-lang select { background: transparent; color: inherit; border: 0; font: inherit; padding: 0; min-height: 0; cursor: pointer; flex: 1; }
+.own-lang select option { color: #111; }

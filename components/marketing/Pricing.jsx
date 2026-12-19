@@ -29,7 +29,7 @@ export default async function Pricing() {
     <section className="mk-sec mk-alt" id="pricing">
       <div className="wrap">
         <h2>Simple monthly plans</h2>
-        <p className="sub">Pay monthly, or yearly and save. No hidden charges. Every plan starts with a free demo at your shop.</p>
+        <p className="sub">One simple monthly price per shop. No hidden charges. Every plan starts with a free demo at your shop.</p>
         {founding && left !== null && (
           <div className={`mk-founding${left === 0 ? " full" : ""}`} role="status">
             {left > 0 ? (
