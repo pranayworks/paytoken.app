@@ -18,6 +18,7 @@ import { sendRenewal } from "@/lib/renewalSend";
 import { getPlans } from "@/lib/plansData";
 import { FEATURE_KEYS, FEATURES, cleanFeatures } from "@/lib/features";
 import { getGateway, isTeamOwner, maskId } from "@/lib/shopGateway";
+import { isDeletedShop } from "@/lib/deletedShop";
 
 export const dynamic = "force-dynamic";
 const fail = (message, status = 400) => NextResponse.json({ error: message }, { status });
@@ -124,6 +125,7 @@ export async function POST(req) {
   if (!isUuid(b.shopId)) return fail("Invalid shop");
   const { data: shop } = await selectCompat((c) => db.from("shops").select(c).eq("id", b.shopId).maybeSingle(), COLS, NEW_SHOP_COLS);
   if (!shop) return fail("Shop not found", 404);
+  if (isDeletedShop(shop)) return fail("This shop's data was deleted. It's kept only for its invoices and agreement, and can't be changed.", 409);
   const log = (action, details = "") => logActivity(db, actor, { action, type: "client", id: shop.id, name: shop.name, details });
   const update = async (patch, ok = {}, logAs = "", logDetails = "") => {
     // Plan details added by later database updates are skipped (not fatal) if that update hasn't been run yet.

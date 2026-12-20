@@ -34,3 +34,19 @@ test("refused: shop owners, a wrong name, or a shop still on AutoPay", async () 
   assert.equal((await post({ shopId: SHOP, confirm: "Ravi Tea Point" })).status, 409);
   assert.equal(called, null, "nothing deleted");
 });
+
+test("after deleting, the old name is kept in the note for searching, and the shop can't be changed or resumed", async () => {
+  const shop = db.shops[0];
+  const name = shop.name;
+  fakeRpc.admin_purge_shop = () => { Object.assign(shop, { name: "Deleted shop", suspended: true, admin_note: "Data deleted on 20 Dec 2026" }); return { data: { orders: 1, items: 1 }, error: null }; };
+  const r = await post({ shopId: shop.id, confirm: name });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.match(shop.admin_note, new RegExp(`^Data deleted on .+ · was "${name}"$`));
+  const { isDeletedShop, deletedWas } = await import("../../lib/deletedShop.js");
+  assert.equal(isDeletedShop(shop), true);
+  assert.equal(deletedWas(shop), name);
+  const clients = await import("../../app/api/admin/clients/route.js");
+  const res = await clients.POST(new Request("https://x.test/api/admin/clients", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer admin-token" }, body: JSON.stringify({ action: "resume", shopId: shop.id }) }));
+  assert.equal(res.status, 409);
+  assert.equal(shop.suspended, true);
+});

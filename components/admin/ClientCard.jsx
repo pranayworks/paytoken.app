@@ -13,16 +13,17 @@ import { daysLeft, renewalMessage, checkInMessage, idleDays, invoiceNo, whenText
 import { PAYMENT_KINDS, planOf, planPrice } from "@/lib/plans";
 import PlanPicker from "./PlanPicker";
 import { FEATURES, FEATURE_KEYS } from "@/lib/features";
+import { isDeletedShop, deletedWas } from "@/lib/deletedShop";
 
 const fmtDate = (d) => (d ? new Date(`${d}T12:00:00+05:30`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—");
 export const STATE = {
-  paused: ["Paused", "gray"], overdue: ["Overdue", "red"], due: ["Renews soon", "amber"], active: ["Active", "green"], none: ["No plan date", "gray"],
+  paused: ["Paused", "gray"], overdue: ["Overdue", "red"], due: ["Renews soon", "amber"], active: ["Active", "green"], none: ["No plan date", "gray"], deleted: ["Data deleted", "gray"],
 };
-export const clientState = (c) => (c.suspended ? "paused" : planState(c.paid_until));
+export const clientState = (c) => (isDeletedShop(c) ? "deleted" : c.suspended ? "paused" : planState(c.paid_until));
 
 // "Not using": a running client with no real QR order for 3+ days (or none at all after its first 3 days).
 export function idleInfo(c) {
-  if (c.suspended || !c.usage) return null;
+  if (c.suspended || !c.usage || isDeletedShop(c)) return null;
   const idle = idleDays(c.usage.last_order_at);
   const ageDays = (Date.now() - Date.parse(c.created_at)) / 86400000;
   if (idle === null) return ageDays >= 3 ? { days: null } : null;
@@ -98,6 +99,41 @@ export default function ClientCard({ c, api, reload, cashfree, cashfreeEnv = "sa
   const idle = idleInfo(c);
 
   const [label, tone] = STATE[state];
+  const paymentsTable = panel === "history" && (
+    <div className="ad-sub-panel" style={{ padding: 0 }}>
+      <table className="ad-table"><thead><tr><th>Invoice</th><th>Date</th><th>Method</th><th>Note</th><th className="num">Amount</th><th></th></tr></thead>
+        <tbody>{c.payments.map((p) => (
+          <tr key={p.id}><td>{p.invoice_seq ? invoiceNo(p) : "—"}</td><td>{fmtDate(p.paid_on)}</td><td>{PAYMENT_KINDS[p.kind] || "Plan"} · {p.method}</td><td className="ad-muted">{p.note || "—"}</td><td className="num">{rupees(p.amount)}</td>
+            <td><span className="ad-actions" style={{ flexWrap: "nowrap" }}>
+              <button className="ad-btn small" onClick={() => invoice(p, false)} aria-label={`Download invoice for ${fmtDate(p.paid_on)}`}><FileText size={14} /> PDF</button>
+              <button className="ad-btn small whatsapp" onClick={() => invoice(p, true)} aria-label={`Share invoice for ${fmtDate(p.paid_on)}`}><Share2 size={14} /> Share</button>
+            </span></td></tr>
+        ))}</tbody></table>
+    </div>
+  );
+
+  // Data deleted: a small record only (invoices and the signed agreement must be kept). Nothing can be changed.
+  if (state === "deleted") {
+    const was = deletedWas(c);
+    return (
+      <div className="ad-row ad-row-deleted">
+        <div className="ad-row-head">
+          <div>
+            <div className="ad-row-title"><Trash2 size={15} /> {was ? `${was} (deleted)` : "Deleted shop"}</div>
+            <div className="ad-row-sub">{(c.admin_note || "").replace(/ · was ".*"$/, "")} · {c.payments.length ? `${c.payments.length} invoice${c.payments.length === 1 ? "" : "s"} kept (${rupees(c.total_paid)})` : "no invoices"}{c.agreement ? " · agreement kept" : ""}</div>
+          </div>
+          <Badge tone={tone}>{label}</Badge>
+        </div>
+        <div className="ad-actions">
+          {c.payments.length > 0 && <button className="ad-btn small" onClick={() => toggle("history")}>{panel === "history" ? <ChevronUp size={14} /> : <ChevronDown size={14} />} Payments &amp; invoices ({c.payments.length})</button>}
+          <button className="ad-btn small" onClick={() => toggle("log")}><History size={14} /> History</button>
+        </div>
+        {panel === "log" && <ClientLog id={c.id} />}
+        {paymentsTable}
+      </div>
+    );
+  }
+
   return (
     <div className="ad-row">
       <div className="ad-row-head">
@@ -164,18 +200,7 @@ export default function ClientCard({ c, api, reload, cashfree, cashfreeEnv = "sa
       {panel === "edit" && <EditPanel c={c} act={act} busy={busy} close={() => setPanel("")} plans={plans} cashfreeEnv={cashfreeEnv} />}
       {panel === "bank" && <BankPanel c={c} act={act} busy={busy} cashfree={cashfree} />}
       {panel === "autopay" && <AutopayPanel c={c} act={act} busy={busy} cashfree={cashfree} base={base} notify={notify} />}
-      {panel === "history" && (
-        <div className="ad-sub-panel" style={{ padding: 0 }}>
-          <table className="ad-table"><thead><tr><th>Invoice</th><th>Date</th><th>Method</th><th>Note</th><th className="num">Amount</th><th></th></tr></thead>
-            <tbody>{c.payments.map((p) => (
-              <tr key={p.id}><td>{p.invoice_seq ? invoiceNo(p) : "—"}</td><td>{fmtDate(p.paid_on)}</td><td>{PAYMENT_KINDS[p.kind] || "Plan"} · {p.method}</td><td className="ad-muted">{p.note || "—"}</td><td className="num">{rupees(p.amount)}</td>
-                <td><span className="ad-actions" style={{ flexWrap: "nowrap" }}>
-                  <button className="ad-btn small" onClick={() => invoice(p, false)} aria-label={`Download invoice for ${fmtDate(p.paid_on)}`}><FileText size={14} /> PDF</button>
-                  <button className="ad-btn small whatsapp" onClick={() => invoice(p, true)} aria-label={`Share invoice for ${fmtDate(p.paid_on)}`}><Share2 size={14} /> Share</button>
-                </span></td></tr>
-            ))}</tbody></table>
-        </div>
-      )}
+      {paymentsTable}
     </div>
   );
 }

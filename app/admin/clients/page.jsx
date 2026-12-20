@@ -12,7 +12,9 @@ import { typeLabel } from "@/lib/businessTypes";
 import { downloadCsv } from "@/lib/csv";
 import { monthlyValue } from "@/lib/plans";
 
-const FILTERS = [["all", "All"], ["overdue", "Overdue"], ["due", "Renews soon"], ["idle", "Not using"], ["active", "Active"], ["paused", "Paused"], ["none", "No plan date"]];
+// "All" leaves out deleted shops; they have their own filter.
+const FILTERS = [["all", "All"], ["active", "Active"], ["due", "Renews soon"], ["overdue", "Overdue"], ["idle", "Not using"], ["paused", "Paused"], ["none", "No plan date"],
+  ["live", "Live payments"], ["test", "Test payments"], ["paydown", "Payments down"], ["deleted", "Deleted"]];
 
 // Every client shop: plan, payments, pause/resume, login links and payout accounts.
 export default function ClientsPage() {
@@ -48,15 +50,26 @@ export default function ClientsPage() {
     setMsg(r.ok ? { tone: "ok", text: "Easy Split is turning on in test mode. Wait a few minutes, then add a shop's payout account." } : { tone: "error", text: r.error || "Could not turn on Easy Split." });
   };
 
-  const clients = data?.clients || [];
-  const is = (c, k) => (k === "idle" ? !!idleInfo(c) : clientState(c) === k);
-  const count = (k) => clients.filter((c) => is(c, k)).length;
-  const shown = clients
-    .filter((c) => filter === "all" || is(c, filter))
+  const everyone = data?.clients || [];
+  const clients = everyone.filter((c) => clientState(c) !== "deleted"); // stats and "All" count only real shops
+  const is = (c, k) => {
+    const st = clientState(c);
+    if (k === "deleted") return st === "deleted";
+    if (st === "deleted") return false;
+    if (k === "all") return true;
+    if (k === "idle") return !!idleInfo(c);
+    if (k === "live") return c.payment_mode === "cashfree";
+    if (k === "test") return c.payment_mode !== "cashfree";
+    if (k === "paydown") return c.gateway?.status === "down";
+    return st === k;
+  };
+  const count = (k) => everyone.filter((c) => is(c, k)).length;
+  const shown = everyone
+    .filter((c) => is(c, filter))
     .filter((c) => !payFor || c.id === payFor)
-    .filter((c) => !q || `${c.name} ${c.area} ${c.owner_email} ${c.owner_phone} ${c.slug}`.toLowerCase().includes(q.toLowerCase()));
+    .filter((c) => !q || `${c.name} ${c.area} ${c.owner_email} ${c.owner_phone} ${c.slug} ${c.admin_note || ""}`.toLowerCase().includes(q.toLowerCase()));
   const monthly = clients.filter((c) => ["active", "due"].includes(clientState(c))).reduce((n, c) => n + monthlyValue(c.plan_amount, c.billing_cycle), 0);
-  const received = clients.reduce((n, c) => n + c.total_paid, 0);
+  const received = everyone.reduce((n, c) => n + c.total_paid, 0); // money from deleted shops was still received
 
   const exportCsv = () => downloadCsv(`paytoken-clients-${data.today}.csv`, [
     ["name", "Shop"], [(c) => typeLabel(c.business_type), "Type"], ["area", "Area"], ["owner_email", "Owner email"], ["owner_phone", "Owner phone"],
@@ -96,7 +109,7 @@ export default function ClientsPage() {
           <div className="ad-toolbar">
             <label className="ad-search"><Search size={16} /><input type="search" placeholder="Search shop, area, email, phone or link" value={q} onChange={(e) => setQ(e.target.value)} /></label>
             <div className="ad-seg" role="group" aria-label="Filter">
-              {FILTERS.map(([k, l]) => <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>{l} ({k === "all" ? clients.length : count(k)})</button>)}
+              {FILTERS.filter(([k]) => ["all", "active"].includes(k) || count(k) > 0 || filter === k).map(([k, l]) => <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>{l} ({count(k)})</button>)}
             </div>
           </div>
           <Panel title={`${shown.length} client${shown.length === 1 ? "" : "s"}`} icon={Store}>
