@@ -3,6 +3,8 @@ import { withSentryConfig } from "@sentry/nextjs/config";
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // Which version of the site this build is (Vercel's commit id). Open screens compare it with /api/version to know when to refresh.
+  env: { NEXT_PUBLIC_BUILD_ID: process.env.VERCEL_GIT_COMMIT_SHA || "dev" },
 };
 
 // Sends errors to Sentry. Source maps upload only when SENTRY_AUTH_TOKEN is set in Vercel (optional).

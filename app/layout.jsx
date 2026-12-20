@@ -1,4 +1,5 @@
 import "./globals.css";
+import UpdateWatcher from "@/components/UpdateWatcher";
 import AuthLinkCatcher from "@/components/site/AuthLinkCatcher";
 
 const SITE = (process.env.NEXT_PUBLIC_SITE_URL || "https://paytoken-app.vercel.app").replace(/\/+$/, "");
@@ -23,7 +24,7 @@ export default function RootLayout({ children }) {
           rel="stylesheet"
         />
       </head>
-      <body><AuthLinkCatcher />{children}</body>
+      <body><AuthLinkCatcher />{children}<UpdateWatcher /></body>
     </html>
   );
 }
