@@ -24,7 +24,10 @@ const fmt = (d) => (d ? new Date(`${d}T12:00:00+05:30`).toLocaleDateString("en-I
 // Paying switches a paused shop back on by itself.
 export default function PlanNotice({ shop, reload }) {
   const tr = useTr();
-  const state = planState(shop.paid_until);
+  const raw = planState(shop.paid_until);
+  // Owners hear about renewal only from 3 days before the end (the team sees "Renews soon" earlier).
+  const daysLeft = shop.paid_until ? Math.round((new Date(`${shop.paid_until}T12:00:00+05:30`) - new Date(new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) + "T12:00:00+05:30")) / 86400000) : null;
+  const state = raw === "due" && daysLeft !== null && daysLeft > 3 ? "active" : raw;
   const date = fmt(shop.paid_until);
   const wa = whatsappSalesLink(`Hi Paytoken, this is ${shop.name}. I'd like to renew my plan.`);
   const amount = Number(shop.plan_amount) || 0;

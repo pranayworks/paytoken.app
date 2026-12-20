@@ -107,3 +107,62 @@ test("only the owner can pay; no plan price = no payment; too many tries are slo
   for (let i = 0; i < 5; i++) assert.equal((await pay()).status, 200);
   assert.equal((await pay()).status, 429);
 });
+
+test("plan emails to the owner: 3 days before, the day after the end, and when paused, each only once", async () => {
+  process.env.GOOGLE_SCRIPT_URL = "https://script.google.test/exec";
+  process.env.GOOGLE_SCRIPT_SECRET = "s3cret";
+  const { authUsers } = await import("./fakeDb.mjs");
+  authUsers.push({ id: "owner-1", email: "ravi@example.com" });
+  const sent = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => { if (String(url).startsWith("https://script.google.test")) { sent.push(JSON.parse(init.body)); return new Response('{"ok":true}'); } return realFetch(url, init); };
+  try {
+    const s = db.shops[0];
+    s.paid_until = addDays(today, 5); // 5 days left: too early
+    await cron();
+    assert.equal(sent.filter((x) => x.action === "email" && x.to === "ravi@example.com").length, 0);
+    s.paid_until = addDays(today, 3);
+    await cron();
+    await cron(); // same day again: no second email
+    let mine = sent.filter((x) => x.to === "ravi@example.com");
+    assert.equal(mine.length, 1);
+    assert.match(mine[0].subject, /renews on/);
+    assert.equal(mine[0].secret, "s3cret");
+    s.paid_until = addDays(today, -1);
+    await cron();
+    mine = sent.filter((x) => x.to === "ravi@example.com");
+    assert.equal(mine.length, 2);
+    assert.match(mine[1].subject, /ended/);
+    s.paid_until = addDays(today, -4);
+    s.owner_notice_for = s.paid_until; s.owner_notice_stage = "ended";
+    await cron();
+    mine = sent.filter((x) => x.to === "ravi@example.com");
+    assert.match(mine.at(-1).subject, /paused/);
+    assert.ok(sent.some((x) => x.to === "team" && /paused for an unpaid plan/.test(x.subject)), "you get the pause email from your Gmail");
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.GOOGLE_SCRIPT_URL; delete process.env.GOOGLE_SCRIPT_SECRET;
+  }
+});
+
+test("every payment is written to your sheet: Pay now, with the shop, amount and plan dates", async () => {
+  process.env.GOOGLE_SCRIPT_URL = "https://script.google.test/exec";
+  process.env.GOOGLE_SCRIPT_SECRET = "s3cret";
+  const sent = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => { sent.push(JSON.parse(init.body)); return new Response('{"ok":true}'); };
+  try {
+    const r = await pay();
+    globalThis.cashfreeStatus[r.json.paymentId] = { status: "PAID", amount: 2000, ref: "901" };
+    await check(r.json.paymentId);
+    const row = sent.find((x) => x.action === "payment");
+    assert.ok(row, "sent to the sheet");
+    assert.equal(row.payment.shop, "Ravi Tea");
+    assert.equal(row.payment.amount, 2000);
+    assert.equal(row.payment.ref, "CF-901");
+    assert.ok(row.payment.to > today);
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.GOOGLE_SCRIPT_URL; delete process.env.GOOGLE_SCRIPT_SECRET;
+  }
+});

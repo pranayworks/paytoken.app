@@ -13,6 +13,8 @@ import { recheck, isTeamOwner } from "@/lib/shopGateway";
 import { graceDays } from "@/lib/planPay";
 import { isDeletedShop } from "@/lib/deletedShop";
 import { teamEmail } from "@/lib/teamEmail";
+import { scriptConfigured, scriptEmail } from "@/lib/googleScript";
+import { planEmail } from "@/lib/ownerEmail";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -30,7 +32,7 @@ export async function GET(req) {
   const db = supabaseAdmin();
   const today = indiaToday();
   const { data, error } = await selectCompat((c) => db.from("shops").select(c).not("paid_until", "is", null).limit(5000),
-    "id, name, area, owner_id, owner_phone, plan_name, plan_amount, paid_until, suspended, renewal_reminded_for, autopay_status, admin_note", ["autopay_status"]);
+    "id, name, area, owner_id, owner_phone, plan_name, plan_amount, paid_until, suspended, renewal_reminded_for, autopay_status, admin_note, auto_paused_at, owner_notice_for, owner_notice_stage", ["autopay_status", "auto_paused_at", "owner_notice_for", "owner_notice_stage"]);
   // Before the database update is run, don't send anything: we couldn't remember who was already reminded.
   if (error) return NextResponse.json({ error: missingColumn(error) ? "Run the database update first" : "Could not load clients" }, { status: 500 });
 
@@ -53,29 +55,21 @@ export async function GET(req) {
     }
   }
 
-  if (due.length && process.env.RESEND_API_KEY && process.env.LEAD_NOTIFY_EMAIL) {
+  if (due.length) {
     const site = (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/+$/, "");
     const rows = due.map((s) => `<tr>
       <td style="padding:8px 10px;border-bottom:1px solid #eee"><strong>${esc(s.name)}</strong><br><span style="color:#777">${esc(s.area || "")}</span></td>
       <td style="padding:8px 10px;border-bottom:1px solid #eee;color:${s.days_left < 0 ? "#b91c1c" : "#92400e"}">${esc(whenText(s.days_left))}<br><span style="color:#777">${esc(niceDate(s.paid_until))}</span></td>
       <td style="padding:8px 10px;border-bottom:1px solid #eee">${s.plan_amount ? `₹${Number(s.plan_amount).toLocaleString("en-IN")}` : "—"}</td>
       <td style="padding:8px 10px;border-bottom:1px solid #eee">${s.autoSent ? "✅ WhatsApp sent today" : s.reminded ? "Reminded earlier" : "⚠️ Not reminded yet"}</td></tr>`).join("");
-    try {
-      const res = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json", "Idempotency-Key": `renewals-${today}` },
-        body: JSON.stringify({
-          from: process.env.LEAD_FROM_EMAIL || "Paytoken <onboarding@resend.dev>",
-          to: [process.env.LEAD_NOTIFY_EMAIL],
-          subject: `🔔 ${due.length} client plan${due.length === 1 ? "" : "s"} to renew (${niceDate(today)})`,
-          html: `<div style="font-family:Arial,sans-serif;max-width:640px;margin:auto"><div style="background:#E8344F;padding:14px 16px;border-radius:10px 10px 0 0">${logoImg()}</div><h2 style="margin:12px 0">Plans to renew</h2>
-            <table style="border-collapse:collapse;width:100%;font-size:14px">${rows}</table>
-            <p><a href="${esc(site)}/admin/clients" style="display:inline-block;background:#CC1F3C;color:#fff;text-decoration:none;font-weight:700;padding:10px 16px;border-radius:8px">Open Clients</a></p></div>`,
-        }),
-        signal: AbortSignal.timeout(6000),
-      });
-      result.emailed = res.ok;
-    } catch { /* the popup in the console still shows them */ }
+    // Resend if set up, otherwise your Gmail through the Google Sheet's script.
+    result.emailed = await sendTeamEmail({
+      key: `renewals-${today}`,
+      subject: `🔔 ${due.length} client plan${due.length === 1 ? "" : "s"} to renew (${niceDate(today)})`,
+      html: `<div style="font-family:Arial,sans-serif;max-width:640px;margin:auto"><div style="background:#E8344F;padding:14px 16px;border-radius:10px 10px 0 0">${logoImg()}</div><h2 style="margin:12px 0">Plans to renew</h2>
+        <table style="border-collapse:collapse;width:100%;font-size:14px">${rows}</table>
+        <p><a href="${esc(site)}/admin/clients" style="display:inline-block;background:#CC1F3C;color:#fff;text-decoration:none;font-weight:700;padding:10px 16px;border-radius:8px">Open Clients</a></p></div>`,
+    });
   }
   // Storage check: email the team when the database or photo storage is 70% full (once a day while it stays so).
   try {
@@ -98,6 +92,18 @@ export async function GET(req) {
       }
     }
   } catch { /* storage check is a bonus; renewals above already ran */ }
+  // Plan emails to shop owners, from your Gmail (Google script): 3 days before the end ("due") and the day after
+  // ("ended"). Each goes once per plan end date. Not for AutoPay shops before the end (AutoPay pays it), the demo shop, or deleted shops.
+  if (scriptConfigured()) {
+    result.ownerEmails = 0;
+    for (const s of data || []) {
+      if (!s.paid_until || s.suspended || !(Number(s.plan_amount) > 0) || isDeletedShop(s) || isTeamOwner(s.owner_id)) continue;
+      const days = Math.round((new Date(s.paid_until) - new Date(today)) / 86400000);
+      const stage = days >= 0 && days <= 3 ? (s.autopay_status === "ACTIVE" ? null : "due") : days < 0 ? "ended" : null;
+      if (stage && (await ownerNotice(db, s, stage))) result.ownerEmails += 1;
+    }
+  }
+
   // Unpaid plans: a shop still unpaid PAUSE_AFTER_DAYS (default 3) days after its plan ended is paused by itself.
   // Customers then see "not taking QR orders"; the owner sees why and can pay with "Pay now", which switches it back on.
   // Never Paytoken's own demo shop, a deleted shop, or a shop already paused.
@@ -110,6 +116,8 @@ export async function GET(req) {
       const { error: pErr } = await writeCompat((row) => db.from("shops").update(row).eq("id", s.id).eq("suspended", false), { suspended: true, auto_paused_at: new Date().toISOString() }, ["auto_paused_at"]);
       if (pErr) continue;
       paused.push(s);
+      s.suspended = true;
+      await ownerNotice(db, s, "paused");
       await logActivity(db, null, { action: "Paused automatically", type: "client", id: s.id, name: s.name, details: `Plan ended ${niceDate(s.paid_until)} and was not paid within ${grace} days` });
     }
     result.autoPaused = paused.length;
@@ -140,4 +148,21 @@ export async function GET(req) {
     }
   } catch { /* the check is a bonus */ }
   return NextResponse.json(result);
+}
+
+const STAGES = ["due", "ended", "paused"];
+// Emails the owner one plan notice, unless that one (or a later one) was already sent for this plan end date.
+async function ownerNotice(db, shop, stage) {
+  if (!scriptConfigured() || !shop.owner_id) return false;
+  if (shop.owner_notice_for === shop.paid_until && STAGES.indexOf(shop.owner_notice_stage) >= STAGES.indexOf(stage)) return false;
+  const { data: u } = await db.auth.admin.getUserById(shop.owner_id);
+  const to = u?.user?.email;
+  if (!to) return false;
+  const { subject, html } = planEmail(shop, stage);
+  const r = await scriptEmail(to, subject, html);
+  if (!r.ok) return false;
+  await writeCompat((row) => db.from("shops").update(row).eq("id", shop.id), { owner_notice_for: shop.paid_until, owner_notice_stage: stage }, ["owner_notice_for", "owner_notice_stage"]);
+  shop.owner_notice_for = shop.paid_until; shop.owner_notice_stage = stage;
+  await logActivity(db, null, { action: "Emailed plan reminder", type: "client", id: shop.id, name: shop.name, details: `${stage} → ${to}` });
+  return true;
 }

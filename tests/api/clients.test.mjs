@@ -230,3 +230,23 @@ test("Cashfree test mode: the list says so, and Easy Split can be switched on on
     if (before === undefined) delete process.env.CASHFREE_ENV; else process.env.CASHFREE_ENV = before;
   }
 });
+
+test("Record payment also writes the payment to your Google Sheet (when the script is set up)", async () => {
+  process.env.GOOGLE_SCRIPT_URL = "https://script.google.test/exec";
+  process.env.GOOGLE_SCRIPT_SECRET = "s3cret";
+  const sent = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => { if (String(url).startsWith("https://script.google.test")) { sent.push(JSON.parse(init.body)); return new Response('{"ok":true}'); } return realFetch(url, init); };
+  try {
+    await newClient();
+    const r = await call("POST", { action: "payment", shopId: db.shops[0].id, amount: 3800, months: 1, method: "UPI" });
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    const row = sent.find((x) => x.action === "payment");
+    assert.equal(row.payment.amount, 3800);
+    assert.equal(row.payment.shop, "Ravi Tea Point");
+    assert.match(row.payment.ref, /^PT-/);
+  } finally {
+    globalThis.fetch = realFetch;
+    delete process.env.GOOGLE_SCRIPT_URL; delete process.env.GOOGLE_SCRIPT_SECRET;
+  }
+});

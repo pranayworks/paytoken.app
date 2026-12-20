@@ -18,3 +18,7 @@ grant select, insert, update, delete on public.plan_orders to service_role;
 
 -- Remembers that a shop was paused automatically for an unpaid plan (so the team email and the owner's notice say why).
 alter table public.shops add column if not exists auto_paused_at timestamptz;
+
+-- Plan reminder emails to the shop owner: which one was sent last, for which plan end date (each goes once).
+alter table public.shops add column if not exists owner_notice_for date;
+alter table public.shops add column if not exists owner_notice_stage text not null default '';

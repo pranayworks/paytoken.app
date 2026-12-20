@@ -19,6 +19,7 @@ import { getPlans } from "@/lib/plansData";
 import { FEATURE_KEYS, FEATURES, cleanFeatures } from "@/lib/features";
 import { getGateway, isTeamOwner, maskId } from "@/lib/shopGateway";
 import { isDeletedShop } from "@/lib/deletedShop";
+import { notePayment } from "@/lib/googleScript";
 
 export const dynamic = "force-dynamic";
 const fail = (message, status = 400) => NextResponse.json({ error: message }, { status });
@@ -129,7 +130,7 @@ export async function POST(req) {
   const log = (action, details = "") => logActivity(db, actor, { action, type: "client", id: shop.id, name: shop.name, details });
   const update = async (patch, ok = {}, logAs = "", logDetails = "") => {
     // Plan details added by later database updates are skipped (not fatal) if that update hasn't been run yet.
-    const { error } = await writeCompat((row) => db.from("shops").update(row).eq("id", shop.id), patch, ["billing_cycle", "plan_key", "features", ...AUTOPAY_COLS]);
+    const { error } = await writeCompat((row) => db.from("shops").update(row).eq("id", shop.id), patch, ["billing_cycle", "plan_key", "features", "auto_paused_at", ...AUTOPAY_COLS]);
     if (error && missingColumn(error)) return fail("Run the latest database update in Supabase (paytoken-update-all-pending.sql) to use this.", 400);
     if (error && /features_check/.test(error.message || "")) return fail("Run the latest database update in Supabase (paytoken-update-021-new-features.sql) to use Table ordering and Order for later.", 400);
     if (error) return fail(error.message.includes("slug") ? "That short link is taken or not allowed" : "Could not save", 400);
@@ -199,9 +200,11 @@ export async function POST(req) {
       const { data: pay, error } = await writeCompat((row) => db.from("client_payments").insert(row).select("id").single(),
         { shop_id: shop.id, amount, paid_on: paidOn, method, note: cleanText(b.note, 200), period_from: to ? from : null, period_to: to, kind }, ["period_from", "period_to", "kind"]);
       if (error) return fail("Could not save the payment", 500);
+      // Your payments sheet + an email to you (if the Google script is set up). Never blocks the payment.
+      await notePayment({ date: paidOn, shop: shop.name, area: shop.area || "", amount, method, kind, from: to ? from : "", to: to || "", ref: pay?.id ? `PT-${pay.id}` : "", by: actor.email || "team" });
       const what = `${kind === "setup" ? "Setup fee " : kind === "other" ? "Other " : ""}₹${amount.toLocaleString("en-IN")} by ${method}${to ? `, plan extended to ${niceDate(to)}` : ""}`;
       if (!months) { await log("Recorded payment", what); return NextResponse.json({ ok: true, paymentId: pay?.id }); }
-      return update({ paid_until: to, suspended: false }, { paidUntil: to, paymentId: pay?.id }, "Recorded payment", what);
+      return update({ paid_until: to, suspended: false, auto_paused_at: null }, { paidUntil: to, paymentId: pay?.id }, "Recorded payment", what);
     }
 
     case "link": {
