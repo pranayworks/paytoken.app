@@ -81,6 +81,11 @@ export default function ClientsPage() {
               <button className="ad-btn small" onClick={sandboxSplit}>Turn on Easy Split for testing</button>
             </Notice>
           )}
+          {clients.some((c) => c.gateway?.status === "down") && (
+            <Notice tone="error">
+              ⚠ Online payments are OFF at {clients.filter((c) => c.gateway?.status === "down").map((c) => c.name).join(", ")}. Customers there are paying at the counter. Open the shop below to see why.
+            </Notice>
+          )}
           <div className="ad-stats">
             <Stat icon={Store} label="Shops" value={clients.length} hint={`${count("active") + count("due")} active`} tone="green" />
             <Stat icon={IndianRupee} label="Monthly income" value={rupees(monthly)} hint="Active shops (yearly plans ÷ 12)" />

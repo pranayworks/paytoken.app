@@ -6,6 +6,7 @@ import GrowthSettings from "@/components/owner/GrowthSettings";
 import BillSettings from "@/components/owner/BillSettings";
 import PrinterPanel from "@/components/owner/PrinterPanel";
 import DataExport from "@/components/owner/DataExport";
+import OnlinePayments from "@/components/owner/OnlinePayments";
 import { hasFeature } from "@/lib/features";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import { useTr } from "@/components/owner/OwnerShell";
@@ -33,6 +34,7 @@ function Settings({ shop, reload }) {
           {shop.allow_cash ? tr(" · cash at counter allowed") : ""}
         </span>
       </div>
+      {["owner", "manager"].includes(shop.role || "owner") && <OnlinePayments shop={shop} onChange={reload} />}
       <ShopHours shop={shop} onChange={reload} />
       <BillSettings shop={shop} onChange={reload} />
       {(hasFeature(shop, "print") || hasFeature(shop, "tables")) && <PrinterPanel allowAuto={hasFeature(shop, "print")} />}

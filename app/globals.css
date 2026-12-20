@@ -374,6 +374,7 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 /* Customer: pay by UPI or cash */
 .pay-choice { border: 0; padding: 0; margin: 10px 0 8px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .pay-choice legend { font-weight: 700; margin-bottom: 6px; padding: 0; }
+.pay-off { margin: 10px 0 8px; padding: 10px 12px; border-radius: 10px; background: #fff4d6; color: #6b4a00; font-weight: 600; font-size: 14px; }
 .pay-choice label { display: flex; gap: 8px; align-items: flex-start; border: 2px solid var(--line); border-radius: 14px; padding: 10px; cursor: pointer; background: var(--card); }
 .pay-choice label.on { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 8%, var(--card)); }
 .pay-choice input { min-height: 0; width: 18px; height: 18px; margin-top: 2px; accent-color: var(--ok); }
@@ -764,3 +765,18 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 }
 .own-lang select { background: transparent; color: inherit; border: 0; font: inherit; padding: 0; min-height: 0; cursor: pointer; flex: 1; }
 .own-lang select option { color: #111; }
+
+/* Settings → Online payments (shop's own Cashfree account) */
+.own-gw { display: grid; gap: 12px; }
+.own-gw-h { margin: 0; display: flex; align-items: center; gap: 8px; }
+.own-gw-status { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: 10px; font-size: 14px; }
+.own-gw-status.ok { background: #e7f6ec; color: #14532d; }
+.own-gw-status.bad { background: #fdecec; color: #7f1d1d; }
+.own-gw-status svg { flex: none; margin-top: 2px; }
+.own-gw-note { margin-top: 6px; opacity: .85; }
+.own-gw-steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; }
+.own-gw-form { display: grid; gap: 10px; max-width: 460px; }
+.own-gw-form label { display: grid; gap: 4px; font-weight: 600; font-size: 14px; }
+.own-gw-form input { font-family: ui-monospace, monospace; }
+.own-paydown { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin: 0 0 14px; padding: 12px 14px; border-radius: 10px; background: #fdecec; color: #7f1d1d; font-size: 14px; font-weight: 600; }
+.own-paydown a { color: #7f1d1d; text-decoration: underline; font-weight: 800; white-space: nowrap; }

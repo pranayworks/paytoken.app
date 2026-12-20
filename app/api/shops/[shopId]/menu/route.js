@@ -6,6 +6,7 @@ import { isUuid, indiaToday } from "@/lib/format";
 import { popularItemIds } from "@/lib/order";
 import { isOpenAt, nextOpening, nextOpeningParts, hoursText, indiaClock } from "@/lib/hours";
 import { suggestForHour } from "@/lib/suggest";
+import { onlinePayDown } from "@/lib/shopGateway";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +16,7 @@ export async function GET(_req, { params }) {
   if (!isUuid(shopId)) return NextResponse.json({ error: "Shop not found" }, { status: 404 });
   const db = supabaseAdmin();
   const { data: shop, error: shopError } = await selectCompat((c) => db.from("shops").select(c).eq("id", shopId).maybeSingle(),
-    "id, name, area, payment_mode, accepting_orders, upsell_item_id, opens_at, closes_at, closed_days, suspended, business_type, allow_cash, features, table_count", ["allow_cash", "features", "table_count"]);
+    "id, name, area, owner_id, payment_mode, accepting_orders, upsell_item_id, opens_at, closes_at, closed_days, suspended, business_type, allow_cash, features, table_count, cf_vendor_id, cf_vendor_status", ["allow_cash", "features", "table_count"]);
   if (shop) shop.allow_cash = shop.allow_cash === true; // cash option only once the database supports it
   if (shopError) return NextResponse.json({ error: "Could not load the shop" }, { status: 500 });
   if (!shop) return NextResponse.json({ error: "Shop not found" }, { status: 404 });
@@ -53,7 +54,10 @@ export async function GET(_req, { params }) {
   // Cached at Vercel's edge for 15 s: in a rush, hundreds of phones opening the menu
   // cost one server call per 15 s instead of one each. Menu edits show within ~15 s.
   // A paused shop (plan not paid) shows the "ordering is paused" message, like the owner's own pause.
-  const { suspended, ...publicShop } = shop;
+  // Online payment off (the shop's Cashfree account has a problem): customers are sent to the counter.
+  shop.online_pay_down = await onlinePayDown(db, shop);
+  if (shop.online_pay_down) shop.allow_cash = true;
+  const { suspended, owner_id, cf_vendor_id, cf_vendor_status, ...publicShop } = shop;
   if (suspended) publicShop.accepting_orders = false;
   return NextResponse.json(
     { shop: publicShop, items, popular: popularItemIds(today || []), suggest, hours },

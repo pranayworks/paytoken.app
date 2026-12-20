@@ -69,7 +69,7 @@ export async function GET(req, { params }) {
     const live = (tab || []).filter((x) => x.status === "paid" || x.status === "handed_over");
     // A bill payment started from this table: ask the gateway whether the money really arrived.
     let paying = false;
-    const { data: pays, error: payErr } = await db.from("table_payments").select("id, amount, mode, status, created_at")
+    const { data: pays, error: payErr } = await db.from("table_payments").select("id, shop_id, amount, mode, status, created_at")
       .eq("session_id", order.session_id).eq("status", "awaiting").gte("created_at", new Date(Date.now() - 30 * 60000).toISOString());
     if (!payErr) for (const p of pays || []) {
       try { if (!(await confirmTablePayment(p)) && p.mode !== "test" && Date.now() - new Date(p.created_at).getTime() < 15 * 60000) paying = true; } catch {}

@@ -18,6 +18,31 @@ export function useTr() {
   return useCallback((s, v) => translate(lang, s, v), [lang]);
 }
 
+// Red bar on every page while the shop's own Cashfree account is not taking payments.
+function PayDownBanner({ shopId, base, lang }) {
+  const [down, setDown] = useState(null);
+  useEffect(() => {
+    let stop = false;
+    (async () => {
+      try {
+        const { data } = await supabaseBrowser().auth.getSession();
+        const res = await fetch(`/api/shops/${shopId}/gateway`, { headers: { Authorization: `Bearer ${data.session?.access_token || ""}` } });
+        const g = res.ok ? await res.json() : null;
+        if (!stop) setDown(g?.connected && g.status === "down" ? g.issue || "cashfree" : null);
+      } catch {}
+    })();
+    return () => { stop = true; };
+  }, [shopId]);
+  if (!down) return null;
+  const why = { keys: "Cashfree did not accept your saved keys.", account: "Cashfree needs something from you (KYC or account check).", cashfree: "Cashfree is not responding right now." }[down] || "Cashfree is not responding right now.";
+  return (
+    <div className="own-paydown" role="alert">
+      <span>⚠ {translate(lang, "Online payments are OFF.")} {translate(lang, why)} {translate(lang, "Customers are paying at the counter.")}</span>
+      <Link href={`${base}/settings#online-payments`}>{translate(lang, "See what to do")}</Link>
+    </div>
+  );
+}
+
 // Frame for every shop page: sidebar with the pages this person's role can use, top bar with the page title.
 export default function OwnerShell({ shop, page, actions, children }) {
   const path = usePathname();
@@ -76,7 +101,10 @@ export default function OwnerShell({ shop, page, actions, children }) {
             <div className="ad-top-actions">{actions}</div>
             <span className="own-role">{w.roles[role] || role}</span>
           </header>
-          <main className="ad-content">{children}</main>
+          <main className="ad-content">
+            {["owner", "manager"].includes(role) && shop.payment_mode === "cashfree" && <PayDownBanner shopId={shop.id} base={base} lang={lang} />}
+            {children}
+          </main>
         </div>
       </div>
     </LangCtx.Provider>

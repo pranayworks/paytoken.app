@@ -25,12 +25,12 @@ export async function POST(req) {
 
   const { data: order } = await supabaseAdmin()
     .from("orders")
-    .select("id, status, token, amount, payment_mode")
+    .select("id, shop_id, status, token, amount, payment_mode")
     .eq("id", orderId)
     .maybeSingle();
   if (!order) {
     // Not a food order: maybe a table bill paid from the table QR.
-    const { data: pay } = await supabaseAdmin().from("table_payments").select("id, amount, mode, status").eq("id", orderId).maybeSingle();
+    const { data: pay } = await supabaseAdmin().from("table_payments").select("id, shop_id, amount, mode, status").eq("id", orderId).maybeSingle();
     if (!pay || pay.mode !== "phonepe") return NextResponse.json({ ok: true });
     try { await confirmTablePayment(pay); } catch { return NextResponse.json({ error: "Could not confirm" }, { status: 500 }); }
     return NextResponse.json({ ok: true });

@@ -244,3 +244,18 @@ select pg_temp.chk('delete data: orders, menu, tables, staff and cash counts gon
   and (select name = 'Deleted shop' and suspended and not accepting_orders and owner_phone = '' and owner_id <> '11111111-1111-1111-1111-111111111111' from public.shops where id = 'aaaaaaaa-0000-0000-0000-000000000001')
   and (select count(*) >= 1 from public.client_payments where shop_id = 'aaaaaaaa-0000-0000-0000-000000000001'));
 select pg_temp.chk('…and shop B is untouched', (select name = 'Tea B' and not suspended from public.shops where id = 'bbbbbbbb-0000-0000-0000-000000000002'));
+
+-- 15. Shops' own Cashfree keys: nobody but the server can read or change them
+set role service_role;
+insert into public.shop_gateways (shop_id, client_id, secret_enc, secret_last4) values ('bbbbbbbb-0000-0000-0000-000000000002', 'CFtestid1234', 'v1.locked.secret.value', '1234');
+reset role;
+set role authenticated;
+select set_config('request.jwt.claim.sub','22222222-2222-2222-2222-222222222222',false) \gset
+do $$ begin perform 1 from public.shop_gateways; raise exception 'readable'; exception when insufficient_privilege then null; when others then if sqlerrm = 'readable' then raise; end if; end $$;
+select pg_temp.chk('even the shop''s own owner can''t read the saved keys from the database (only the server can)', true);
+do $$ begin update public.shop_gateways set client_id = 'hacked1234'; exception when others then null; end $$;
+reset role;
+set role anon;
+do $$ begin insert into public.shop_gateways (shop_id, client_id, secret_enc) values ('aaaaaaaa-0000-0000-0000-000000000001', 'evil12345', 'v1.x.y.z.evil'); exception when others then null; end $$;
+reset role;
+select pg_temp.chk('keys can''t be changed or added by owners or the public', (select count(*) = 1 and bool_and(client_id = 'CFtestid1234') from public.shop_gateways));

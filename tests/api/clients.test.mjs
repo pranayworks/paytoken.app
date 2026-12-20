@@ -135,7 +135,7 @@ test("adding the shop's bank: validated, sent to Cashfree, and only the last 4 d
   assert.equal(s.json.status, "ACTIVE");
 });
 
-test("live payments send the shop's share to its own bank only once Cashfree has approved the account", async () => {
+test("live payments never land in Paytoken's account: off until the shop's bank is approved, then split to it", async () => {
   await newClient();
   const shop = db.shops[0];
   Object.assign(shop, { accepting_orders: true, payment_mode: "cashfree", cf_vendor_id: "PT_abc", cf_vendor_status: "IN_BENE_CREATION", split_percent: 98 });
@@ -145,8 +145,11 @@ test("live payments send the shop's share to its own bank only once Cashfree has
     method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": `10.6.${ip}.${globalThis.cashfreeCreated.length}` },
     body: JSON.stringify({ shopId: shop.id, phone: "9876543210", lines: [{ itemId: item.id, qty: 1 }] }),
   }));
-  assert.equal((await place()).status, 200);
-  assert.equal(globalThis.cashfreeCreated.at(-1).split, null, "not approved yet: no split");
+  const before = globalThis.cashfreeCreated.length;
+  const r0 = await place();
+  assert.equal(r0.status, 503, "not approved yet: online payment is off, customers pay at the counter");
+  assert.equal((await r0.json()).code, "payDown");
+  assert.equal(globalThis.cashfreeCreated.length, before, "no payment was started into Paytoken's account");
   shop.cf_vendor_status = "ACTIVE";
   assert.equal((await place()).status, 200);
   assert.deepEqual(globalThis.cashfreeCreated.at(-1).split, { vendorId: "PT_abc", percent: 98 });
@@ -171,12 +174,23 @@ test("a shop can't go live with real payments until its own bank account is ACTI
   const id = db.shops[0].id;
   let r = await call("POST", { action: "update", shopId: id, paymentMode: "cashfree" });
   assert.equal(r.status, 400);
-  assert.match(r.json.error, /bank account/);
+  assert.match(r.json.error, /own Cashfree account/);
   assert.equal(db.shops[0].payment_mode ?? "test", "test");
   Object.assign(db.shops[0], { cf_vendor_id: "PT_x", cf_vendor_status: "ACTIVE" });
   r = await call("POST", { action: "update", shopId: id, paymentMode: "cashfree" });
   assert.equal(r.status, 200);
   assert.equal(db.shops[0].payment_mode, "cashfree");
+});
+
+test("your own demo shop (owned by a team login) can go live without a payout account; a client's shop still can't", async () => {
+  await newClient();
+  const shop = db.shops[0];
+  let r = await call("POST", { action: "update", shopId: shop.id, paymentMode: "cashfree" });
+  assert.equal(r.status, 400, "a client's shop is blocked");
+  shop.owner_id = "admin-id-1";
+  r = await call("POST", { action: "update", shopId: shop.id, paymentMode: "cashfree" });
+  assert.equal(r.status, 200);
+  assert.equal(shop.payment_mode, "cashfree");
 });
 
 test("plans: yearly billing is saved, a setup fee never moves the plan date, and payments remember what they were for", async () => {

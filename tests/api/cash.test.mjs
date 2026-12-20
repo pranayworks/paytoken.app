@@ -17,7 +17,7 @@ let ip = 100;
 beforeEach(() => {
   resetDb();
   db.shops.push(
-    { id: SHOP, name: "Ravi Tea", area: "", payment_mode: "cashfree", accepting_orders: true, allow_cash: true },
+    { id: SHOP, name: "Ravi Tea", area: "", payment_mode: "cashfree", accepting_orders: true, allow_cash: true, cf_vendor_id: "PT_ravi", cf_vendor_status: "ACTIVE", split_percent: 100 },
     { id: NOCASH, name: "UPI only", area: "", payment_mode: "test", accepting_orders: true, allow_cash: false },
   );
   db.menu_items.push(

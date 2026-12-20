@@ -25,7 +25,7 @@ beforeEach(() => {
   globalThis.cashfreeStatus = {};
   db.shops.push(
     { id: SHOP, name: "Natures kitchen", area: "", payment_mode: "test", accepting_orders: true, created_by: "o1", google_review_url: null },
-    { id: LIVE, name: "Live shop", area: "", payment_mode: "cashfree", accepting_orders: true, google_review_url: "https://g.page/r/x/review" },
+    { id: LIVE, name: "Live shop", area: "", payment_mode: "cashfree", accepting_orders: true, google_review_url: "https://g.page/r/x/review", cf_vendor_id: "PT_live", cf_vendor_status: "ACTIVE", split_percent: 100 },
     { id: OTHER, name: "Other shop", area: "", payment_mode: "test", accepting_orders: true },
   );
   db.menu_items.push(

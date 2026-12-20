@@ -14,9 +14,11 @@ export default function CartSheet({ shop, table = null, lines, t, noteLabel, onC
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [phone, setPhone] = useState("");
-  const cashAllowed = shop.allow_cash !== false;
-  const [method, setMethod] = useState("upi"); // "upi" | "cash"
-  const payCash = cashAllowed && method === "cash";
+  // Online payment off at this shop (its Cashfree account has a problem): the customer pays at the counter.
+  const [payOff, setPayOff] = useState(!!shop.online_pay_down);
+  const cashAllowed = shop.allow_cash !== false || payOff;
+  const [method, setMethod] = useState(shop.online_pay_down ? "cash" : "upi"); // "upi" | "cash"
+  const payCash = cashAllowed && (method === "cash" || payOff);
   // Dine-in: orders from a table go on its running bill; the table pays once at the end.
   const dineIn = !!table && shop.dine_in === true;
   const needsPhone = !dineIn && shop.payment_mode === "cashfree" && !payCash;
@@ -62,6 +64,7 @@ export default function CartSheet({ shop, table = null, lines, t, noteLabel, onC
       if (!res.ok) {
         const gone = Array.isArray(order.soldOut) ? order.soldOut : [];
         if (gone.length && onSoldOut) onSoldOut(gone);
+        if (order.code === "payDown") { setPayOff(true); setMethod("cash"); }
         const names = lines.filter((l) => gone.includes(l.item.id)).map((l) => l.item.name).filter((n, i, a) => a.indexOf(n) === i).join(", ");
         throw new Error(errorText(t, order, names));
       }
@@ -140,7 +143,8 @@ export default function CartSheet({ shop, table = null, lines, t, noteLabel, onC
           {!slots.length && <p className="muted" style={{ margin: 0, fontSize: 13 }}>{t.noSlots}</p>}
         </fieldset>
       )}
-      {cashAllowed && !dineIn && (
+      {payOff && !dineIn && <p className="pay-off" role="status">💵 {t.payDownNote}</p>}
+      {cashAllowed && !dineIn && !payOff && (
         <fieldset className="pay-choice" disabled={busy}>
           <legend>{t.payHow}</legend>
           <label className={method === "upi" ? "on" : ""}>

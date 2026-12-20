@@ -2,7 +2,7 @@
 // It mirrors the real database rules that matter here (defaults, token counter, PIN).
 import { randomUUID, randomBytes } from "node:crypto";
 
-export const db = { shops: [], menu_items: [], orders: [], token_counters: [], leads: [], testimonials: [], client_payments: [], prospects: [], prospect_visits: [], marketing_activities: [], admin_settings: [], admin_activity: [], plans: [], agreement_acceptances: [], waiter_calls: [], table_sessions: [], shop_members: [], table_reservations: [], table_payments: [] };
+export const db = { shops: [], menu_items: [], orders: [], token_counters: [], leads: [], testimonials: [], client_payments: [], prospects: [], prospect_visits: [], marketing_activities: [], admin_settings: [], admin_activity: [], plans: [], agreement_acceptances: [], waiter_calls: [], table_sessions: [], shop_members: [], table_reservations: [], table_payments: [], shop_gateways: [] };
 export const authUsers = []; // fake Supabase Auth users: { id, email }
 export const fakeUsers = {}; // token -> user
 export const fakeRpc = {};
@@ -17,7 +17,7 @@ class Query {
   insert(row) { this.op = "insert"; this.row = row; this.wantRows = false; return this; }
   update(patch) { this.op = "update"; this.patch = patch; this.wantRows = false; return this; }
   delete() { this.op = "delete"; this.wantRows = false; return this; }
-  upsert(row) { this.op = "upsert"; this.row = row; this.wantRows = false; return this; }
+  upsert(row, opts = {}) { this.op = "upsert"; this.row = row; this.onConflict = opts.onConflict; this.wantRows = false; return this; }
   neq(k, v) { this.filters.push((r) => r[k] !== v); return this; }
   eq(k, v) { this.filters.push((r) => r[k] === v); return this; }
   not(k, op, v) { if (op === "is") this.filters.push((r) => (r[k] ?? null) !== v); return this; }
@@ -65,7 +65,7 @@ class Query {
       return { data: this.single1 ? this.shape(row) : [this.shape(row)], error: null };
     }
     if (this.op === "upsert") {
-      const keyCol = this.table === "admin_settings" ? "key" : "id";
+      const keyCol = this.onConflict || (this.table === "admin_settings" ? "key" : "id");
       const hit = db[this.table].find((r) => r[keyCol] === this.row[keyCol]);
       if (hit) Object.assign(hit, this.row); else db[this.table].push({ ...this.row });
       return { data: null, error: null };

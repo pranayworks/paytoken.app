@@ -44,6 +44,9 @@ export async function POST(req) {
     const msg = /admin_purge_shop/.test(error.message || "") ? "Run database update 028 first." : /AutoPay/i.test(error.message || "") ? "Cancel this shop's AutoPay first." : "Could not delete. Nothing was changed.";
     return NextResponse.json({ error: msg }, { status: 500 });
   }
+  // The shop's own Cashfree keys go too, and it can never take live payments again.
+  await db.from("shop_gateways").delete().eq("shop_id", shopId);
+  await db.from("shops").update({ payment_mode: "test" }).eq("id", shopId);
   await logActivity(db, admin, { action: "Deleted shop data", type: "shop", id: shopId, name: shop.name,
     details: `${data?.orders || 0} orders, ${data?.items || 0} menu items, ${photos} photos removed. Payments to Paytoken and the signed agreement kept.` });
   return NextResponse.json({ ok: true, orders: data?.orders || 0, items: data?.items || 0, photos });

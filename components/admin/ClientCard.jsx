@@ -48,6 +48,19 @@ function Usage({ u }) {
 }
 
 // One client: plan, payments, links, pause/resume, edit and the shop's bank payout.
+// What to tell the owner when their own Cashfree account stops (they see the same steps in Settings → Online payments).
+const GW_ISSUE = {
+  keys: "Cashfree did not accept the shop's saved keys: ask the owner to copy the LIVE keys again and paste them in Settings → Online payments.",
+  account: "Cashfree has put the shop's account on hold (KYC, not live yet, or a check): the owner must call Cashfree support. Only Cashfree can fix it.",
+  cashfree: "Cashfree is not responding. It comes back on its own.",
+};
+function moneyTo(c) {
+  if (c.gateway) return `Shop's own Cashfree (${c.gateway.client_id}) · ${c.gateway.status === "ok" ? "working ✓" : "NOT WORKING"}`;
+  if (c.cf_vendor_id) return `Shop's account ••${c.payout_last4} · ${c.cf_vendor_status || "pending"} · ${Number(c.split_percent)}% (Easy Split)`;
+  if (c.team_shop) return "Paytoken's own Cashfree account (your demo shop)";
+  return "Not set up: the owner connects their own Cashfree in Settings → Online payments";
+}
+
 export default function ClientCard({ c, api, reload, cashfree, cashfreeEnv = "sandbox", agreementVersion = "", notify, startPanel = "", contact = "", plans = [] }) {
   const [panel, setPanel] = useState(startPanel); // "" | pay | edit | bank | history | log
   const [busy, setBusy] = useState(false);
@@ -111,9 +124,14 @@ export default function ClientCard({ c, api, reload, cashfree, cashfreeEnv = "sa
         <div><dt>Received so far</dt><dd>{rupees(c.total_paid)}</dd></div>
         {"autopay_status" in c && <div><dt>AutoPay</dt><dd><AutopayChip c={c} /></dd></div>}
         <div><dt>Shop agreement</dt><dd>{c.agreement ? `Agreed by ${c.agreement.signer_name} on ${new Date(c.agreement.accepted_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}${agreementVersion && c.agreement.version !== agreementVersion ? " (older version: asked again at next login)" : ""}` : "Not agreed yet (asked at the owner's first login)"}</dd></div>
-        <div><dt>Customer money goes to</dt><dd>{c.cf_vendor_id ? `Shop's account ••${c.payout_last4} · ${c.cf_vendor_status || "pending"} · ${Number(c.split_percent)}%` : "Bank account not added yet"}</dd></div>
+        <div><dt>Customer money goes to</dt><dd>{moneyTo(c)}</dd></div>
         <div><dt>Short link</dt><dd><a href={menuUrl} target="_blank" rel="noreferrer">{menuUrl.replace(/^https?:\/\//, "")}</a></dd></div>
       </dl>
+      {c.gateway?.status === "down" && (
+        <div className="ad-notice tone-error" role="alert">
+          ⚠ Online payments are OFF since {new Date(c.gateway.down_since || c.gateway.checked_at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}. {GW_ISSUE[c.gateway.issue] || GW_ISSUE.cashfree} Customers are paying at the counter.
+        </div>
+      )}
       <Usage u={c.usage} />
       {(state === "due" || state === "overdue") && (
         <div className="ad-notice tone-warn" style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>

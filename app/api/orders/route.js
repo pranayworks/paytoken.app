@@ -5,7 +5,8 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isUuid } from "@/lib/format";
 import { validateLines, priceOrder } from "@/lib/order";
 import { createPayment, phonepeConfigured } from "@/lib/phonepe";
-import { createCashfreeOrder, cashfreeConfigured } from "@/lib/cashfree";
+import { createCashfreeOrder, cashfreeEnv } from "@/lib/cashfree";
+import { payRoute, payStartFailed } from "@/lib/shopGateway";
 import { clientHash } from "@/lib/secure";
 import { isOpenAt, nextOpening, nextOpeningParts } from "@/lib/hours";
 import { checkPickup, checkArrive } from "@/lib/schedule";
@@ -25,7 +26,7 @@ export async function POST(req) {
 
   const db = supabaseAdmin();
   const { data: shop, error: shopError } = await selectCompat((c) => db.from("shops").select(c).eq("id", shopId).maybeSingle(),
-    "id, payment_mode, accepting_orders, opens_at, closes_at, closed_days, suspended, cf_vendor_id, cf_vendor_status, split_percent, allow_cash, features, table_count", ["allow_cash", "features", "table_count"]);
+    "id, name, owner_id, payment_mode, accepting_orders, opens_at, closes_at, closed_days, suspended, cf_vendor_id, cf_vendor_status, split_percent, allow_cash, features, table_count", ["allow_cash", "features", "table_count"]);
   if (shopError) return fail("Could not load the shop", 500, "failed");
   if (!shop) return fail("Shop not found", 404, "invalid");
   if (shop.suspended) return fail("This shop is not taking QR orders right now. Please order at the counter.", 400, "paused");
@@ -105,7 +106,9 @@ export async function POST(req) {
 
   // Cash at the counter: a token right away; staff collect the cash before handing over.
   const payCash = body?.pay === "cash";
-  if (payCash && shop.allow_cash !== true) return fail("This shop doesn't take cash orders by QR. Please pay by UPI.", 400, "noCash");
+  // Which Cashfree account takes the money. If the shop's online payment is off, customers pay at the counter.
+  const route = shop.payment_mode === "cashfree" ? await payRoute(db, shop) : null;
+  if (payCash && shop.allow_cash !== true && !route?.down) return fail("This shop doesn't take cash orders by QR. Please pay by UPI.", 400, "noCash");
   if (payCash) {
     // Stops fake cash orders: one phone can have at most 3 cash orders waiting for payment.
     const { count: open } = await db
@@ -127,7 +130,7 @@ export async function POST(req) {
 
   const mode = shop.payment_mode;
   if (mode === "phonepe" && !phonepeConfigured()) return fail("Online payment is not set up yet. Please pay at the counter.", 503, "notSetUp");
-  if (mode === "cashfree" && !cashfreeConfigured()) return fail("Online payment is not set up yet. Please pay at the counter.", 503, "notSetUp");
+  if (mode === "cashfree" && route?.down) return fail("Online payment is not working at this shop right now. Please choose Pay at counter.", 503, "payDown");
   if (mode === "cashfree" && !isMobile(body?.phone)) return fail("Please enter a valid 10-digit mobile number.", 400, "phone");
 
   // Flood guard: one device can't pile up more than 8 unpaid orders in 10 minutes.
@@ -154,18 +157,18 @@ export async function POST(req) {
     if (mode === "cashfree") {
       const cf = await createCashfreeOrder({
         orderId: order.id, amountRupees: amount, phone: body.phone, returnUrl, notifyUrl: `${site}/api/cashfree/webhook`,
-        // The shop's own bank gets its share once its Cashfree payout account is active.
-        split: shop.cf_vendor_id && shop.cf_vendor_status === "ACTIVE" ? { vendorId: shop.cf_vendor_id, percent: Number(shop.split_percent) } : null,
+        creds: route.creds, split: route.split, // the shop's own account, or Easy Split to the shop's bank
       });
       return NextResponse.json({
         orderId: order.id, code: order.access_code, mode: "cashfree",
-        paymentSessionId: cf.paymentSessionId, cashfreeEnv: process.env.CASHFREE_ENV === "production" ? "production" : "sandbox",
+        paymentSessionId: cf.paymentSessionId, cashfreeEnv: cashfreeEnv(),
       });
     }
     const pay = await createPayment({ orderId: order.id, amountRupees: amount, redirectUrl: returnUrl });
     return NextResponse.json({ orderId: order.id, code: order.access_code, mode: "phonepe", redirectUrl: pay.redirectUrl });
-  } catch {
+  } catch (e) {
     await db.from("orders").update({ status: "cancelled" }).eq("id", order.id);
+    if (mode === "cashfree" && await payStartFailed(db, route, e, shop.name)) return fail("Online payment is not working at this shop right now. Please choose Pay at counter.", 503, "payDown");
     return fail("Payment could not start. Please try again.", 502, "failed");
   }
 }

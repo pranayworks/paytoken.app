@@ -17,6 +17,7 @@ import { niceDate } from "@/lib/renewal";
 import { sendRenewal } from "@/lib/renewalSend";
 import { getPlans } from "@/lib/plansData";
 import { FEATURE_KEYS, FEATURES, cleanFeatures } from "@/lib/features";
+import { getGateway, isTeamOwner, maskId } from "@/lib/shopGateway";
 
 export const dynamic = "force-dynamic";
 const fail = (message, status = 400) => NextResponse.json({ error: message }, { status });
@@ -81,6 +82,9 @@ export async function GET(req) {
   const agreement = {};
   for (const a of agreed || []) if (!agreement[a.shop_id]) agreement[a.shop_id] = a;
   const usage = Object.fromEntries((await usageReq).map((u) => [u.shop_id, u]));
+  // Shops' own Cashfree accounts (only status, never keys). Empty until database update 030.
+  const { data: gws } = await db.from("shop_gateways").select("shop_id, client_id, status, issue, checked_at, down_since").limit(5000);
+  const gateway = Object.fromEntries((gws || []).map((g) => [g.shop_id, { status: g.status, issue: g.issue, checked_at: g.checked_at, down_since: g.down_since, client_id: maskId(g.client_id) }]));
   const byShop = {};
   for (const p of pays || []) (byShop[p.shop_id] ||= []).push(p);
   return NextResponse.json({
@@ -89,7 +93,7 @@ export async function GET(req) {
     cashfreeEnv: process.env.CASHFREE_ENV === "production" ? "production" : "sandbox",
     whatsappApi: !!(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID),
     agreementVersion: AGREEMENT_VERSION,
-    clients: (shops || []).map((s) => ({ ...s, agreement: agreement[s.id] || null, usage: usage[s.id] || null, owner_email: emails[s.owner_id] || "", payments: byShop[s.id] || [], total_paid: (byShop[s.id] || []).reduce((n, p) => n + p.amount, 0) })),
+    clients: (shops || []).map((s) => ({ ...s, gateway: gateway[s.id] || null, team_shop: isTeamOwner(s.owner_id), agreement: agreement[s.id] || null, usage: usage[s.id] || null, owner_email: emails[s.owner_id] || "", payments: byShop[s.id] || [], total_paid: (byShop[s.id] || []).reduce((n, p) => n + p.amount, 0) })),
   });
 }
 
@@ -159,8 +163,13 @@ export async function POST(req) {
       if (b.paymentMode !== undefined) {
         if (!["test", "cashfree"].includes(b.paymentMode)) return fail("Invalid payment mode");
         // Real money must go straight to the shop's own bank (Easy Split), never sit in Paytoken's account.
-        if (b.paymentMode === "cashfree" && shop.payment_mode !== "cashfree" && !(shop.cf_vendor_id && shop.cf_vendor_status === "ACTIVE")) {
-          return fail("Add the shop's bank account under \"Payout account\" first, and wait until Cashfree shows it as ACTIVE. Then switch to live payments.");
+        // Live money must go straight to the shop: through its OWN Cashfree account (connected by the owner in
+        // Settings → Online payments), or Easy Split to its bank. Exception: a shop owned by a Paytoken team login
+        // (your own demo shop), whose money is Paytoken's anyway.
+        if (b.paymentMode === "cashfree" && shop.payment_mode !== "cashfree" && !isTeamOwner(shop.owner_id) && !(shop.cf_vendor_id && shop.cf_vendor_status === "ACTIVE")) {
+          const gw = await getGateway(db, shop.id);
+          if (!gw) return fail("The shop owner must first connect their own Cashfree account (their Settings → Online payments). Then switch to live payments.");
+          if (gw.status !== "ok") return fail("The shop's own Cashfree account is not working right now. Ask the owner to check Settings → Online payments.");
         }
         patch.payment_mode = b.paymentMode;
       }

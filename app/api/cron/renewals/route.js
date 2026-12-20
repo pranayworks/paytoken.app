@@ -9,6 +9,7 @@ import { logActivity } from "@/lib/activity";
 import { logoImg } from "@/lib/leadEmail";
 import { usageReport } from "@/lib/usage";
 import { sendTeamEmail } from "@/lib/teamEmail";
+import { recheck } from "@/lib/shopGateway";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -94,5 +95,20 @@ export async function GET(req) {
       }
     }
   } catch { /* storage check is a bonus; renewals above already ran */ }
+  // Every shop's own Cashfree account: checked each morning (and also whenever a payment fails or the owner opens Settings).
+  // A newly broken one emails the team; a fixed one turns back on by itself.
+  try {
+    const { data: gws } = await db.from("shop_gateways").select("*").limit(2000);
+    if (gws?.length) {
+      const { data: names } = await db.from("shops").select("id, name").in("id", gws.map((g) => g.shop_id));
+      const nameOf = Object.fromEntries((names || []).map((n) => [n.id, n.name]));
+      result.gateways = { checked: 0, down: 0 };
+      for (let i = 0; i < gws.length; i += 5) {
+        await Promise.all(gws.slice(i, i + 5).map((g) => recheck(db, g, nameOf[g.shop_id] || "").catch(() => null)));
+      }
+      result.gateways.checked = gws.length;
+      result.gateways.down = gws.filter((g) => g.status === "down").length;
+    }
+  } catch { /* the check is a bonus */ }
   return NextResponse.json(result);
 }
