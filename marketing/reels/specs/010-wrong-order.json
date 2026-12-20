@@ -1,0 +1,19 @@
+{
+  "id": "010-wrong-order",
+  "title": "Puzzle hook: whose ginger tea is this? Token match = right order to the right person",
+  "scenes": [
+    { "type": "hook", "emoji": "🤔", "main": "ఈ ginger tea\nఎవరిది?", "sub": "Rush లో అందరూ \"నాదే\" అంటారు 👇",
+      "lines": [["Ginger tea", "×3"], ["Less sugar tea", "×2"], ["Strong tea", "×4"], ["…", ""]], "stamp": "ఎవరిది?",
+      "voice": "అన్నా! ఈ ginger tea ఎవరిది? Rush లో అందరూ నాదే అంటారు!" },
+    { "type": "phone", "screen": "options-te.png", "screen2": "cart-te.png", "main": "Order phone లోనే, exact గా", "sub": "తక్కువ చక్కెర, strong ✓",
+      "voice": "Paytoken లో customer తన order phone లోనే exact గా select చేస్తాడు." },
+    { "type": "phone", "screen": "token-te.png", "main": "ప్రతి order కి\nఒక Token #", "sub": "UPI paid ✓", "sfx": "ding",
+      "voice": "Pay చేస్తే, ఆ order కి ఒక token number వస్తుంది." },
+    { "type": "card", "image": "kot-ticket.png", "main": "Token match అయితేనే\nhand over ✓", "sub": "Wrong order, గొడవ లేదు",
+      "voice": "Counter screen లో same number. Token match అయితేనే hand over!" },
+    { "type": "cta", "main": "Rush లో confuse అయ్యే\nshop అన్న కి send చేయండి 👇", "pill": "FREE demo", "sub": "Hyderabad shops కోసం",
+      "voice": "Rush లో confuse అయ్యే shop అన్న కి ఈ video send చేయండి!" }
+  ],
+  "caption": "\"ఈ tea నాది అన్నా!\" Rush లో wrong order, గొడవ 🤔\nPaytoken: customer phone లోనే order + UPI pay → token number → counter లో token match అయితేనే hand over.\n\nమీ shop లో రోజుకు ఎన్ని wrong orders అవుతాయి? Comment చేయండి 👇\nRush లో confuse అయ్యే shop అన్న కి share చేయండి 🙏\nFree demo కోసం WhatsApp: 80749 35169",
+  "hashtags": "#Paytoken #TeaStall #ChaiShop #Hyderabad #SmallBusiness #QROrdering #UPI #TokenSystem #TeluguReels #Telangana #ShopOwners"
+}
