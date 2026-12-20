@@ -27,8 +27,8 @@ const isPhone = (p) => typeof p === "string" && /^[6-9]\d{9}$/.test(p);
 const isDate = (d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(new Date(d).getTime());
 const site = () => (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/+$/, "");
 
-const NEW_SHOP_COLS = ["renewal_reminded_for", "renewal_reminded_at", "renewal_reminded_by", "billing_cycle", "plan_key", "features", ...AUTOPAY_COLS];
-const COLS = "id, name, area, owner_id, business_type, slug, payment_mode, accepting_orders, plan_name, plan_amount, paid_until, suspended, owner_phone, admin_note, cf_vendor_id, cf_vendor_status, payout_last4, split_percent, created_at, renewal_reminded_for, renewal_reminded_at, renewal_reminded_by, billing_cycle, plan_key, features, " + AUTOPAY_COLS.join(", ");
+const NEW_SHOP_COLS = ["auto_paused_at", "renewal_reminded_for", "renewal_reminded_at", "renewal_reminded_by", "billing_cycle", "plan_key", "features", ...AUTOPAY_COLS];
+const COLS = "id, name, area, owner_id, business_type, slug, payment_mode, accepting_orders, plan_name, plan_amount, paid_until, suspended, owner_phone, admin_note, cf_vendor_id, cf_vendor_status, payout_last4, split_percent, created_at, renewal_reminded_for, renewal_reminded_at, renewal_reminded_by, billing_cycle, plan_key, features, auto_paused_at, " + AUTOPAY_COLS.join(", ");
 
 // Which plan (from Plans & pricing) and which features a shop gets. planKey "" = custom: features chosen by hand.
 async function planFeatures(planKey, features) {

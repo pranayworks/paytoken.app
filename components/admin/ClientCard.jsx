@@ -148,6 +148,7 @@ export default function ClientCard({ c, api, reload, cashfree, cashfreeEnv = "sa
         </div>
         <div className="ad-actions">
           <Badge tone={c.payment_mode === "test" ? "gray" : "blue"}>{c.payment_mode === "test" ? "Test payments" : cashfreeEnv === "production" ? "Live payments" : "Cashfree test"}</Badge>
+          {c.suspended && c.auto_paused_at && <Badge tone="red">Paused automatically: plan unpaid</Badge>}
           {idle && <Badge tone="red">{idle.days === null ? "No QR orders yet" : `Not used for ${idle.days} days`}</Badge>}
           <Badge tone={tone}>{label}</Badge>
         </div>

@@ -1,15 +1,18 @@
 import { NextResponse } from "next/server";
-import { selectCompat, missingColumn } from "@/lib/dbCompat";
+import { selectCompat, writeCompat, missingColumn } from "@/lib/dbCompat";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { safeEqual } from "@/lib/secure";
-import { indiaToday } from "@/lib/dates";
+import { indiaToday, addDays } from "@/lib/dates";
 import { renewalsDue, whenText, niceDate } from "@/lib/renewal";
 import { sendRenewal } from "@/lib/renewalSend";
 import { logActivity } from "@/lib/activity";
 import { logoImg } from "@/lib/leadEmail";
 import { usageReport } from "@/lib/usage";
 import { sendTeamEmail } from "@/lib/teamEmail";
-import { recheck } from "@/lib/shopGateway";
+import { recheck, isTeamOwner } from "@/lib/shopGateway";
+import { graceDays } from "@/lib/planPay";
+import { isDeletedShop } from "@/lib/deletedShop";
+import { teamEmail } from "@/lib/teamEmail";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -27,7 +30,7 @@ export async function GET(req) {
   const db = supabaseAdmin();
   const today = indiaToday();
   const { data, error } = await selectCompat((c) => db.from("shops").select(c).not("paid_until", "is", null).limit(5000),
-    "id, name, area, owner_phone, plan_name, plan_amount, paid_until, suspended, renewal_reminded_for, autopay_status", ["autopay_status"]);
+    "id, name, area, owner_id, owner_phone, plan_name, plan_amount, paid_until, suspended, renewal_reminded_for, autopay_status, admin_note", ["autopay_status"]);
   // Before the database update is run, don't send anything: we couldn't remember who was already reminded.
   if (error) return NextResponse.json({ error: missingColumn(error) ? "Run the database update first" : "Could not load clients" }, { status: 500 });
 
@@ -95,6 +98,32 @@ export async function GET(req) {
       }
     }
   } catch { /* storage check is a bonus; renewals above already ran */ }
+  // Unpaid plans: a shop still unpaid PAUSE_AFTER_DAYS (default 3) days after its plan ended is paused by itself.
+  // Customers then see "not taking QR orders"; the owner sees why and can pay with "Pay now", which switches it back on.
+  // Never Paytoken's own demo shop, a deleted shop, or a shop already paused.
+  try {
+    const grace = graceDays();
+    const cutoff = addDays(today, -grace);
+    const toPause = (data || []).filter((s) => !s.suspended && s.paid_until && s.paid_until < cutoff && !isDeletedShop(s) && !isTeamOwner(s.owner_id));
+    const paused = [];
+    for (const s of toPause) {
+      const { error: pErr } = await writeCompat((row) => db.from("shops").update(row).eq("id", s.id).eq("suspended", false), { suspended: true, auto_paused_at: new Date().toISOString() }, ["auto_paused_at"]);
+      if (pErr) continue;
+      paused.push(s);
+      await logActivity(db, null, { action: "Paused automatically", type: "client", id: s.id, name: s.name, details: `Plan ended ${niceDate(s.paid_until)} and was not paid within ${grace} days` });
+    }
+    result.autoPaused = paused.length;
+    if (paused.length) {
+      result.pausedEmailed = await sendTeamEmail({
+        key: `autopause-${today}`,
+        subject: `⏸️ ${paused.length} shop${paused.length === 1 ? "" : "s"} paused for an unpaid plan`,
+        html: teamEmail({ title: "Paused automatically (plan not paid)", tone: "bad", shopId: paused[0].id,
+          lines: [...paused.map((s) => `${s.name}${s.area ? ` (${s.area})` : ""}: plan ended ${niceDate(s.paid_until)}${s.plan_amount ? `, ₹${Number(s.plan_amount).toLocaleString("en-IN")}` : ""}`),
+            "Their QR ordering is off. Each owner can tap \"Pay now\" on their dashboard; the shop switches back on by itself when the payment arrives."] }),
+      });
+    }
+  } catch { /* the pause is a bonus; reminders above already ran */ }
+
   // Every shop's own Cashfree account: checked each morning (and also whenever a payment fails or the owner opens Settings).
   // A newly broken one emails the team; a fixed one turns back on by itself.
   try {

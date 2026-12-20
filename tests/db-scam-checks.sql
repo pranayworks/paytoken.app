@@ -259,3 +259,10 @@ set role anon;
 do $$ begin insert into public.shop_gateways (shop_id, client_id, secret_enc) values ('aaaaaaaa-0000-0000-0000-000000000001', 'evil12345', 'v1.x.y.z.evil'); exception when others then null; end $$;
 reset role;
 select pg_temp.chk('keys can''t be changed or added by owners or the public', (select count(*) = 1 and bool_and(client_id = 'CFtestid1234') from public.shop_gateways));
+
+-- 16. "Pay now" plan payments: only the server can read or create them
+set role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-1111-1111-111111111111',false) \gset
+do $$ begin insert into public.plan_orders (shop_id, amount, status) values ('bbbbbbbb-0000-0000-0000-000000000002', 1, 'paid'); exception when others then null; end $$;
+reset role;
+select pg_temp.chk('an owner can''t write a fake "paid" plan payment', (select count(*) = 0 from public.plan_orders));

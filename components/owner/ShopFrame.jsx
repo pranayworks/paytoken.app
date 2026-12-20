@@ -16,7 +16,7 @@ export default function ShopFrame({ shopId, page = "kot", actions, children }) {
   const allowed = canSee(shop.role, page);
   const body = (
     <OwnerShell shop={shop} page={page} actions={allowed ? actions : null}>
-      {shop.role === "owner" && <PlanNotice shop={shop} />}
+      {shop.role === "owner" && <PlanNotice shop={shop} reload={reload} />}
       {allowed ? children(shop, reload) : <div className="card">{OWNER_TEXT.en.notForRole}</div>}
     </OwnerShell>
   );

@@ -4,6 +4,7 @@ import { verifyCashfreeSignature, fromCashfreeOrderId } from "@/lib/cashfree";
 import { confirmPayment } from "@/lib/payments";
 import { confirmTablePayment } from "@/lib/tablePay";
 import { getGateway, credsOf } from "@/lib/shopGateway";
+import { confirmPlanOrder } from "@/lib/planPay";
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +37,14 @@ export async function POST(req) {
   if (!order) {
     // Not a food order: maybe a table bill paid from the table QR.
     const { data: pay } = await supabaseAdmin().from("table_payments").select("id, shop_id, amount, mode, status").eq("id", orderId).maybeSingle();
-    if (!pay || pay.mode !== "cashfree") return NextResponse.json({ ok: true });
+    if (!pay) {
+      // Not a table bill either: maybe a shop paying its Paytoken plan ("Pay now").
+      const { data: po } = await supabaseAdmin().from("plan_orders").select("id, shop_id, amount, months, status").eq("id", orderId).maybeSingle();
+      if (!po) return NextResponse.json({ ok: true });
+      try { await confirmPlanOrder(supabaseAdmin(), po); } catch { return NextResponse.json({ error: "Could not confirm" }, { status: 500 }); }
+      return NextResponse.json({ ok: true });
+    }
+    if (pay.mode !== "cashfree") return NextResponse.json({ ok: true });
     try { await confirmTablePayment(pay); } catch { return NextResponse.json({ error: "Could not confirm" }, { status: 500 }); }
     return NextResponse.json({ ok: true });
   }
