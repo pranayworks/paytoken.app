@@ -15,7 +15,7 @@ export async function GET(req) {
   const r = await callScript("ping");
   if (r.ok) return NextResponse.json({ ok: true, why: `Connected ✓ Emails will go from ${r.owner || "your Gmail"}.` });
   if (r.error === "not allowed") return NextResponse.json({ ok: false, why: "The script answered, but the secret doesn't match. Run setup again in Apps Script, copy the code from the log exactly (no spaces), update GOOGLE_SCRIPT_SECRET in Vercel, and redeploy." });
-  if (r.error === "not json") return NextResponse.json({ ok: false, why: /accounts\.google|sign in|signin/i.test(`${r.finalUrl} ${r.preview}`) ? "Google asked for a sign-in: the web app isn't open to Anyone. In Apps Script: Deploy → Manage deployments → ✏️ Edit → Who has access: Anyone → Deploy." : `The script didn't answer properly (${r.status}). ${r.preview || ""}`.trim() });
+  if (r.error === "not json") return NextResponse.json({ ok: false, why: (r.status === 401 || r.status === 403 || /accounts\.google|sign in|signin/i.test(`${r.finalUrl} ${r.preview}`)) ? `Google blocked the call (${r.status}): the web app is not open to "Anyone". In Apps Script: Deploy → New deployment → ⚙ Web app → Execute as: Me → Who has access: Anyone → Deploy → Authorize. Copy the NEW Web app URL (ends in /exec, not /dev) into Vercel GOOGLE_SCRIPT_URL and redeploy Vercel.` : `The script didn't answer properly (${r.status}). ${r.preview || ""}`.trim() });
   if (r.error === "unknown action") return NextResponse.json({ ok: false, why: "The script is an old copy. Paste the latest Paytoken-Google-Script.gs, Save, then Deploy → Manage deployments → ✏️ Edit → Version: New version → Deploy." });
   return NextResponse.json({ ok: false, why: `Could not reach the script: ${r.error || "no answer"}.` });
 }

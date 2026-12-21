@@ -1,32 +1,18 @@
 "use client";
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
-import { BUSINESS_TYPES, TYPE_KEYS, typeLabel } from "@/lib/businessTypes";
+import { BUSINESS_TYPES, typeLabel } from "@/lib/businessTypes";
 import { useOwner } from "@/components/owner/useOwner";
 import Branches from "@/components/owner/Branches";
 
 export default function Dashboard() {
-  const router = useRouter();
   const me = useOwner();
   const [shops, setShops] = useState(null);
-  const [name, setName] = useState("");
-  const [area, setArea] = useState("");
-  const [type, setType] = useState("tea");
-  const [error, setError] = useState("");
 
   useEffect(() => {
     supabaseBrowser().from("shops").select("id, owner_id, name, area, payment_mode, business_type, suspended").order("created_at").then(({ data }) => setShops(data || []));
   }, []);
-
-  const create = async (e) => {
-    e.preventDefault();
-    setError("");
-    const { data, error: err } = await supabaseBrowser().from("shops").insert({ name: name.trim(), area: area.trim(), business_type: type }).select("id").single();
-    if (err) return setError(err.message);
-    router.push(`/dashboard/${data.id}/menu`);
-  };
 
   return (
     <div style={{ display: "grid", gap: 24 }}>
@@ -36,7 +22,7 @@ export default function Dashboard() {
       </div>
       <Branches />
       {shops === null ? <p className="muted">Loading…</p> : shops.length === 0 ? (
-        <p className="card muted">No shops yet. Add your first shop below.</p>
+        <p className="card muted">No shop is linked to this login yet. Please message us on WhatsApp and we'll link your shop.</p>
       ) : (
         <div className="grid">
           {shops.map((s) => (
@@ -48,18 +34,9 @@ export default function Dashboard() {
           ))}
         </div>
       )}
-      <form onSubmit={create} className="card" style={{ display: "grid", gap: 10 }}>
-        <h2 style={{ fontSize: 20 }}>Add a shop</h2>
-        <div className="row">
-          <input placeholder="Shop name, e.g. Sri Sai Tea Point" required value={name} onChange={(e) => setName(e.target.value)} style={{ flex: "2 1 220px" }} />
-          <input placeholder="Area (optional)" value={area} onChange={(e) => setArea(e.target.value)} style={{ flex: "2 1 160px" }} />
-          <select value={type} onChange={(e) => setType(e.target.value)} aria-label="Type of shop" style={{ flex: "1 1 160px" }}>
-            {TYPE_KEYS.map((k) => <option key={k} value={k}>{BUSINESS_TYPES[k].icon} {BUSINESS_TYPES[k].label}</option>)}
-          </select>
-          <button className="btn-red" style={{ flex: "1 1 120px" }}>Add shop</button>
-        </div>
-        {error && <p className="err">{error}</p>}
-      </form>
+      <p className="muted" style={{ fontSize: 14 }}>
+        Need another shop or branch? <a href={`https://wa.me/918074935169?text=${encodeURIComponent("Hi Paytoken! I'd like to add another shop to my account.")}`}>Message us on WhatsApp</a> and we&apos;ll set it up with its plan.
+      </p>
     </div>
   );
 }
