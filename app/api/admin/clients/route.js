@@ -17,7 +17,8 @@ import { niceDate } from "@/lib/renewal";
 import { sendRenewal } from "@/lib/renewalSend";
 import { getPlans } from "@/lib/plansData";
 import { FEATURE_KEYS, FEATURES, cleanFeatures } from "@/lib/features";
-import { getGateway, isTeamOwner, maskId } from "@/lib/shopGateway";
+import { getGateway, isTeamOwner, maskId, keysProblem, saveGateway, recheck, SAVE_FAIL } from "@/lib/shopGateway";
+import { canLockSecrets } from "@/lib/secretBox";
 import { isDeletedShop } from "@/lib/deletedShop";
 import { notePayment } from "@/lib/googleScript";
 import { makeInvite } from "@/lib/invite";
@@ -214,6 +215,25 @@ export async function POST(req) {
       if (!owner?.user?.email) return fail("This shop has no owner email");
       try { const { link } = await makeInvite(db, { shopId: shop.id, email: owner.user.email, ownerName: shop.owner_name || "", by: actor.id }); await log("Made login link"); return NextResponse.json({ ok: true, link }); }
       catch (e) { return fail(e.message, 500); }
+    }
+
+    // The team connects the shop's own Cashfree (same as the owner's Settings → Online payments).
+    case "gateway": {
+      const clientId = String(b.clientId || "").trim(), clientSecret = String(b.clientSecret || "").trim();
+      const bad = keysProblem(clientId, clientSecret);
+      if (bad) return fail(bad.error);
+      if (!canLockSecrets()) return fail("Add GATEWAY_SECRET_KEY in Vercel first (it locks the shop's keys).", 503);
+      const res = await saveGateway(db, shop.id, { clientId, clientSecret }, actor.id);
+      if (!res.ok) return fail(SAVE_FAIL[res.issue] || SAVE_FAIL.cashfree);
+      await log("Connected the shop's own Cashfree", maskId(clientId));
+      return NextResponse.json({ ok: true, gateway: { status: "ok", client_id: maskId(clientId) } });
+    }
+    case "gatewayCheck": {
+      const row = await getGateway(db, shop.id);
+      if (!row) return fail("No Cashfree account connected yet.");
+      await recheck(db, row, shop.name);
+      const after = await getGateway(db, shop.id);
+      return NextResponse.json({ ok: true, gateway: { status: after.status, issue: after.issue, client_id: maskId(after.client_id) } });
     }
 
     case "payout": return payout(db, shop, b, update);

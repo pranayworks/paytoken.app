@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isUuid } from "@/lib/format";
 import { shopUser } from "@/lib/accounts";
-import { getGateway, saveGateway, recheck, maskId, isTeamOwner } from "@/lib/shopGateway";
+import { getGateway, saveGateway, recheck, maskId, isTeamOwner, keysProblem } from "@/lib/shopGateway";
 import { canLockSecrets } from "@/lib/secretBox";
 import { logActivity } from "@/lib/activity";
 
@@ -60,9 +60,8 @@ export async function POST(req, { params }) {
   if (b.action === "save") {
     const clientId = String(b.clientId || "").trim();
     const clientSecret = String(b.clientSecret || "").trim();
-    if (!/^[A-Za-z0-9_\-.]{6,120}$/.test(clientId)) return fail("Please paste the App ID (Client ID) from Cashfree.", 400, "badId");
-    if (!/^[A-Za-z0-9_\-.]{10,200}$/.test(clientSecret)) return fail("Please paste the Secret Key from Cashfree.", 400, "badSecret");
-    if (process.env.CASHFREE_ENV === "production" && /^TEST/i.test(clientId)) return fail("These are Cashfree TEST keys. Please copy the LIVE (Production) keys.", 400, "testKeys");
+    const bad = keysProblem(clientId, clientSecret);
+    if (bad) return fail(bad.error, 400, bad.code);
     if (!canLockSecrets()) return fail("Saving payment keys is not set up yet. Please contact Paytoken.", 503);
     const res = await saveGateway(c.db, shopId, { clientId, clientSecret }, c.me.user.id);
     if (!res.ok) {

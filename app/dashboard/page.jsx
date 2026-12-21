@@ -11,7 +11,7 @@ export default function Dashboard() {
   const [shops, setShops] = useState(null);
 
   useEffect(() => {
-    supabaseBrowser().from("shops").select("id, owner_id, name, area, payment_mode, business_type, suspended").order("created_at").then(({ data }) => setShops(data || []));
+    supabaseBrowser().from("shops").select("id, owner_id, name, area, payment_mode, business_type, suspended").order("created_at").then(({ data }) => setShops((data || []).filter((s) => !(s.name === "Deleted shop" && s.suspended))));
   }, []);
 
   return (

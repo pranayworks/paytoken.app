@@ -64,7 +64,7 @@ function moneyTo(c) {
   if (c.gateway) return `Shop's own Cashfree (${c.gateway.client_id}) · ${c.gateway.status === "ok" ? "working ✓" : "NOT WORKING"}`;
   if (c.cf_vendor_id) return `Shop's account ••${c.payout_last4} · ${c.cf_vendor_status || "pending"} · ${Number(c.split_percent)}% (Easy Split)`;
   if (c.team_shop) return "Paytoken's own Cashfree account (your demo shop)";
-  return "Not set up: the owner connects their own Cashfree in Settings → Online payments";
+  return "Not set up yet: use \"Connect Cashfree\" below (or the owner does it in Settings → Online payments)";
 }
 
 export default function ClientCard({ c, api, reload, cashfree, cashfreeEnv = "sandbox", agreementVersion = "", notify, startPanel = "", contact = "", plans = [] }) {
@@ -190,6 +190,7 @@ export default function ClientCard({ c, api, reload, cashfree, cashfreeEnv = "sa
           : <button className="ad-btn small" disabled={busy} onClick={() => confirm(`Pause ${c.name}? Customers won't be able to order by QR until you resume.`) && act({ action: "pause" }, () => `${c.name} paused.`)}><Pause size={14} /> Pause</button>}
         <button className="ad-btn small" disabled={busy || !c.owner_email} onClick={sendLink}><KeyRound size={14} /> Login link</button>
         <button className="ad-btn small" onClick={() => toggle("edit")}><Pencil size={14} /> Edit</button>
+        {!c.team_shop && <button className={`ad-btn small${c.gateway?.status === "ok" ? "" : " primary"}`} onClick={() => toggle("gateway")}><Landmark size={14} /> {c.gateway ? "Cashfree keys" : "Connect Cashfree"}</button>}
         {(EASY_SPLIT || c.cf_vendor_id) && <button className="ad-btn small" onClick={() => toggle("bank")}><Landmark size={14} /> Payout account</button>}
         <button className="ad-btn small" onClick={() => toggle("autopay")}><Repeat size={14} /> AutoPay</button>
         <a className="ad-btn small" href={menuUrl} target="_blank" rel="noreferrer"><ExternalLink size={14} /> Menu</a>
@@ -204,10 +205,37 @@ export default function ClientCard({ c, api, reload, cashfree, cashfreeEnv = "sa
       {panel === "pay" && <PaymentPanel c={c} act={act} busy={busy} close={() => setPanel("")} invoice={invoice} plans={plans} />}
       {panel === "log" && <ClientLog id={c.id} />}
       {panel === "edit" && <EditPanel c={c} act={act} busy={busy} close={() => setPanel("")} plans={plans} cashfreeEnv={cashfreeEnv} />}
+      {panel === "gateway" && <GatewayPanel c={c} act={act} busy={busy} close={() => setPanel("")} />}
       {panel === "bank" && <BankPanel c={c} act={act} busy={busy} cashfree={cashfree} />}
       {panel === "autopay" && <AutopayPanel c={c} act={act} busy={busy} cashfree={cashfree} base={base} notify={notify} />}
       {paymentsTable}
     </div>
+  );
+}
+
+// The shop's own Cashfree keys, entered by the team during setup (the owner can also do it in Settings → Online payments).
+// Cashfree checks the keys before they're saved; the secret is stored locked and never shown again.
+function GatewayPanel({ c, act, busy, close }) {
+  const [f, setF] = useState({ clientId: "", clientSecret: "" });
+  const save = async (e) => {
+    e.preventDefault();
+    const r = await act({ action: "gateway", clientId: f.clientId.trim(), clientSecret: f.clientSecret.trim() }, () => `Cashfree connected for ${c.name} ✓. Now set Payments to Live in Edit.`);
+    if (r) { setF({ clientId: "", clientSecret: "" }); close(); }
+  };
+  return (
+    <form onSubmit={save} className="ad-form ad-sub-panel" autoComplete="off">
+      <p className="full ad-muted" style={{ margin: 0 }}>
+        {c.gateway ? <>Connected: <b>{c.gateway.client_id}</b> · {c.gateway.status === "ok" ? "working ✓" : "NOT WORKING"}. Paste new keys below only to replace them.</>
+          : <>Customer money goes straight to the shop&apos;s own Cashfree account. In the <b>shop&apos;s</b> Cashfree dashboard: Developers → API Keys → <b>Live (Production)</b> → copy App ID and Secret Key.</>}
+      </p>
+      <label>App ID (Client ID)<input required value={f.clientId} onChange={(e) => setF({ ...f, clientId: e.target.value.trim() })} spellCheck={false} autoComplete="off" /></label>
+      <label>Secret Key<input required type="password" value={f.clientSecret} onChange={(e) => setF({ ...f, clientSecret: e.target.value.trim() })} spellCheck={false} autoComplete="new-password" /></label>
+      <div className="ad-form-actions">
+        <button className="ad-btn primary" disabled={busy}>{busy ? "Checking with Cashfree…" : "Check & save keys"}</button>
+        {c.gateway && <button type="button" className="ad-btn" disabled={busy} onClick={() => act({ action: "gatewayCheck" }, (r) => (r.gateway?.status === "ok" ? "Cashfree is working ✓" : "Cashfree is NOT working. See the red note on the card."))}>Test connection</button>}
+        <button type="button" className="ad-btn" onClick={close}>Cancel</button>
+      </div>
+    </form>
   );
 }
 
@@ -277,7 +305,7 @@ function EditPanel({ c, act, busy, close, plans, cashfreeEnv = "sandbox" }) {
       <label>Payments<select value={f.paymentMode} onChange={set("paymentMode")}><option value="test">Test mode (no real money)</option><option value="cashfree">{live ? "Live (Cashfree)" : "Cashfree test (sandbox)"}</option></select></label>
       {(EASY_SPLIT || c.cf_vendor_id) && <label>Shop&apos;s share of each payment (%)<input inputMode="decimal" value={f.splitPercent} onChange={set("splitPercent")} /></label>}
       {!(EASY_SPLIT || c.cf_vendor_id) && f.paymentMode === "cashfree" && !c.team_shop && c.gateway?.status !== "ok" && (
-        <p className="full ad-notice tone-warn" style={{ margin: 0 }}>Live payments need the owner&apos;s own Cashfree first: they open their dashboard → Settings → Online payments → paste their Cashfree keys. Until then, keep Test mode.</p>
+        <p className="full ad-notice tone-warn" style={{ margin: 0 }}>Live payments need the shop&apos;s own Cashfree first: use &quot;Connect Cashfree&quot; on this card (or the owner pastes their keys in Settings → Online payments). Until then, keep Test mode.</p>
       )}
       <label className="full">Private note<textarea rows={2} maxLength={500} value={f.note} onChange={set("note")} /></label>
       <div className="ad-form-actions"><button className="ad-btn primary" disabled={busy}>Save</button><button type="button" className="ad-btn" onClick={close}>Cancel</button></div>

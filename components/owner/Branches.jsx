@@ -13,7 +13,7 @@ export default function Branches() {
   const [rows, setRows] = useState(null);
   const [period, setPeriod] = useState("week");
   useEffect(() => {
-    supabaseBrowser().rpc("my_branches_summary", { p_day: todayIndia() }).then(({ data, error }) => setRows(error ? [] : data || []));
+    supabaseBrowser().rpc("my_branches_summary", { p_day: todayIndia() }).then(({ data, error }) => setRows(error ? [] : (data || []).filter((r) => !(r.name === "Deleted shop" && r.suspended))));
   }, []);
   if (!rows || rows.length < 2) return null;
 

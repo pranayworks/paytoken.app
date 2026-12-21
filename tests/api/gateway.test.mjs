@@ -194,3 +194,22 @@ test("admin list shows each shop's account status but never its keys", async () 
   assert.ok(!JSON.stringify(r.json).includes(SECRET));
   assert.ok(!JSON.stringify(r.json).includes(ID));
 });
+
+test("the team can connect a shop's Cashfree from the admin console: checked with Cashfree, secret locked, never shown back", async () => {
+  const bad = await admin({ action: "gateway", shopId: SHOP, clientId: ID, clientSecret: "wrong_secret_123456" });
+  assert.equal(bad.status, 400);
+  assert.match(bad.json.error, /did not accept/);
+  assert.equal(db.shop_gateways.length, 0);
+  assert.equal((await admin({ action: "gateway", shopId: SHOP, clientId: "x", clientSecret: SECRET })).status, 400);
+  const ok = await admin({ action: "gateway", shopId: SHOP, clientId: ID, clientSecret: SECRET });
+  assert.equal(ok.status, 200, JSON.stringify(ok.json));
+  assert.equal(db.shop_gateways.length, 1);
+  assert.ok(!JSON.stringify(db.shop_gateways[0]).includes(SECRET), "secret stored locked");
+  assert.ok(!JSON.stringify(ok.json).includes(SECRET));
+  assert.equal((await admin({ action: "gatewayCheck", shopId: SHOP })).json.gateway.status, "ok");
+  // the owner sees it connected in Settings
+  assert.equal((await g("GET")).json.connected, true);
+  // only the team can do it
+  const sneaky = await clients.POST(new Request("https://x.test/api/admin/clients", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer owner-token" }, body: JSON.stringify({ action: "gateway", shopId: SHOP, clientId: ID, clientSecret: SECRET }) }));
+  assert.ok(sneaky.status === 401 || sneaky.status === 403);
+});

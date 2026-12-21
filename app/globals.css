@@ -810,14 +810,14 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 /* All your shops (owners with 2+ branches) */
 .branches { display: grid; gap: 12px; }
 .branches .seg { display: inline-flex; border: 1px solid var(--line, #e5e0dc); border-radius: 10px; overflow: hidden; }
-.branches .seg button { border: 0; background: #fff; padding: 8px 12px; font-weight: 600; cursor: pointer; min-height: 40px; }
+.branches .seg button { border: 0; border-radius: 0; background: var(--card); color: var(--ink); padding: 8px 12px; font-weight: 600; cursor: pointer; min-height: 40px; }
 .branches .seg button[aria-pressed="true"] { background: var(--red, #E8344F); color: #fff; }
 .branch-bars { display: grid; gap: 10px; }
 .branch-row { display: grid; gap: 6px; text-decoration: none; color: inherit; padding: 10px; border-radius: 10px; border: 1px solid var(--line, #eee); }
-.branch-row:hover { background: #fff8f5; }
-.branch-bar { height: 12px; background: #f3eeea; border-radius: 6px; overflow: hidden; }
+.branch-row:hover { background: var(--soft); }
+.branch-bar { height: 12px; background: var(--soft); border-radius: 6px; overflow: hidden; }
 .branch-bar span { display: block; height: 100%; background: var(--red, #E8344F); border-radius: 6px; }
-.branch-num .up { color: #15803d; font-weight: 700; }
+.branch-num .up { color: var(--ok); font-weight: 700; }
 .branch-num .down { color: #b91c1c; font-weight: 700; }
 
 /* New client welcome page (/w/<code>) */
