@@ -61,31 +61,3 @@ returns json language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.my_branches_summary(date) from public, anon;
 grant execute on function public.my_branches_summary(date) to authenticated;
-
--- 4. Rate limits for sensitive actions (counted in the database, so every server copy shares the same count).
--- key = what + who (a login id, or a one-way hash of the IP). Only the server can use it.
-create table if not exists public.rate_hits (
-  key text primary key check (char_length(key) <= 200),
-  window_start timestamptz not null default now(),
-  hits integer not null default 0
-);
-alter table public.rate_hits enable row level security;
-revoke all on public.rate_hits from public, anon, authenticated;
-grant select, insert, update, delete on public.rate_hits to service_role;
-
--- true = allowed (and counted); false = too many in this window.
-create or replace function public.rate_hit(p_key text, p_max integer, p_window_sec integer)
-returns boolean language plpgsql security definer set search_path = public as $$
-declare r public.rate_hits;
-begin
-  insert into public.rate_hits as h (key, window_start, hits) values (left(p_key, 200), now(), 1)
-  on conflict (key) do update set
-    hits = case when h.window_start < now() - make_interval(secs => p_window_sec) then 1 else h.hits + 1 end,
-    window_start = case when h.window_start < now() - make_interval(secs => p_window_sec) then now() else h.window_start end
-  returning * into r;
-  -- Old rows are cleared now and then, so the table stays small.
-  if random() < 0.01 then delete from public.rate_hits where window_start < now() - interval '1 day'; end if;
-  return r.hits <= p_max;
-end $$;
-revoke all on function public.rate_hit(text, integer, integer) from public, anon, authenticated;
-grant execute on function public.rate_hit(text, integer, integer) to service_role;

@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { limit } from "@/lib/rateLimit";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isUuid } from "@/lib/format";
 import { cleanText } from "@/lib/secure";
@@ -37,8 +36,6 @@ export async function GET(req, { params }) {
 
 // "I agree": saves who agreed, when, to which version and which plan.
 export async function POST(req, { params }) {
-  const limited = await limit(supabaseAdmin(), req, "agreement", { max: 10, windowSec: 3600 });
-  if (limited) return limited;
   const { shopId } = await params;
   const me = await ownerOf(req, shopId);
   if (!me) return fail("Not allowed", 403);

@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { limit } from "@/lib/rateLimit";
 import { randomBytes } from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isUuid } from "@/lib/format";
@@ -10,8 +9,6 @@ export const dynamic = "force-dynamic";
 
 // TEST MODE ONLY: simulates a successful payment. Refused for shops on live payments.
 export async function POST(req, { params }) {
-  const limited = await limit(supabaseAdmin(), req, "testpay", { max: 30, windowSec: 600 });
-  if (limited) return limited;
   const { orderId } = await params;
   const body = await req.json().catch(() => null);
   const code = body?.code;

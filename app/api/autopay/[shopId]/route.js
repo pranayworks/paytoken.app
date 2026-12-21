@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { limit } from "@/lib/rateLimit";
 import { timingSafeEqual } from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isUuid } from "@/lib/format";
@@ -35,8 +34,6 @@ export async function GET(req, { params }) {
 
 // After the owner comes back from Cashfree: ask Cashfree for the real status (never trust the browser).
 export async function POST(req, { params }) {
-  const limited = await limit(supabaseAdmin(), req, "autopay", { max: 10, windowSec: 600 });
-  if (limited) return limited;
   const { shopId } = await params;
   const b = await req.json().catch(() => ({}));
   const shop = await load(shopId, b?.k);

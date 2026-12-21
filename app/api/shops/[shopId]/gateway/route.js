@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { limit } from "@/lib/rateLimit";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isUuid } from "@/lib/format";
 import { shopUser } from "@/lib/accounts";
@@ -45,8 +44,6 @@ export async function GET(req, { params }) {
 }
 
 export async function POST(req, { params }) {
-  const limited = await limit(supabaseAdmin(), req, "gateway", { max: 10, windowSec: 600 });
-  if (limited) return limited;
   const { shopId } = await params;
   const c = await check(req, shopId, ["owner"]);
   if (c.err) return c.err;
@@ -83,8 +80,6 @@ export async function POST(req, { params }) {
 
 // Removes the keys. A live shop goes back to test mode, so its customers' money can't end up anywhere else.
 export async function DELETE(req, { params }) {
-  const limited = await limit(supabaseAdmin(), req, "gateway", { max: 10, windowSec: 600 });
-  if (limited) return limited;
   const { shopId } = await params;
   const c = await check(req, shopId, ["owner"]);
   if (c.err) return c.err;

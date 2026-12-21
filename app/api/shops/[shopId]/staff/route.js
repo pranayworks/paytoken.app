@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { limit } from "@/lib/rateLimit";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isUuid } from "@/lib/format";
 import { cleanText } from "@/lib/secure";
@@ -31,8 +30,6 @@ export async function GET(req, { params }) {
 
 // Add a staff member, change their role, make a new login link, or remove them.
 export async function POST(req, { params }) {
-  const limited = await limit(supabaseAdmin(), req, "staff", { max: 30, windowSec: 3600 });
-  if (limited) return limited;
   const { shopId } = await params;
   const me = await owner(req, shopId);
   if (!me) return fail("Only the shop owner can manage staff", 403);

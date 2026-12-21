@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { limit } from "@/lib/rateLimit";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isUuid } from "@/lib/format";
 import { shopUser } from "@/lib/accounts";
@@ -56,8 +55,6 @@ export async function GET(req, { params }) {
 }
 
 export async function POST(req, { params }) {
-  const limited = await limit(supabaseAdmin(), req, "attend", { max: 30, windowSec: 600 });
-  if (limited) return limited;
   const { shopId } = await params;
   if (!isUuid(shopId)) return fail("Invalid request");
   const db = supabaseAdmin();

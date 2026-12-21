@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { limit } from "@/lib/rateLimit";
 import { randomBytes } from "node:crypto";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isUuid } from "@/lib/format";
@@ -31,19 +30,17 @@ const THUMB_MAX = 100 * 1024;
 // Add or change an item's photo. Body: the image file itself (JPG, PNG or WebP, up to 1 MB).
 // ?thumb=1: the small copy for the menu list (JPEG, up to 100 KB), sent right after the photo.
 export async function POST(req, { params }) {
-  const limited = await limit(supabaseAdmin(), req, "menuphoto", { max: 120, windowSec: 3600 });
-  if (limited) return limited;
   const { shopId } = await params;
   const q = new URL(req.url).searchParams;
   const itemId = q.get("item") || "";
   const c = await check(req, shopId, itemId);
   if (c.err) return c.err;
   const isThumb = q.get("thumb") === "1";
-  const sizeLimit = isThumb ? THUMB_MAX : MAX;
+  const limit = isThumb ? THUMB_MAX : MAX;
   const len = Number(req.headers.get("content-length") || 0);
-  if (len > sizeLimit) return fail("Photo is too big (max 1 MB)", 413);
+  if (len > limit) return fail("Photo is too big (max 1 MB)", 413);
   const buf = Buffer.from(await req.arrayBuffer());
-  if (!buf.length || buf.length > sizeLimit) return fail("Photo is too big (max 1 MB)", 413);
+  if (!buf.length || buf.length > limit) return fail("Photo is too big (max 1 MB)", 413);
   const type = imageType(buf);
   if (!type) return fail("Please choose a JPG, PNG or WebP photo");
   if (isThumb) {
@@ -67,8 +64,6 @@ export async function POST(req, { params }) {
 
 // Remove an item's photo.
 export async function DELETE(req, { params }) {
-  const limited = await limit(supabaseAdmin(), req, "menuphoto", { max: 120, windowSec: 3600 });
-  if (limited) return limited;
   const { shopId } = await params;
   const itemId = new URL(req.url).searchParams.get("item") || "";
   const c = await check(req, shopId, itemId);
