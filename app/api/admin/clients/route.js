@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { limit } from "@/lib/rateLimit";
 import { selectCompat, writeCompat, missingColumn } from "@/lib/dbCompat";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isPlatformAdmin } from "@/lib/admin";
@@ -100,6 +101,8 @@ export async function GET(req) {
 }
 
 export async function POST(req) {
+  const limited = await limit(supabaseAdmin(), req, "admin", { max: 600, windowSec: 3600 });
+  if (limited) return limited;
   const actor = await isPlatformAdmin(req);
   if (!actor) return fail("Not allowed", 403);
   const b = await req.json().catch(() => null);

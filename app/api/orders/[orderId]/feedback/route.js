@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { limit } from "@/lib/rateLimit";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isUuid } from "@/lib/format";
 import { safeEqual, cleanText } from "@/lib/secure";
@@ -8,6 +9,8 @@ export const dynamic = "force-dynamic";
 // 👍 / 👎 from the customer's phone. Only for paid orders, only once per order,
 // and only with the secret code from that order's link.
 export async function POST(req, { params }) {
+  const limited = await limit(supabaseAdmin(), req, "feedback", { max: 10, windowSec: 600 });
+  if (limited) return limited;
   const { orderId } = await params;
   const body = await req.json().catch(() => null);
   const rating = body?.rating;

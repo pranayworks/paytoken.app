@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { limit } from "@/lib/rateLimit";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isPlatformAdmin } from "@/lib/admin";
 import { isUuid } from "@/lib/format";
@@ -11,6 +12,8 @@ const BUCKET = "menu-photos";
 // Paytoken team: delete a shop's data (it left, or asked to be erased). Body: { shopId, confirm: "<shop name>" }.
 // Keeps only its payments to Paytoken (invoices) and its signed agreement, which the law requires us to keep.
 export async function POST(req) {
+  const limited = await limit(supabaseAdmin(), req, "purge", { max: 10, windowSec: 3600 });
+  if (limited) return limited;
   const admin = await isPlatformAdmin(req);
   if (!admin) return NextResponse.json({ error: "Not allowed" }, { status: 403 });
   const body = await req.json().catch(() => null);

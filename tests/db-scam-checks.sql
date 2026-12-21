@@ -295,3 +295,15 @@ select set_config('request.jwt.claim.sub','22222222-2222-2222-2222-222222222222'
 do $$ begin insert into public.staff_attendance (shop_id, user_id, day) values ('bbbbbbbb-0000-0000-0000-000000000002', '22222222-2222-2222-2222-222222222222', public.india_today()); exception when others then null; end $$;
 reset role;
 select pg_temp.chk('nobody can fake their own attendance', (select count(*) = 0 from public.staff_attendance));
+
+-- 19. Rate limits: counted in the database, and nobody but the server can touch the counter
+reset role;
+select pg_temp.chk('rate limit allows 3 then blocks the 4th',
+  (select public.rate_hit('test:a', 3, 600) and public.rate_hit('test:a', 3, 600) and public.rate_hit('test:a', 3, 600) and not public.rate_hit('test:a', 3, 600)));
+update public.rate_hits set window_start = now() - interval '11 minutes' where key = 'test:a';
+select pg_temp.chk('the window resets after it ends', (select public.rate_hit('test:a', 3, 600)));
+set role authenticated;
+do $$ begin perform public.rate_hit('test:a', 1000, 1); raise exception 'allowed'; exception when insufficient_privilege then null; when others then if sqlerrm = 'allowed' then raise; end if; end $$;
+do $$ begin delete from public.rate_hits; exception when others then null; end $$;
+reset role;
+select pg_temp.chk('a logged-in user can''t reset their own limit', (select count(*) = 1 from public.rate_hits where key = 'test:a'));

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { limit } from "@/lib/rateLimit";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isUuid } from "@/lib/format";
 import { shopUser } from "@/lib/accounts";
@@ -14,6 +15,8 @@ const COLS = "id, name, owner_id, plan_name, plan_amount, billing_cycle, owner_p
 // "Pay now": the shop owner pays their Paytoken plan by UPI. The money goes to Paytoken's own Cashfree account;
 // once Cashfree confirms it, the plan is extended and the shop switches back on by itself.
 export async function POST(req, { params }) {
+  const limited = await limit(supabaseAdmin(), req, "planpay", { max: 20, windowSec: 600 });
+  if (limited) return limited;
   const { shopId } = await params;
   if (!isUuid(shopId)) return fail("Invalid request");
   const db = supabaseAdmin();

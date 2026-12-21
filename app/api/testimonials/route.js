@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { limit } from "@/lib/rateLimit";
 import { revalidatePath } from "next/cache";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { cleanText } from "@/lib/secure";
@@ -19,6 +20,8 @@ export async function GET(req) {
 }
 
 export async function POST(req) {
+  const limited = await limit(supabaseAdmin(), req, "testimonials", { max: 100, windowSec: 3600 });
+  if (limited) return limited;
   const actor = await isPlatformAdmin(req);
   if (!actor) return fail("Not allowed", 403);
   const b = await req.json().catch(() => ({}));
@@ -40,6 +43,8 @@ export async function POST(req) {
 }
 
 export async function PATCH(req) {
+  const limited = await limit(supabaseAdmin(), req, "testimonials", { max: 100, windowSec: 3600 });
+  if (limited) return limited;
   const actor = await isPlatformAdmin(req);
   if (!actor) return fail("Not allowed", 403);
   const b = await req.json().catch(() => ({}));
@@ -56,6 +61,8 @@ export async function PATCH(req) {
 }
 
 export async function DELETE(req) {
+  const limited = await limit(supabaseAdmin(), req, "testimonials", { max: 100, windowSec: 3600 });
+  if (limited) return limited;
   const actor = await isPlatformAdmin(req);
   if (!actor) return fail("Not allowed", 403);
   const id = new URL(req.url).searchParams.get("id");
