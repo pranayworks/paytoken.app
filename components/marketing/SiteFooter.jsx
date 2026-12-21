@@ -1,4 +1,5 @@
 import Logo from "@/components/brand/Logo";
+import HelpButton from "@/components/HelpButton";
 import Link from "next/link";
 import { COMPANY, whatsappSalesLink } from "@/lib/site";
 
@@ -26,6 +27,7 @@ export default function SiteFooter() {
           <strong>Company</strong>
           <Link href="/about">About us</Link>
           <Link href="/contact">Contact us</Link>
+          <HelpButton variant="link" label="Report a problem" />
           <Link href="/refer">Refer a shop</Link>
           <Link href="/#demo">Book a free demo</Link>
           <Link href="/dashboard">Shop login</Link>

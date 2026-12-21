@@ -1,5 +1,6 @@
 import LegalPage from "@/components/marketing/LegalPage";
 import { COMPANY, whatsappSalesLink } from "@/lib/site";
+import HelpButton from "@/components/HelpButton";
 
 export const metadata = { title: "Contact · Paytoken" };
 
@@ -14,6 +15,9 @@ export default function Contact() {
         {COMPANY.email && <a className="card" href={`mailto:${COMPANY.email}`} style={{ textDecoration: "none" }}><strong>✉️ Email</strong><br /><span className="muted">{COMPANY.email}</span></a>}
         <a className="card" href="/#demo" style={{ textDecoration: "none" }}><strong>📅 Book a free demo</strong><br /><span className="muted">We'll visit your shop</span></a>
       </div>
+      <h2>Report a problem</h2>
+      <p>Shop owners, staff and customers: tell us what went wrong and we&apos;ll get back to you.</p>
+      <p><HelpButton label="Send us your problem" /></p>
       <h2>Business details</h2>
       <p>{COMPANY.name}<br />{COMPANY.address && <>{COMPANY.address}<br /></>}{COMPANY.city}, India</p>
       <p className="muted">Customers with an order problem: please speak to the shop counter first, with your token number.</p>

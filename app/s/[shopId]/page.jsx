@@ -1,4 +1,5 @@
 "use client";
+import HelpButton from "@/components/HelpButton";
 import { PoweredBy, ByPaytoken } from "@/components/brand/Logo";
 import { hasFeature } from "@/lib/features";
 import { use, useCallback, useEffect, useMemo, useState } from "react";
@@ -171,6 +172,7 @@ export default function CustomerMenu({ params }) {
             <a href={shareUrl} target="_blank" rel="noreferrer" className="btn" style={{ minHeight: 36, fontSize: 14, background: "#25d366", color: "#08321a" }}>
               {t.share}
             </a>
+            <HelpButton who="customer" shopId={shopId} lang={lang} />
           </div>
         </div>
       </header>

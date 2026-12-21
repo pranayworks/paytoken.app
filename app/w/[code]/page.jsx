@@ -6,6 +6,7 @@ import Logo from "@/components/brand/Logo";
 import PaytokenLoader from "@/components/brand/PaytokenLoader";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import { whatsappSalesLink } from "@/lib/site";
+import HelpButton from "@/components/HelpButton";
 
 // A new client's welcome page: paytoken-app.vercel.app/w/<code>. Greets them by name, shows their email,
 // and they choose a password. The password is saved on Paytoken's server, then they're signed in straight away.
@@ -118,6 +119,7 @@ export default function WelcomeLink({ params }) {
               <p style={{ marginTop: 0 }}>{info.state === "used" ? "This link was already used. Your password is set, so just sign in." : info.state === "expired" ? "This link has expired. Sign in, or tap \"Forgot password?\" on the sign-in page to get a new link by email." : info.state === "offline" ? "No internet. Please check your connection and open the link again." : "This link isn't valid. Please check you opened the full link."}</p>
               <a href="/login" className="btn btn-red wl-go">Go to sign in</a>
               {wa && <a href={wa} target="_blank" rel="noreferrer" className="btn wl-go" style={{ background: "#25d366", color: "#08321a" }}>WhatsApp Paytoken</a>}
+              <HelpButton label="Tell us the problem" />
             </div>
           )}
         </div>

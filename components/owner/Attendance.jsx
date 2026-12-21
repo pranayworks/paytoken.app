@@ -19,7 +19,7 @@ const thisMonth = () => new Date(Date.now() + 5.5 * 3600000).toISOString().slice
 
 // The counter screen shows a QR that changes every 30 seconds; staff scan it with their own phone (signed in)
 // to check in and out. A photo of the QR is useless a minute later, so nobody can check in from home.
-function CounterQr({ shopId, onClose }) {
+export function CounterQr({ shopId, onClose }) {
   const tr = useTr();
   const [img, setImg] = useState("");
   const [err, setErr] = useState("");

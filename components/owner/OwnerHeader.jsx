@@ -1,4 +1,5 @@
 "use client";
+import HelpButton from "@/components/HelpButton";
 import Logo from "@/components/brand/Logo";
 import Link from "next/link";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
@@ -10,6 +11,7 @@ export default function OwnerHeader({ email }) {
         <Link href="/dashboard" aria-label="Paytoken dashboard" style={{ textDecoration: "none" }}><Logo height={28} /></Link>
         <div className="row" style={{ gap: 10 }}>
           <span style={{ fontSize: 14, opacity: 0.85 }}>{String(email || "").endsWith("@staff.paytoken.app") ? `📱 ${String(email).split("@")[0]}` : email}</span>
+          <HelpButton who="owner" />
           <button className="btn-soft" onClick={() => supabaseBrowser().auth.signOut()}>Sign out</button>
         </div>
       </div>

@@ -3,6 +3,7 @@ import { use, useCallback, useEffect, useState } from "react";
 import Logo from "@/components/brand/Logo";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import { loginEmail } from "@/lib/staffLogin";
+import HelpButton from "@/components/HelpButton";
 
 // Every message in English · Telugu · Hindi, because staff phones are in any language.
 const T = {
@@ -115,6 +116,7 @@ export default function Attend({ params }) {
 
       {s.kind === "notStaff" && <div className="card"><p className="err" role="alert">{L("notStaff")}</p><button type="button" className="btn-soft" onClick={signOut}>{L("signOut")}</button></div>}
       {s.kind === "error" && <p className="err" role="alert">{s.text}</p>}
+      <p style={{ margin: 0 }}><HelpButton who="owner" shopId={shopId} label="Help · సహాయం · मदद" /></p>
     </main>
   );
 }

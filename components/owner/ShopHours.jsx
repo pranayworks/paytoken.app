@@ -19,11 +19,13 @@ export default function ShopHours({ shop, onChange }) {
   const [open, setOpen] = useState(hhmm(shop.opens_at) || "06:00");
   const [close, setClose] = useState(hhmm(shop.closes_at) || "22:00");
   const [days, setDays] = useState(shop.closed_days || []);
-  const [allDay, setAllDay] = useState(!shop.opens_at);
+  // New shops start with times filled in (6 am – 10 pm), so the owner sees them straight away.
+  const [allDay, setAllDay] = useState(false);
   const [msg, setMsg] = useState("");
 
   const save = async (e) => {
     e.preventDefault();
+    if (!allDay && open === close) return;
     const patch = allDay ? { opens_at: null, closes_at: null, closed_days: days } : { opens_at: open, closes_at: close, closed_days: days };
     const { error } = await supabaseBrowser().from("shops").update(patch).eq("id", shop.id);
     setMsg(error ? error.message : `✓ ${hoursTr(patch)}`);
@@ -35,15 +37,18 @@ export default function ShopHours({ shop, onChange }) {
     <form onSubmit={save} className="card" id="hours" style={{ display: "grid", gap: 10, scrollMarginTop: 80 }}>
       <strong>🕕 {tr("Shop hours")}</strong>
       <span className="muted" style={{ fontSize: 14 }}>{tr("The QR takes orders only between these times. Outside them, customers who scan see \"The shop is closed now, please come back at 6:00 am\" and can't order. Now: {hours}", { hours: hoursTr(shop) })}</span>
-      <label className="row" style={{ gap: 8 }}>
-        <input type="checkbox" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} style={{ width: 22, minHeight: 22 }} /> {tr("Open all day")}
-      </label>
+      <div className="hours-mode" role="group" aria-label={tr("Shop hours")}>
+        <button type="button" aria-pressed={!allDay} onClick={() => setAllDay(false)}>⏰ {tr("Set opening and closing time")}</button>
+        <button type="button" aria-pressed={allDay} onClick={() => setAllDay(true)}>🔁 {tr("Open 24 hours")}</button>
+      </div>
       {!allDay && (
-        <div className="row">
-          <label className="row" style={{ gap: 6 }}>{tr("Opens")} <input type="time" value={open} onChange={(e) => setOpen(e.target.value)} required /></label>
-          <label className="row" style={{ gap: 6 }}>{tr("Closes")} <input type="time" value={close} onChange={(e) => setClose(e.target.value)} required /></label>
+        <div className="hours-times">
+          <label>{tr("Opens at")}<input type="time" value={open} onChange={(e) => setOpen(e.target.value)} required /></label>
+          <label>{tr("Closes at")}<input type="time" value={close} onChange={(e) => setClose(e.target.value)} required /></label>
         </div>
       )}
+      {!allDay && open === close && <p className="err" style={{ margin: 0 }}>{tr("Opening and closing time can't be the same.")}</p>}
+      {!allDay && close < open && open !== close && <p className="muted" style={{ margin: 0, fontSize: 13 }}>{tr("Closes after midnight: the QR stays on until {t} the next morning.", { t: close })}</p>}
       <div>
         <div style={{ fontSize: 14, fontWeight: 600, marginBottom: 6 }}>{tr("Weekly holiday (tap to mark closed)")}</div>
         <div className="row" style={{ gap: 6 }}>

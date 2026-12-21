@@ -2,14 +2,15 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, ClipboardList, Armchair, CalendarClock, BookOpen, BarChart3, QrCode, Users, Settings, LogOut, Menu, X, ExternalLink, Store, Lock, Languages } from "lucide-react";
+import { LayoutDashboard, ClipboardList, Armchair, CalendarClock, BookOpen, BarChart3, QrCode, Users, Settings, LogOut, Menu, X, ExternalLink, Store, Lock, Languages, UserCheck } from "lucide-react";
 import Logo from "@/components/brand/Logo";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import { hasFeature } from "@/lib/features";
 import { OWNER_TEXT, PAGES } from "@/lib/ownerText";
 import { translate } from "@/lib/ownerTe";
 
-const ICONS = { overview: LayoutDashboard, kot: ClipboardList, tables: Armchair, reservations: CalendarClock, menu: BookOpen, report: BarChart3, qr: QrCode, staff: Users, settings: Settings };
+const ICONS = { overview: LayoutDashboard, kot: ClipboardList, tables: Armchair, reservations: CalendarClock, menu: BookOpen, report: BarChart3, qr: QrCode, staff: Users, settings: Settings, attendance: UserCheck };
+import HelpButton from "@/components/HelpButton";
 const LangCtx = createContext({ lang: "en", w: OWNER_TEXT.en });
 export const useOwnerText = () => useContext(LangCtx);
 // tr("English text", { values }) → Telugu when the owner picked తెలుగు (see lib/ownerTe.js), else the English.
@@ -99,6 +100,7 @@ export default function OwnerShell({ shop, page, actions, children }) {
               {w.sub[page] && <p>{w.sub[page]}</p>}
             </div>
             <div className="ad-top-actions">{actions}</div>
+            <HelpButton who="owner" shopId={shop.id} lang={lang} className="own-help" />
             <span className="own-role">{w.roles[role] || role}</span>
           </header>
           <main className="ad-content">

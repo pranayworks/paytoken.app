@@ -1,4 +1,5 @@
 "use client";
+import HelpButton from "@/components/HelpButton";
 import Logo from "@/components/brand/Logo";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -73,6 +74,7 @@ export default function Login() {
         {msg && <p role="status" className="err" style={{ margin: 0 }}>{msg}</p>}
         <button className="btn-red" disabled={busy}>{busy ? "Please wait…" : "Sign in"}</button>
         <button type="button" className="btn-soft" onClick={() => { setForgot(true); setMsg(""); }}>Forgot password?</button>
+        <p style={{ margin: 0, textAlign: "center" }}><HelpButton label="Trouble signing in? Tell us" variant="link" /></p>
         <p className="muted" style={{ margin: 0, fontSize: 14, textAlign: "center" }}>New shop? <a href="/#demo">Book a free demo</a> and we&apos;ll set up your account.</p>
       </form>
       )}

@@ -24,8 +24,19 @@ export async function GET(req, { params }) {
   if (!isUuid(shopId)) return fail("Invalid request");
   const db = supabaseAdmin();
   const me = await shopUser(req, db, shopId, SHOP_COLS);
-  if (!me || !["owner", "manager"].includes(me.role)) return fail("Only the owner or a manager can see this", 403);
   const q = new URL(req.url).searchParams;
+  // Any staff member: their own day and month (no code needed to look).
+  if (me && q.get("view") === "mine") {
+    const day = indiaDay();
+    const { data: mine, error: mErr } = await selectCompat((c) => db.from("staff_attendance").select(c).eq("shop_id", shopId).eq("user_id", me.user.id).gte("day", `${day.slice(0, 7)}-01`).order("in_at", { ascending: false }).limit(62), "id, day, in_at, out_at, left_early", ["left_early"]);
+    if (mErr) return fail("Please ask Paytoken to run the latest database update (032).", 503);
+    const sh = await shiftOf(db, me.shop);
+    const today = (mine || []).find((r) => r.day === day) || null;
+    const days = (mine || []).filter((r) => r.out_at && !r.left_early).length;
+    return NextResponse.json({ shop: me.shop.name, today, ...attendanceRules(sh, today), shiftStart: sh.startT ? String(sh.startT).slice(0, 5) : "", shiftEnd: sh.endT ? String(sh.endT).slice(0, 5) : "",
+      month: (mine || []).map((r) => ({ ...r, minutes: r.out_at ? Math.round((new Date(r.out_at) - new Date(r.in_at)) / 60000) : null, late: minutesLate(r.in_at, sh.startT, sh.grace) })), daysCounted: days });
+  }
+  if (!me || !["owner", "manager"].includes(me.role)) return fail("Only the owner or a manager can see this", 403);
 
   if (q.get("view") === "code") {
     const slot = slotNow();

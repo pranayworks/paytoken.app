@@ -1,4 +1,5 @@
 "use client";
+import HelpButton from "@/components/HelpButton";
 import { PoweredBy, ByPaytoken } from "@/components/brand/Logo";
 import { use, useEffect, useRef, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
@@ -104,7 +105,7 @@ function TokenView({ orderId }) {
     <div className="card" style={{ textAlign: "center", padding: 22 }}>
       <div className="row" style={{ justifyContent: "space-between" }}>
         <span style={{ textAlign: "left" }}><strong>{o.shopName}</strong><ByPaytoken label={t.by} /></span>
-        <div><LangToggle lang={lang} setLang={setLang} label={t.language} /></div>
+        <div className="row" style={{ gap: 6 }}><HelpButton who="customer" shopId={o.shopId || ""} orderId={orderId} lang={lang} /><LangToggle lang={lang} setLang={setLang} label={t.language} /></div>
       </div>
       {o.token ? (
         <>
