@@ -41,7 +41,7 @@ function CounterQr({ shopId, onClose }) {
     <div className="att-qr" role="dialog" aria-modal="true" aria-label={tr("Attendance QR")}>
       <button type="button" className="att-qr-close" onClick={onClose} aria-label={tr("Close")}><X size={28} /></button>
       <h2>{tr("Staff attendance")}</h2>
-      <p>{tr("Scan with your own phone (signed in) to check in or check out.")}</p>
+      <p>{tr("Scan with your own phone, then tap Mark entry or Mark exit.")}</p>
       {img ? <img src={img} alt={tr("Attendance QR")} /> : <div className="att-qr-wait">{err || tr("Loading…")}</div>}
       <p className="att-qr-note">{tr("The QR changes every 30 seconds, so a photo of it won't work later.")}</p>
     </div>
@@ -55,22 +55,23 @@ export default function Attendance({ shop }) {
   const [d, setD] = useState(null);
   const [err, setErr] = useState("");
   const [showQr, setShowQr] = useState(false);
-  const [shift, setShift] = useState({ start: "", late: 15 });
+  const [shift, setShift] = useState({ start: "", end: "", late: 15 });
   const [saved, setSaved] = useState("");
 
   const load = useCallback(async () => {
     try {
       const j = await call(shop.id, `?view=list&month=${month}`);
       setD(j); setErr("");
-      setShift({ start: j.shiftStart || "", late: j.lateAfter ?? 15 });
+      setShift({ start: j.shiftStart || "", end: j.shiftEnd || "", late: j.lateAfter ?? 15 });
     } catch (e) { setErr(e.message); }
   }, [shop.id, month]);
   useEffect(() => { load(); }, [load]);
 
   const saveShift = async (e) => {
     e.preventDefault();
-    const { error } = await supabaseBrowser().from("shops").update({ shift_starts_at: shift.start || null, late_after_min: Number(shift.late) || 0 }).eq("id", shop.id);
-    setSaved(error ? tr("Could not save. Please try again.") : tr("Saved."));
+    let { error } = await supabaseBrowser().from("shops").update({ shift_starts_at: shift.start || null, shift_ends_at: shift.end || null, late_after_min: Number(shift.late) || 0 }).eq("id", shop.id);
+    if (error && /shift_ends_at/.test(error.message || "")) setSaved(tr("Shift end needs database update 036."));
+    else setSaved(error ? tr("Could not save. Please try again.") : tr("Saved."));
     if (!error) load();
   };
 
@@ -81,12 +82,13 @@ export default function Attendance({ shop }) {
         <h3 style={{ margin: 0 }}>{tr("Attendance")}</h3>
         <button type="button" className="btn btn-red" onClick={() => setShowQr(true)}><QrCode size={18} /> {tr("Show attendance QR on this screen")}</button>
       </div>
-      <p className="muted" style={{ margin: 0 }}>{tr("Staff scan the QR with their own phone when they arrive and when they leave. No register book.")}</p>
+      <p className="muted" style={{ margin: 0 }}>{tr("Staff scan the QR with their own phone and tap Mark entry when they arrive and Mark exit when they leave. Entry opens 1 hour before the shift. Leaving before the shift ends means that day isn't counted.")}</p>
       {showQr && <CounterQr shopId={shop.id} onClose={() => { setShowQr(false); load(); }} />}
 
       {owner && (
         <form onSubmit={saveShift} className="row" style={{ gap: 10, alignItems: "end" }}>
           <label style={{ display: "grid", gap: 4 }}>{tr("Shift starts at")}<input type="time" value={shift.start} onChange={(e) => setShift({ ...shift, start: e.target.value })} /></label>
+          <label style={{ display: "grid", gap: 4 }}>{tr("Shift ends at")}<input type="time" value={shift.end} onChange={(e) => setShift({ ...shift, end: e.target.value })} /></label>
           <label style={{ display: "grid", gap: 4 }}>{tr("Late after (minutes)")}<input type="number" min={0} max={240} value={shift.late} onChange={(e) => setShift({ ...shift, late: e.target.value })} style={{ width: 90 }} /></label>
           <button className="btn">{tr("Save")}</button>
           {saved && <span role="status" className="muted">{saved}</span>}
@@ -101,7 +103,7 @@ export default function Attendance({ shop }) {
             <div className="table-scroll"><table className="ad-table">
               <thead><tr><th>{tr("Name")}</th><th>{tr("In")}</th><th>{tr("Out")}</th><th>{tr("Hours")}</th></tr></thead>
               <tbody>{today.map((s) => (
-                <tr key={s.id}><td>{s.name}</td><td>{clock(s.in_at)}{s.late ? <div><Badge tone="amber">{tr("Late {n} min", { n: s.late })}</Badge></div> : null}</td><td>{s.out_at ? clock(s.out_at) : tr("Working")}</td><td>{hm(s.minutes)}</td></tr>
+                <tr key={s.id}><td>{s.name}</td><td>{clock(s.in_at)}{s.late ? <div><Badge tone="amber">{tr("Late {n} min", { n: s.late })}</Badge></div> : null}</td><td>{s.out_at ? clock(s.out_at) : tr("Working")}{s.left_early ? <div><Badge tone="red">{tr("Left early: not counted")}</Badge></div> : null}</td><td>{hm(s.minutes)}</td></tr>
               ))}</tbody>
             </table></div>
           )}
@@ -111,9 +113,9 @@ export default function Attendance({ shop }) {
           </div>
           {d.summary.length === 0 ? <p className="muted" style={{ margin: 0 }}>{tr("No attendance this month.")}</p> : (
             <div className="table-scroll"><table className="ad-table">
-              <thead><tr><th>{tr("Name")}</th><th className="num">{tr("Days")}</th><th className="num">{tr("Hours")}</th><th className="num">{tr("Late days")}</th></tr></thead>
+              <thead><tr><th>{tr("Name")}</th><th className="num">{tr("Days counted")}</th><th className="num">{tr("Hours")}</th><th className="num">{tr("Late days")}</th><th className="num">{tr("Left early")}</th></tr></thead>
               <tbody>{d.summary.map((p) => (
-                <tr key={p.user_id}><td>{p.name}</td><td className="num">{p.days}</td><td className="num">{hm(p.minutes)}</td><td className="num">{p.lateDays}</td></tr>
+                <tr key={p.user_id}><td>{p.name}</td><td className="num">{p.days}</td><td className="num">{hm(p.minutes)}</td><td className="num">{p.lateDays}</td><td className="num">{p.earlyDays || 0}</td></tr>
               ))}</tbody>
             </table></div>
           )}

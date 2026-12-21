@@ -1,6 +1,7 @@
 "use client";
 import { useOwner, useShop } from "@/components/owner/useOwner";
 import PlanNotice from "@/components/owner/PlanNotice";
+import OpenStatus from "@/components/owner/OpenStatus";
 import AgreementGate from "@/components/owner/AgreementGate";
 import OwnerShell from "@/components/owner/OwnerShell";
 import { canSee, OWNER_TEXT } from "@/lib/ownerText";
@@ -17,6 +18,7 @@ export default function ShopFrame({ shopId, page = "kot", actions, children }) {
   const body = (
     <OwnerShell shop={shop} page={page} actions={allowed ? actions : null}>
       {shop.role === "owner" && <PlanNotice shop={shop} reload={reload} />}
+      {allowed && <OpenStatus shop={shop} />}
       {allowed ? children(shop, reload) : <div className="card">{OWNER_TEXT.en.notForRole}</div>}
     </OwnerShell>
   );

@@ -32,9 +32,9 @@ export default function ShopHours({ shop, onChange }) {
   const toggleDay = (d) => setDays((x) => (x.includes(d) ? x.filter((y) => y !== d) : [...x, d].sort()));
 
   return (
-    <form onSubmit={save} className="card" style={{ display: "grid", gap: 10 }}>
+    <form onSubmit={save} className="card" id="hours" style={{ display: "grid", gap: 10, scrollMarginTop: 80 }}>
       <strong>🕕 {tr("Shop hours")}</strong>
-      <span className="muted" style={{ fontSize: 14 }}>{tr("Outside these hours customers see \"We're closed, opens at 6:00 am\" and can't order. Now: {hours}", { hours: hoursTr(shop) })}</span>
+      <span className="muted" style={{ fontSize: 14 }}>{tr("The QR takes orders only between these times. Outside them, customers who scan see \"The shop is closed now, please come back at 6:00 am\" and can't order. Now: {hours}", { hours: hoursTr(shop) })}</span>
       <label className="row" style={{ gap: 8 }}>
         <input type="checkbox" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} style={{ width: 22, minHeight: 22 }} /> {tr("Open all day")}
       </label>

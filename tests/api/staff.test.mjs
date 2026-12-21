@@ -41,3 +41,38 @@ test("staff and strangers can't manage staff; plans without staff logins can't a
   db.shops[0].features = [];
   assert.equal((await call("POST", { action: "add", email: "z@example.com", role: "waiter" })).status, 403);
 });
+
+test("staff by mobile number: short link greets them, they set a password, and sign in with the number; the owner's link is untouched", async () => {
+  process.env.NEXT_PUBLIC_SITE_URL = "https://paytoken-app.vercel.app";
+  const welcome = await import("../../app/api/welcome/[code]/route.js");
+  const { authUsers } = await import("./fakeDb.mjs");
+  const { loginEmail } = await import("../../lib/staffLogin.js");
+  db.shop_invites.push({ code: "OWNERLINK123", shop_id: SHOP, email: "ravi@example.com", owner_name: "Ravi", used_at: null, created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 86400000).toISOString() });
+  assert.equal((await call("POST", { action: "add", phone: "98765 43210", name: "", role: "waiter" })).status, 400, "name needed");
+  assert.equal((await call("POST", { action: "add", phone: "12345", name: "Sai", role: "waiter" })).status, 400, "bad number");
+  const r = await call("POST", { action: "add", phone: "+91 98765 43210", name: "Sai", role: "kitchen" });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.match(r.json.link, /^https:\/\/paytoken-app\.vercel\.app\/w\/[A-Za-z0-9]{12}$/);
+  assert.equal(db.shop_members[0].email, "9876543210@staff.paytoken.app");
+  const list = await call("GET");
+  assert.equal(list.json.staff[0].phone, "9876543210");
+  const code = r.json.link.split("/w/")[1];
+  const look = await welcome.GET(new Request(`https://x.test/api/welcome/${code}`), { params: Promise.resolve({ code }) });
+  const g = await look.json();
+  assert.equal(g.kind, "staff");
+  assert.equal(g.phone, "9876543210");
+  assert.equal(g.ownerName, "Sai");
+  assert.equal(g.role, "Kitchen");
+  const set = await welcome.POST(new Request(`https://x.test/api/welcome/${code}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: "kitchen-2026" }) }), { params: Promise.resolve({ code }) });
+  const sj = await set.json();
+  assert.equal(set.status, 200, JSON.stringify(sj));
+  assert.equal(sj.landing, `/dashboard/${SHOP}/kot`);
+  const u = authUsers.find((x) => x.email === "9876543210@staff.paytoken.app");
+  assert.equal(u.password, "kitchen-2026");
+  assert.equal(loginEmail("9876543210"), u.email, "typing the number signs in to the same login");
+  assert.equal(loginEmail(" 09876543210 "), u.email);
+  assert.equal(loginEmail("Ravi@Example.com"), "ravi@example.com");
+  // a new staff link doesn't cancel the owner's
+  await call("POST", { action: "link", id: db.shop_members[0].id });
+  assert.ok(new Date(db.shop_invites.find((i) => i.code === "OWNERLINK123").expires_at) > new Date(), "owner's link still works");
+});

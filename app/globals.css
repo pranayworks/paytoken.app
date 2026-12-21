@@ -840,3 +840,25 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .wl-te { margin: 0; font-size: 13px; color: #7a6a6e; text-align: center; }
 .wl-done { display: grid; justify-items: center; gap: 6px; text-align: center; color: #15803d; padding: 10px 0; }
 .wl-done p { color: #1f1720; margin: 0; }
+
+/* Shop open / closed bar on owner and staff pages */
+.open-bar { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 10px 14px; border-radius: 10px; font-size: 15px; border: 1px solid; }
+.open-bar a { margin-left: auto; font-weight: 700; color: inherit; }
+.open-bar.is-open { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
+.open-bar.is-closed { background: #eef2ff; border-color: #c7d2fe; color: #312e81; }
+.open-bar.muted-bar { background: #fffbeb; border-color: #fde68a; color: #78350f; }
+.open-flash { padding: 14px 16px; border-radius: 12px; font-size: 17px; font-weight: 700; animation: open-pop .4s ease-out; }
+.open-flash.ok { background: #059669; color: #fff; }
+.open-flash.night { background: #312e81; color: #fff; }
+@keyframes open-pop { from { transform: scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Owner's own menu filters */
+.mf-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.mf-chip { display: inline-flex; align-items: center; border: 1px solid var(--line, #e5e7eb); border-radius: 999px; overflow: hidden; }
+.mf-chip.on { border-color: var(--red, #cc1f3c); box-shadow: 0 0 0 2px rgb(204 31 60 / .15); }
+.mf-chip button { min-height: 36px; border-radius: 0; background: transparent; color: inherit; padding: 0 12px; font-weight: 600; }
+.mf-chip .mf-del { padding: 0 10px; border-left: 1px solid var(--line, #e5e7eb); color: #b91c1c; }
+.mf-pick { display: grid; gap: 10px; padding: 12px; border-radius: 10px; background: var(--soft, #fbeee2); }
+.mf-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 6px 12px; max-height: 320px; overflow: auto; }
+.mf-item { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.mf-item input { width: 20px; min-height: 20px; }

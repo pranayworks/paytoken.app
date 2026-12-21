@@ -16,12 +16,13 @@ export async function GET(_req, { params }) {
   if (!isUuid(shopId)) return NextResponse.json({ error: "Shop not found" }, { status: 404 });
   const db = supabaseAdmin();
   const { data: shop, error: shopError } = await selectCompat((c) => db.from("shops").select(c).eq("id", shopId).maybeSingle(),
-    "id, name, area, owner_id, payment_mode, accepting_orders, upsell_item_id, opens_at, closes_at, closed_days, suspended, business_type, allow_cash, features, table_count, cf_vendor_id, cf_vendor_status", ["allow_cash", "features", "table_count"]);
+    "id, name, area, owner_id, payment_mode, accepting_orders, upsell_item_id, opens_at, closes_at, closed_days, suspended, business_type, allow_cash, features, table_count, cf_vendor_id, cf_vendor_status, menu_filters", ["allow_cash", "features", "table_count", "menu_filters"]);
   if (shop) shop.allow_cash = shop.allow_cash === true; // cash option only once the database supports it
+  if (shop) shop.menu_filters = Array.isArray(shop.menu_filters) ? shop.menu_filters : [];
   if (shopError) return NextResponse.json({ error: "Could not load the shop" }, { status: 500 });
   if (!shop) return NextResponse.json({ error: "Shop not found" }, { status: 404 });
   const { data: items, error } = await selectCompat((c) => db.from("menu_items").select(c).eq("shop_id", shopId).eq("available", true).order("sort_order").order("name"),
-    "id, name, category, price, counter_only, diet, spice, description, stock, photo_url", ["diet", "spice", "description", "stock", "photo_url"]);
+    "id, name, category, price, counter_only, diet, spice, description, stock, photo_url, tags", ["diet", "spice", "description", "stock", "photo_url", "tags"]);
   if (error) return NextResponse.json({ error: "Could not load the menu" }, { status: 500 });
   // Dine-in running bills (pay at the end) work once the database has table bills.
   if (hasFeature(shop, "tables") && Number(shop.table_count || 0) > 0) {

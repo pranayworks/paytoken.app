@@ -4,6 +4,8 @@ import { isUuid } from "@/lib/format";
 import { cleanText } from "@/lib/secure";
 import { hasFeature } from "@/lib/features";
 import { accountFor, setPasswordLink, shopUser } from "@/lib/accounts";
+import { makeInvite } from "@/lib/invite";
+import { cleanPhone, isPhone, phoneEmail, phoneOf } from "@/lib/staffLogin";
 import { logActivity } from "@/lib/activity";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +20,12 @@ async function owner(req, shopId) {
   return me && me.role === "owner" ? { ...me, db } : null;
 }
 
+// A staff member's one-time link (7 days) to set their password. Falls back to the old Supabase link before update 036.
+async function staffLink(db, shopId, memberId, email, name, by) {
+  try { return (await makeInvite(db, { shopId, email, ownerName: name || "", by, memberId })).link; }
+  catch { return setPasswordLink(db, email); }
+}
+
 // The shop's staff list (owner only).
 export async function GET(req, { params }) {
   const { shopId } = await params;
@@ -25,7 +33,7 @@ export async function GET(req, { params }) {
   if (!me) return fail("Only the shop owner can manage staff", 403);
   const { data, error } = await me.db.from("shop_members").select("id, email, name, role, created_at").eq("shop_id", shopId).order("created_at");
   if (error) return NextResponse.json({ staff: [], setup: "missing" });
-  return NextResponse.json({ staff: data || [] });
+  return NextResponse.json({ staff: (data || []).map((m) => ({ ...m, phone: phoneOf(m.email), email: phoneOf(m.email) ? "" : m.email })) });
 }
 
 // Add a staff member, change their role, make a new login link, or remove them.
@@ -38,9 +46,14 @@ export async function POST(req, { params }) {
   const db = me.db;
 
   if (b?.action === "add") {
-    const email = String(b.email || "").trim().toLowerCase();
+    // Staff sign in with their mobile number (new way) or an email (older staff).
+    const byPhone = !b.email;
+    const phone = cleanPhone(b.phone);
+    const email = byPhone ? phoneEmail(phone) : String(b.email || "").trim().toLowerCase();
     const name = cleanText(b.name, 60);
-    if (!EMAIL.test(email) || email.length > 200) return fail("Enter a valid email address");
+    if (byPhone && !isPhone(phone)) return fail("Enter a 10-digit mobile number");
+    if (!byPhone && (!EMAIL.test(email) || email.length > 200)) return fail("Enter a valid email address");
+    if (!name) return fail("Enter the staff member's name");
     if (!ROLES.includes(b.role)) return fail("Pick a role");
     if (email === String(me.user.email || "").toLowerCase()) return fail("That's your own login");
     const { count } = await db.from("shop_members").select("id", { count: "exact", head: true }).eq("shop_id", shopId);
@@ -48,14 +61,14 @@ export async function POST(req, { params }) {
     let user;
     try { user = await accountFor(db, email); } catch { return fail("Could not create the login. Please try again.", 500); }
     const { data: isOwner } = await db.from("shops").select("id").eq("owner_id", user.id).limit(1);
-    if (isOwner?.length) return fail("This email already owns a Paytoken shop. Use a different email for staff.");
+    if (isOwner?.length) return fail("This login already owns a Paytoken shop. Use a different one for staff.");
     const { data: already } = await db.from("shop_members").select("id").eq("shop_id", shopId).eq("user_id", user.id).maybeSingle();
     if (already) return fail("This person is already on your staff");
-    const { error } = await db.from("shop_members").insert({ shop_id: shopId, user_id: user.id, email, name, role: b.role });
+    const { data: added, error } = await db.from("shop_members").insert({ shop_id: shopId, user_id: user.id, email, name, role: b.role }).select("id").single();
     if (error) return fail(/duplicate|unique/i.test(error.message) ? "This person is already on your staff" : "Could not add staff. Please try again.", 400);
     let link = "";
-    try { link = await setPasswordLink(db, email); } catch { /* the owner can make a new link from the list */ }
-    await logActivity(db, { id: me.user.id, email: me.user.email }, { action: "Added staff", type: "client", id: shopId, name: me.shop.name, details: `${name || email} · ${b.role}` });
+    try { link = await staffLink(db, shopId, added.id, email, name, me.user.id); } catch { /* the owner can make a new link from the list */ }
+    await logActivity(db, { id: me.user.id, email: me.user.email }, { action: "Added staff", type: "client", id: shopId, name: me.shop.name, details: `${name} · ${byPhone ? phone : email} · ${b.role}` });
     return NextResponse.json({ ok: true, link });
   }
 
@@ -69,7 +82,7 @@ export async function POST(req, { params }) {
     return NextResponse.json({ ok: true });
   }
   if (b.action === "link") {
-    try { return NextResponse.json({ ok: true, link: await setPasswordLink(db, m.email) }); } catch { return fail("Could not make the link", 500); }
+    try { return NextResponse.json({ ok: true, link: await staffLink(db, shopId, m.id, m.email, m.name, me.user.id) }); } catch (e) { return fail(e.message || "Could not make the link", 500); }
   }
   if (b.action === "remove") {
     await db.from("shop_members").delete().eq("id", m.id);

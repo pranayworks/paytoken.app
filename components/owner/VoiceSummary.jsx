@@ -5,13 +5,29 @@ import { useTr, useOwnerText } from "@/components/owner/OwnerShell";
 import { summaryText } from "@/lib/voiceSummary";
 
 const LANG = { en: "en-IN", te: "te-IN", hi: "hi-IN" };
+// Phones load their voices a moment after the page opens; wait for them (up to 2 s) before choosing one.
+const voicesReady = (synth) => new Promise((resolve) => {
+  const now = synth.getVoices();
+  if (now.length) return resolve(now);
+  const done = () => { synth.removeEventListener?.("voiceschanged", done); resolve(synth.getVoices()); };
+  synth.addEventListener?.("voiceschanged", done);
+  setTimeout(done, 2000);
+});
+// The best voice for a language: an exact match (te-IN), then any voice of that language (te), by name too.
+const pickVoice = (voices, lang) => {
+  const two = lang.slice(0, 2).toLowerCase();
+  const names = { te: /telugu|తెలుగు/i, hi: /hindi|हिन्दी|हिंदी/i, en: /india|english/i };
+  return voices.find((v) => v.lang?.toLowerCase().replace("_", "-") === lang.toLowerCase())
+    || voices.find((v) => v.lang?.toLowerCase().startsWith(two))
+    || voices.find((v) => names[two]?.test(v.name || ""));
+};
 export default function VoiceSummary({ shop, report }) {
   const tr = useTr();
   const { lang } = useOwnerText();
   const [speaking, setSpeaking] = useState(false);
   const [note, setNote] = useState("");
   const [canSpeak, setCanSpeak] = useState(false);
-  useEffect(() => { setCanSpeak(typeof window !== "undefined" && "speechSynthesis" in window); }, []);
+  useEffect(() => { const ok = typeof window !== "undefined" && "speechSynthesis" in window; setCanSpeak(ok); if (ok) try { window.speechSynthesis.getVoices(); } catch {} }, []); // starts loading voices
   useEffect(() => () => { try { window.speechSynthesis?.cancel(); } catch {} }, []);
   if (!report) return null;
 
@@ -25,20 +41,21 @@ export default function VoiceSummary({ shop, report }) {
   const l = lang === "te" || lang === "hi" ? lang : "en";
   const text = summaryText(l, data);
 
-  const speak = () => {
+  const speak = async () => {
     const synth = window.speechSynthesis;
     if (speaking) { synth.cancel(); setSpeaking(false); return; }
-    const voices = synth.getVoices();
-    // Use a voice for the owner's language if this phone has one; otherwise read the English version.
+    const ready = synth.getVoices(); // already loaded: speak straight away (keeps the tap "fresh" for iPhones)
+    const voices = ready.length ? ready : await voicesReady(synth);
+    // Speak in the owner's language when this phone or computer has that voice; otherwise say so clearly.
     let useLang = LANG[l], words = text;
-    const voice = voices.find((v) => v.lang?.toLowerCase().startsWith(LANG[l].slice(0, 2)));
-    if (!voice && l !== "en" && voices.length) {
+    const voice = pickVoice(voices, LANG[l]);
+    if (!voice && l !== "en") {
       useLang = "en-IN"; words = summaryText("en", data);
-      setNote(tr("This phone has no {lang} voice, so it reads in English. You can add the voice in the phone's text-to-speech settings.", { lang: l === "te" ? "Telugu" : "Hindi" }));
+      setNote(tr("No {lang} voice on this device, so it reads in English. Telugu and Hindi voices work on Android phones (Google speech) and in the Microsoft Edge browser on a laptop. On Android: Settings → Text-to-speech → Google → install {lang}.", { lang: l === "te" ? "Telugu" : "Hindi" }));
     } else setNote("");
     const u = new SpeechSynthesisUtterance(words);
     u.lang = useLang;
-    if (voice && useLang === LANG[l]) u.voice = voice;
+    if (voice && useLang === LANG[l]) { u.voice = voice; u.lang = voice.lang || useLang; }
     u.rate = 0.95;
     u.onend = () => setSpeaking(false);
     u.onerror = () => setSpeaking(false);
