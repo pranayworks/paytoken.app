@@ -48,7 +48,12 @@ function Usage({ u }) {
   );
 }
 
-// One client: plan, payments, links, pause/resume, edit and the shop's bank payout.
+// Easy Split (Paytoken splits each payment to the shop's bank) is switched off: Cashfree doesn't offer it to a sole
+// proprietor. Each shop connects its OWN Cashfree in Settings → Online payments instead. Set NEXT_PUBLIC_EASY_SPLIT=on
+// in Vercel to bring the old "Payout account" back (after Paytoken is registered as a company).
+const EASY_SPLIT = process.env.NEXT_PUBLIC_EASY_SPLIT === "on";
+
+// One client: plan, payments, links, pause/resume, edit.
 // What to tell the owner when their own Cashfree account stops (they see the same steps in Settings → Online payments).
 const GW_ISSUE = {
   keys: "Cashfree did not accept the shop's saved keys: ask the owner to copy the LIVE keys again and paste them in Settings → Online payments.",
@@ -185,7 +190,7 @@ export default function ClientCard({ c, api, reload, cashfree, cashfreeEnv = "sa
           : <button className="ad-btn small" disabled={busy} onClick={() => confirm(`Pause ${c.name}? Customers won't be able to order by QR until you resume.`) && act({ action: "pause" }, () => `${c.name} paused.`)}><Pause size={14} /> Pause</button>}
         <button className="ad-btn small" disabled={busy || !c.owner_email} onClick={sendLink}><KeyRound size={14} /> Login link</button>
         <button className="ad-btn small" onClick={() => toggle("edit")}><Pencil size={14} /> Edit</button>
-        <button className="ad-btn small" onClick={() => toggle("bank")}><Landmark size={14} /> Payout account</button>
+        {(EASY_SPLIT || c.cf_vendor_id) && <button className="ad-btn small" onClick={() => toggle("bank")}><Landmark size={14} /> Payout account</button>}
         <button className="ad-btn small" onClick={() => toggle("autopay")}><Repeat size={14} /> AutoPay</button>
         <a className="ad-btn small" href={menuUrl} target="_blank" rel="noreferrer"><ExternalLink size={14} /> Menu</a>
         <a className="ad-btn small" href={`/poster/${c.slug || c.id}`} target="_blank" rel="noreferrer"><FileText size={14} /> QR poster</a>
@@ -270,7 +275,10 @@ function EditPanel({ c, act, busy, close, plans, cashfreeEnv = "sandbox" }) {
       <label>Type of shop<select value={f.businessType} onChange={set("businessType")}>{TYPE_KEYS.map((k) => <option key={k} value={k}>{BUSINESS_TYPES[k].label}</option>)}</select></label>
       <label>Short link<input value={f.slug} onChange={(e) => setF({ ...f, slug: slugify(e.target.value) })} placeholder={`${slugify(c.name) || "ravi-tea"} (optional)`} /></label>
       <label>Payments<select value={f.paymentMode} onChange={set("paymentMode")}><option value="test">Test mode (no real money)</option><option value="cashfree">{live ? "Live (Cashfree)" : "Cashfree test (sandbox)"}</option></select></label>
-      <label>Shop&apos;s share of each payment (%)<input inputMode="decimal" value={f.splitPercent} onChange={set("splitPercent")} /></label>
+      {(EASY_SPLIT || c.cf_vendor_id) && <label>Shop&apos;s share of each payment (%)<input inputMode="decimal" value={f.splitPercent} onChange={set("splitPercent")} /></label>}
+      {!(EASY_SPLIT || c.cf_vendor_id) && f.paymentMode === "cashfree" && !c.team_shop && c.gateway?.status !== "ok" && (
+        <p className="full ad-notice tone-warn" style={{ margin: 0 }}>Live payments need the owner&apos;s own Cashfree first: they open their dashboard → Settings → Online payments → paste their Cashfree keys. Until then, keep Test mode.</p>
+      )}
       <label className="full">Private note<textarea rows={2} maxLength={500} value={f.note} onChange={set("note")} /></label>
       <div className="ad-form-actions"><button className="ad-btn primary" disabled={busy}>Save</button><button type="button" className="ad-btn" onClick={close}>Cancel</button></div>
     </form>
