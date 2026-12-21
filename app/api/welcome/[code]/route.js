@@ -16,9 +16,11 @@ export async function GET(req, { params }) {
   const db = supabaseAdmin();
   const { state, inv } = await readInvite(db, code);
   if (state !== "ok") return NextResponse.json({ state });
-  const { data: shop } = await db.from("shops").select("id, name").eq("id", inv.shop_id).maybeSingle();
+  const { data: shop } = await db.from("shops").select("id, name, owner_id").eq("id", inv.shop_id).maybeSingle();
   if (!shop) return NextResponse.json({ state: "missing" });
-  return NextResponse.json({ state, email: inv.email, ownerName: inv.owner_name, shopName: shop.name });
+  // An owner who has signed in before is resetting their password, not joining.
+  const { data: u } = shop.owner_id ? await db.auth.admin.getUserById(shop.owner_id) : { data: null };
+  return NextResponse.json({ state, email: inv.email, ownerName: inv.owner_name, shopName: shop.name, returning: !!u?.user?.last_sign_in_at });
 }
 
 // POST { password }: sets the owner's password (on the server), uses up the link, sends the welcome email.
@@ -45,6 +47,10 @@ export async function POST(req, { params }) {
     return fail(/weak|short|pwned/i.test(error.message || "") ? "This password is too easy to guess. Please choose another." : "Could not save the password. Please try again.", 400, "weak");
   }
 
+  if (u.user.last_sign_in_at) {
+    await logActivity(db, null, { action: "Owner set a new password", type: "client", id: shop.id, name: shop.name, details: inv.email });
+    return NextResponse.json({ ok: true, email: inv.email, shopId: shop.id, emailed: false, returning: true });
+  }
   await logActivity(db, null, { action: "Owner set their password", type: "client", id: shop.id, name: shop.name, details: inv.email });
   // Welcome email to the owner (from your Gmail, through the Google Sheet's script) and a note to you.
   const { subject, html } = welcomeEmail({ name: inv.owner_name, shopName: shop.name, email: inv.email, site: site(), menuUrl: `${site()}/${shop.slug || `s/${shop.id}`}`, shopId: shop.id });

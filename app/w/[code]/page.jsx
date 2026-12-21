@@ -55,7 +55,13 @@ export default function WelcomeLink({ params }) {
       <div className="wl-card">
         <div className="wl-head">
           <Logo variant="onDark" height={34} />
-          {info.state === "ok" && !done && (
+          {info.state === "ok" && !done && info.returning && (
+            <>
+              <h1>Set a new password</h1>
+              <p>For <b>{info.shopName}</b>. Choose a new password and you&apos;re straight back in.</p>
+            </>
+          )}
+          {info.state === "ok" && !done && !info.returning && (
             <>
               <h1>Welcome, {info.ownerName || info.shopName}! 🎉</h1>
               <p>Your Paytoken account for <b>{info.shopName}</b> is ready. Just set a password and you&apos;re in.</p>
@@ -90,14 +96,14 @@ export default function WelcomeLink({ params }) {
               </label>
               <p className="wl-hint">{pw.length >= 8 ? "✓ Good length" : `${Math.max(0, 8 - pw.length)} more character${8 - pw.length === 1 ? "" : "s"} needed`}{pw2 && pw === pw2 ? " · ✓ Passwords match" : ""}</p>
               {msg && <p className="err" role="alert" style={{ margin: 0 }}>{msg}</p>}
-              <button className="btn btn-red wl-go" disabled={busy}>{busy ? "Setting up your shop…" : "Set password & open my shop"}</button>
+              <button className="btn btn-red wl-go" disabled={busy}>{busy ? (info.returning ? "Saving…" : "Setting up your shop…") : info.returning ? "Save new password & sign in" : "Set password & open my shop"}</button>
               <p className="wl-te">పాస్‌వర్డ్ సెట్ చేసి మీ షాప్ తెరవండి · पासवर्ड सेट करें और अपनी दुकान खोलें</p>
             </form>
           )}
 
           {!done && info.state !== "ok" && (
             <div className="wl-form">
-              <p style={{ marginTop: 0 }}>{info.state === "used" ? "This welcome link was already used. Your password is set, so just sign in." : info.state === "expired" ? "This welcome link has expired. Ask the Paytoken team for a new one, or sign in if you already set your password." : info.state === "offline" ? "No internet. Please check your connection and open the link again." : "This link isn't valid. Please check you opened the full link."}</p>
+              <p style={{ marginTop: 0 }}>{info.state === "used" ? "This link was already used. Your password is set, so just sign in." : info.state === "expired" ? "This link has expired. Sign in, or tap \"Forgot password?\" on the sign-in page to get a new link by email." : info.state === "offline" ? "No internet. Please check your connection and open the link again." : "This link isn't valid. Please check you opened the full link."}</p>
               <a href="/login" className="btn btn-red wl-go">Go to sign in</a>
               {wa && <a href={wa} target="_blank" rel="noreferrer" className="btn wl-go" style={{ background: "#25d366", color: "#08321a" }}>WhatsApp Paytoken</a>}
             </div>
