@@ -88,7 +88,7 @@ export default function OwnerShell({ shop, page, actions, children }) {
             </label>
             <a href={`/s/${shop.id}`} target="_blank" rel="noreferrer" className="ad-nav-item"><ExternalLink size={18} strokeWidth={1.8} /> {w.customerMenu}</a>
             <Link href="/dashboard" className="ad-nav-item"><Store size={18} strokeWidth={1.8} /> {w.myShops}</Link>
-            <button type="button" className="ad-nav-item" onClick={() => supabaseBrowser().auth.signOut()}><LogOut size={18} strokeWidth={1.8} /> {w.signOut}</button>
+            <button type="button" className="ad-nav-item" onClick={() => supabaseBrowser().auth.signOut({ scope: "local" })}><LogOut size={18} strokeWidth={1.8} /> {w.signOut}</button>
           </div>
         </aside>
         {open && <div className="ad-scrim" onClick={() => setOpen(false)} aria-hidden="true" />}

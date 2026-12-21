@@ -66,7 +66,7 @@ export default function Attend({ params }) {
     call("status");
   };
   const act = async (action, extra) => { setBusy(true); await call(action, extra); setBusy(false); };
-  const signOut = async () => { await supabaseBrowser().auth.signOut(); setSt({ kind: "login" }); };
+  const signOut = async () => { await supabaseBrowser().auth.signOut({ scope: "local" }); setSt({ kind: "login" }); };
 
   const s = st;
   const icon = s.kind === "ready" ? (s.done === "in" ? "✅" : s.done === "out" ? "👋" : s.canOut ? "🟢" : s.why ? "⏸️" : "🕘") : { checking: "⏳", login: "🔑", error: "⚠️", notStaff: "⚠️" }[s.kind];

@@ -21,6 +21,8 @@ export default function WelcomeLink({ params }) {
   const [msg, setMsg] = useState("");
   const [done, setDone] = useState(false);
   const [emailed, setEmailed] = useState(false);
+  const [signedInAs, setSignedInAs] = useState("");
+  useEffect(() => { supabaseBrowser().auth.getSession().then(({ data }) => setSignedInAs(data.session?.user?.email || "")).catch(() => {}); }, []);
 
   useEffect(() => {
     fetch(`/api/welcome/${encodeURIComponent(code)}`, { cache: "no-store" }).then((r) => r.json()).then(setInfo).catch(() => setInfo({ state: "offline" }));
@@ -36,11 +38,14 @@ export default function WelcomeLink({ params }) {
       const r = await fetch(`/api/welcome/${encodeURIComponent(code)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: pw }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setMsg(j.error || "Something went wrong. Please try again."); if (j.code === "used" || j.code === "expired") setInfo({ state: j.code }); setBusy(false); return; }
-      // Sign in as the new owner (sign out anyone else signed in on this phone first).
       const sb = supabaseBrowser();
-      await sb.auth.signOut().catch(() => {});
-      const { error } = await sb.auth.signInWithPassword({ email: j.email, password: pw });
+      // Someone else is already signed in on this phone (e.g. the owner opened their staff member's link to try it):
+      // keep them signed in, and just confirm the password is set. Never sign anyone out.
+      const { data: cur } = await sb.auth.getSession().catch(() => ({ data: {} }));
+      const other = cur?.session?.user?.email && cur.session.user.email.toLowerCase() !== String(j.email).toLowerCase();
       setEmailed(!!j.emailed);
+      if (other) { setDone("other"); setBusy(false); return; }
+      const { error } = await sb.auth.signInWithPassword({ email: j.email, password: pw });
       setDone(true);
       setTimeout(() => router.replace(error ? "/login" : j.landing || `/dashboard/${j.shopId}`), 1600);
     } catch {
@@ -79,7 +84,15 @@ export default function WelcomeLink({ params }) {
         </div>
 
         <div className="wl-body">
-          {done && (
+          {done === "other" && (
+            <div className="wl-done" role="status">
+              <CheckCircle2 size={48} />
+              <p><b>Password saved for {info.ownerName || "this login"}.</b></p>
+              <p className="muted" style={{ fontSize: 14 }}>{info.kind === "staff" ? `${info.ownerName || "They"} can now sign in on their own phone with ${info.phone || info.email} and this password.` : `They can now sign in with ${info.email} and this password.`} You are still signed in on this phone.</p>
+              <a href="/dashboard" className="btn btn-red wl-go">Back to my dashboard</a>
+            </div>
+          )}
+          {done === true && (
             <div className="wl-done" role="status">
               <CheckCircle2 size={48} />
               <p><b>Password saved.</b> Opening {info.shopName || "your shop"}…</p>
@@ -87,6 +100,9 @@ export default function WelcomeLink({ params }) {
             </div>
           )}
 
+          {!done && info.state === "ok" && signedInAs && signedInAs.toLowerCase() !== String(info.email || "").toLowerCase() && (
+            <p className="wl-note" role="note">ℹ️ This phone is signed in as <b>{signedInAs.endsWith("@staff.paytoken.app") ? signedInAs.split("@")[0] : signedInAs}</b>. You&apos;ll stay signed in. {info.kind === "staff" ? "Best: send this link to the staff member to open on their own phone." : ""}</p>
+          )}
           {!done && info.state === "ok" && (
             <form onSubmit={save} className="wl-form">
               {info.kind === "staff" && info.phone ? (

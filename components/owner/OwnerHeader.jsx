@@ -12,7 +12,7 @@ export default function OwnerHeader({ email }) {
         <div className="row" style={{ gap: 10 }}>
           <span style={{ fontSize: 14, opacity: 0.85 }}>{String(email || "").endsWith("@staff.paytoken.app") ? `📱 ${String(email).split("@")[0]}` : email}</span>
           <HelpButton who="owner" />
-          <button className="btn-soft" onClick={() => supabaseBrowser().auth.signOut()}>Sign out</button>
+          <button className="btn-soft" onClick={() => supabaseBrowser().auth.signOut({ scope: "local" })}>Sign out</button>
         </div>
       </div>
     </header>

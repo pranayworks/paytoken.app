@@ -45,7 +45,7 @@ export default function AdminShell({ title, subtitle, actions, children }) {
         </nav>
         <div className="ad-side-foot">
           <a href="/" target="_blank" rel="noreferrer" className="ad-nav-item"><ExternalLink size={18} strokeWidth={1.8} /> View website</a>
-          <button type="button" className="ad-nav-item" onClick={() => supabaseBrowser().auth.signOut()}><LogOut size={18} strokeWidth={1.8} /> Sign out</button>
+          <button type="button" className="ad-nav-item" onClick={() => supabaseBrowser().auth.signOut({ scope: "local" })}><LogOut size={18} strokeWidth={1.8} /> Sign out</button>
         </div>
       </aside>
       {open && <div className="ad-scrim" onClick={() => setOpen(false)} aria-hidden="true" />}
