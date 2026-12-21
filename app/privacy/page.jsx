@@ -37,9 +37,7 @@ export default function Privacy() {
         <li><strong>Shop:</strong> shop name, area, type, opening hours, menu, prices and settings.</li>
         <li><strong>Business records:</strong> orders, sales reports, plan, payments made to Paytoken and invoices.</li>
         <li>
-          <strong>Payout details:</strong> to send customer payments straight to your bank, you give your PAN, account holder name, bank
-          account and IFSC (or UPI ID), email and phone. These go directly to our payment partner for verification. We keep only the last 4
-          digits of the account and the verification status.
+          <strong>Payment account:</strong> customer payments go to your shop&apos;s own Cashfree account. You give your Cashfree app ID and secret key in Settings; we store them locked (encrypted) and use them only to create your customers&apos; payments. Your bank details stay with Cashfree.
         </li>
         <li><strong>Messages:</strong> if you turn on the daily WhatsApp summary or we send renewal reminders, we use your WhatsApp number for that.</li>
       </ul>

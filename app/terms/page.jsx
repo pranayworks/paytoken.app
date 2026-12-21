@@ -39,7 +39,7 @@ export default function Terms() {
         <li><strong>Not allowed online:</strong> anything illegal to sell online, including tobacco, cigarettes, alcohol and medicines. These can only be listed as &quot;buy at counter&quot;.</li>
         <li><strong>Refunds to your customers</strong> for wrong, missing or unavailable items are your responsibility. Paytoken and the payment partner help you process them.</li>
         <li><strong>Your account:</strong> keep your password safe and don&apos;t share your login outside your shop. Actions taken from your account are treated as yours. Tell us immediately if you think someone else has used it.</li>
-        <li><strong>Customer payments and payouts:</strong> real online payments for your shop start only after the payment partner has verified your bank account. Each customer payment is then split at checkout and your share goes to your bank on the payment partner&apos;s settlement schedule. Payment partner fees and timelines apply. Paytoken does not hold your customers&apos; money.</li>
+        <li><strong>Customer payments and payouts:</strong> online payments go into your shop&apos;s own Cashfree account, which you connect in Settings after Cashfree verifies your business. Cashfree sends the money to your bank on its settlement schedule. Payment partner fees and timelines apply. Paytoken does not hold your customers&apos; money.</li>
         <li><strong>Your data:</strong> your menu, orders and reports belong to you. You can ask us for a copy at any time.</li>
         <li><strong>Treat customers&apos; data with care:</strong> use what you see (orders, feedback) only to serve your customers, as our privacy policy describes.</li>
       </ul>

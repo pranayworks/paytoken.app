@@ -6,7 +6,7 @@ export const metadata = { title: "Shop service agreement · Paytoken" };
 // The agreement shop owners accept when they first open their dashboard (blank copy, for reading before signing up).
 export default function ShopAgreement() {
   return (
-    <LegalPage title="Shop service agreement" updated="19 December 2026">
+    <LegalPage title="Shop service agreement" updated="22 December 2026">
       <p>Every shop using Paytoken accepts this agreement online the first time it opens its dashboard. Your own plan and payout share are filled in there.</p>
       <AgreementText />
     </LegalPage>
