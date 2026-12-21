@@ -16,7 +16,7 @@ export async function GET(_req, { params }) {
   if (!isUuid(shopId)) return NextResponse.json({ error: "Shop not found" }, { status: 404 });
   const db = supabaseAdmin();
   const { data: shop, error: shopError } = await selectCompat((c) => db.from("shops").select(c).eq("id", shopId).maybeSingle(),
-    "id, name, area, owner_id, payment_mode, accepting_orders, upsell_item_id, opens_at, closes_at, closed_days, suspended, business_type, allow_cash, features, table_count, cf_vendor_id, cf_vendor_status, menu_filters", ["allow_cash", "features", "table_count", "menu_filters"]);
+    "id, name, area, owner_id, payment_mode, accepting_orders, upsell_item_id, opens_at, closes_at, closed_days, suspended, business_type, allow_cash, features, table_count, cf_vendor_id, cf_vendor_status, menu_filters, bill_name, bill_address, bill_phone, owner_phone", ["allow_cash", "features", "table_count", "menu_filters", "bill_name", "bill_address", "bill_phone", "owner_phone"]);
   if (shop) shop.allow_cash = shop.allow_cash === true; // cash option only once the database supports it
   if (shop) shop.menu_filters = Array.isArray(shop.menu_filters) ? shop.menu_filters : [];
   if (shopError) return NextResponse.json({ error: "Could not load the shop" }, { status: 500 });
@@ -58,7 +58,9 @@ export async function GET(_req, { params }) {
   // Online payment off (the shop's Cashfree account has a problem): customers are sent to the counter.
   shop.online_pay_down = await onlinePayDown(db, shop);
   if (shop.online_pay_down) shop.allow_cash = true;
-  const { suspended, owner_id, cf_vendor_id, cf_vendor_status, ...publicShop } = shop;
+  // Business details shown at the bottom of the menu (payment companies check these on the shop's page).
+  shop.contact = { name: shop.bill_name || shop.name, address: shop.bill_address || shop.area || "", phone: shop.bill_phone || "" }; // only the number the owner chose for bills, never their private number
+  const { suspended, owner_id, cf_vendor_id, cf_vendor_status, bill_name, bill_address, bill_phone, owner_phone, ...publicShop } = shop;
   if (suspended) publicShop.accepting_orders = false;
   return NextResponse.json(
     { shop: publicShop, items, popular: popularItemIds(today || []), suggest, hours },

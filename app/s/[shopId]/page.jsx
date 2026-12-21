@@ -245,7 +245,15 @@ export default function CustomerMenu({ params }) {
           </>
         )}
       </div>
-      <div className="wrap" style={{ paddingBottom: 96 }}><PoweredBy text={t.ownShop} /></div>
+      <div className="wrap" style={{ paddingBottom: 96 }}>
+        <footer className="shop-legal">
+          <b>{shop.contact?.name || shop.name}</b>
+          {shop.contact?.address && <span>{shop.contact.address}</span>}
+          {shop.contact?.phone && <a href={`tel:+91${shop.contact.phone}`}>📞 {shop.contact.phone}</a>}
+          <nav aria-label="Policies"><a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/refund-policy">Cancellation &amp; refunds</a> · <a href="/contact">Contact</a></nav>
+        </footer>
+        <PoweredBy text={t.ownShop} />
+      </div>
       <CartBar count={count} total={total} t={t} onOpen={() => setCartOpen(true)} />
       {customizing && (
         <CustomizeSheet item={customizing} t={t} noteLabel={noteLabel} onClose={() => setCustomizing(null)}
