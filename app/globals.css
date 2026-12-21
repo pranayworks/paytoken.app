@@ -819,3 +819,24 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .branch-bar span { display: block; height: 100%; background: var(--red, #E8344F); border-radius: 6px; }
 .branch-num .up { color: #15803d; font-weight: 700; }
 .branch-num .down { color: #b91c1c; font-weight: 700; }
+
+/* New client welcome page (/w/<code>) */
+.wl-page { min-height: 100vh; display: grid; place-items: center; padding: 24px 14px; background: radial-gradient(circle at 20% 0%, #3a1218, #140b0b 60%); }
+.wl-card { width: 100%; max-width: 460px; border-radius: 20px; overflow: hidden; background: #fff; color: #1f1720; box-shadow: 0 20px 60px rgba(0,0,0,.45); }
+.wl-head { background: linear-gradient(135deg, #E8344F, #b81d38); color: #fff; padding: 24px 22px 22px; }
+.wl-head h1 { margin: 16px 0 6px; font-size: 28px; line-height: 1.2; color: #fff; }
+.wl-head p { margin: 0; opacity: .95; font-size: 16px; }
+.wl-body { padding: 22px; }
+.wl-form { display: grid; gap: 14px; }
+.wl-form label { display: grid; gap: 6px; font-weight: 700; font-size: 14px; color: #3a2a2e; }
+.wl-form input { width: 100%; min-height: 48px; font-size: 16px; padding: 10px 12px; border: 1.5px solid #e4dcd8; border-radius: 10px; background: #fff; color: #1f1720; }
+.wl-form input:focus { outline: 3px solid #F5B800; outline-offset: 1px; }
+.wl-readonly { background: #f6f2ef !important; color: #4a3a3e !important; font-weight: 600; }
+.wl-pw { position: relative; display: block; }
+.wl-pw input { padding-right: 48px; }
+.wl-pw button { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border: 0; background: transparent; cursor: pointer; color: #6b5a5e; display: grid; place-items: center; }
+.wl-hint { margin: -4px 0 0; font-size: 13px; color: #6b5a5e; }
+.wl-go { width: 100%; min-height: 50px; font-size: 16px; justify-content: center; text-align: center; }
+.wl-te { margin: 0; font-size: 13px; color: #7a6a6e; text-align: center; }
+.wl-done { display: grid; justify-items: center; gap: 6px; text-align: center; color: #15803d; padding: 10px 0; }
+.wl-done p { color: #1f1720; margin: 0; }

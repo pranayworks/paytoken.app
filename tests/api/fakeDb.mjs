@@ -2,7 +2,7 @@
 // It mirrors the real database rules that matter here (defaults, token counter, PIN).
 import { randomUUID, randomBytes } from "node:crypto";
 
-export const db = { shops: [], menu_items: [], orders: [], token_counters: [], leads: [], testimonials: [], client_payments: [], prospects: [], prospect_visits: [], marketing_activities: [], admin_settings: [], admin_activity: [], plans: [], agreement_acceptances: [], waiter_calls: [], table_sessions: [], shop_members: [], table_reservations: [], table_payments: [], shop_gateways: [] };
+export const db = { shops: [], menu_items: [], orders: [], token_counters: [], leads: [], testimonials: [], client_payments: [], prospects: [], prospect_visits: [], marketing_activities: [], admin_settings: [], admin_activity: [], plans: [], agreement_acceptances: [], waiter_calls: [], table_sessions: [], shop_members: [], table_reservations: [], table_payments: [], shop_gateways: [], shop_invites: [] };
 export const authUsers = []; // fake Supabase Auth users: { id, email }
 export const fakeUsers = {}; // token -> user
 export const fakeRpc = {};
@@ -23,6 +23,7 @@ class Query {
   not(k, op, v) { if (op === "is") this.filters.push((r) => (r[k] ?? null) !== v); return this; }
   is(k, v) { this.filters.push((r) => (r[k] ?? null) === v); return this; }
   gte(k, v) { this.filters.push((r) => r[k] >= v); return this; }
+  gt(k, v) { this.filters.push((r) => r[k] > v); return this; }
   lt(k, v) { this.filters.push((r) => r[k] < v); return this; }
   in(k, vs) { this.filters.push((r) => vs.includes(r[k])); return this; }
   order() { return this; }
@@ -125,6 +126,13 @@ export function supabaseAdmin() {
           return { data: { user, properties: { action_link: `https://auth.test/verify?type=${type}&redirect_to=${encodeURIComponent(options?.redirectTo || "")}` } }, error: null };
         },
         getUserById: async (id) => ({ data: { user: authUsers.find((u) => u.id === id) || null }, error: null }),
+        updateUserById: async (id, attrs) => {
+          const u = authUsers.find((x) => x.id === id);
+          if (!u) return { data: null, error: { message: "User not found" } };
+          if (attrs.password && attrs.password.length < 6) return { data: null, error: { message: "Password should be at least 6 characters" } };
+          Object.assign(u, attrs);
+          return { data: { user: u }, error: null };
+        },
         listUsers: async ({ page }) => ({ data: { users: page === 1 ? [...authUsers] : [] }, error: null }),
       },
       getUser: async (token) => (fakeUsers[token] ? { data: { user: fakeUsers[token] }, error: null } : { data: { user: null }, error: { message: "bad token" } }) },

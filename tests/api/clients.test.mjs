@@ -45,7 +45,7 @@ test("creating a client makes their login, their shop with the right sample menu
   assert.equal(shop.business_type, "tiffin");
   assert.equal(shop.slug, "ravi-tea-point");
   assert.ok(db.menu_items.some((m) => m.name === "Masala dosa"), "tiffin sample menu");
-  assert.match(r.json.link, /redirect_to=https%3A%2F%2Fpaytoken\.test%2Fwelcome/);
+  assert.match(r.json.link, /^https:\/\/paytoken\.test\/w\/[A-Za-z0-9]{12}$/, "short welcome link");
   const list = await call("GET");
   assert.equal(list.json.clients[0].owner_email, "ravi@example.com");
 });

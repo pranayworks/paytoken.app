@@ -1,17 +1,17 @@
-// The WhatsApp message a new client gets: their login link, their menu link and what to do first.
-export function welcomeMessage({ shopName, email, link, menuUrl }) {
+// The WhatsApp message a new client gets: their welcome link, their login email and their menu link.
+export function welcomeMessage({ shopName, ownerName, email, link, menuUrl }) {
   return [
-    `Welcome to Paytoken, ${shopName}! 🎟️`,
+    `Welcome to Paytoken, ${ownerName || shopName}! 🎉`,
     "",
-    `1) Open this link and set your password (works once, for about 1 hour):`,
+    `Your Paytoken account for ${shopName} is ready.`,
+    "",
+    `👉 Tap this link and set your password (works for 7 days):`,
     link,
     "",
-    `2) Your login email: ${email}`,
-    `   Sign in any time at the Paytoken website → Shop login.`,
+    `📧 Your login email: ${email}`,
+    `🍵 Your customer menu: ${menuUrl}`,
     "",
-    `3) Your customers' menu: ${menuUrl}`,
-    "",
-    "We'll print your QR stand and train your staff. Call or WhatsApp us any time.",
+    "We'll set up your QR poster and show your staff how it works. WhatsApp or call us any time. 🙏",
   ].join("\n");
 }
 export const waTo = (phone, text) => `https://wa.me/${phone ? `91${phone}` : ""}?text=${encodeURIComponent(text)}`;

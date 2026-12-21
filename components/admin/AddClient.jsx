@@ -14,7 +14,7 @@ const startPlan = (plans) => {
   return p ? { planKey: p.key, planName: planTitle(p, "monthly"), planAmount: price !== null ? String(price) : "", features: p.unlocks || [] } : { planKey: "", planName: "", planAmount: "" };
 };
 
-const empty = { shopName: "", area: "", businessType: "tea", ownerEmail: "", ownerPhone: "", planName: "", planAmount: "", billingCycle: "monthly", paidUntil: "", slug: "", note: "", starterMenu: true };
+const empty = { shopName: "", area: "", businessType: "tea", ownerName: "", ownerEmail: "", ownerPhone: "", planName: "", planAmount: "", billingCycle: "monthly", paidUntil: "", slug: "", note: "", starterMenu: true };
 
 // Create a shop for a paying client and get their welcome link to send on WhatsApp.
 export default function AddClient({ api, onDone, close, plans = [] }) {
@@ -38,12 +38,12 @@ export default function AddClient({ api, onDone, close, plans = [] }) {
   };
 
   if (done) {
-    const text = welcomeMessage({ shopName: done.shopName, email: done.ownerEmail, link: done.link, menuUrl: done.menuUrl });
+    const text = welcomeMessage({ shopName: done.shopName, ownerName: done.ownerName, email: done.ownerEmail, link: done.link, menuUrl: done.menuUrl });
     return (
       <Panel title={`${done.shopName} is ready`} icon={CheckCircle2} actions={<button className="ad-icon-btn" aria-label="Close" onClick={close}><X size={16} /></button>}>
         <div style={{ display: "grid", gap: 10 }}>
           <p style={{ margin: 0 }}>Menu link: <a href={done.menuUrl} target="_blank" rel="noreferrer">{done.menuUrl}</a></p>
-          {done.link ? <p className="ad-muted" style={{ margin: 0, fontSize: 14 }}>Send the owner their welcome message. The login link works once, for about an hour; you can make a new one from their card.</p>
+          {done.link ? <p className="ad-muted" style={{ margin: 0, fontSize: 14 }}>Send the owner their welcome message. The welcome link works once, for 7 days. If they lose it, make a new one with "Login link" on their card.</p>
             : <div className="ad-notice tone-warn">The shop was created, but the login link couldn&apos;t be made. Use &quot;Login link&quot; on their card.</div>}
           <div className="ad-actions">
             {done.link && <a className="ad-btn whatsapp" target="_blank" rel="noreferrer" href={waTo(done.ownerPhone, text)}><MessageCircle size={16} /> Send welcome on WhatsApp</a>}
@@ -62,6 +62,7 @@ export default function AddClient({ api, onDone, close, plans = [] }) {
         <label>Type of shop<select value={f.businessType} onChange={set("businessType")}>{TYPE_KEYS.map((k) => <option key={k} value={k}>{BUSINESS_TYPES[k].label}</option>)}</select></label>
         <label>Area<input maxLength={100} value={f.area} onChange={set("area")} placeholder="e.g. Ameerpet" /></label>
         <label>Short link<input value={f.slug} onChange={(e) => setF({ ...f, slug: slugify(e.target.value) })} placeholder={slugify(f.shopName) || "ravi-tea"} /></label>
+        <label>Owner&apos;s name<input maxLength={80} value={f.ownerName} onChange={set("ownerName")} placeholder="e.g. Ravi Kumar" /></label>
         <label>Owner&apos;s email (their login)<input type="email" required value={f.ownerEmail} onChange={set("ownerEmail")} /></label>
         <label>Owner&apos;s WhatsApp<input type="tel" inputMode="numeric" value={f.ownerPhone} onChange={(e) => setF({ ...f, ownerPhone: e.target.value.replace(/\D/g, "").slice(0, 10) })} placeholder="9876543210" /></label>
         <PlanPicker value={f} plans={plans} onChange={(v) => setF({ ...f, ...v })} />

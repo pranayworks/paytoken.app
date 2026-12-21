@@ -83,7 +83,7 @@ export default function ClientCard({ c, api, reload, cashfree, cashfreeEnv = "sa
   const sendLink = async () => {
     const r = await act({ action: "link" });
     if (!r) return;
-    window.open(waTo(c.owner_phone, welcomeMessage({ shopName: c.name, email: c.owner_email, link: r.link, menuUrl })), "_blank", "noopener");
+    window.open(waTo(c.owner_phone, welcomeMessage({ shopName: c.name, ownerName: c.owner_name, email: c.owner_email, link: r.link, menuUrl })), "_blank", "noopener");
     notify({ tone: "ok", text: `New login link for ${c.name} opened in WhatsApp.` });
   };
 
@@ -251,7 +251,7 @@ function EditPanel({ c, act, busy, close, plans, cashfreeEnv = "sandbox" }) {
   const live = cashfreeEnv === "production";
   const [f, setF] = useState({
     planKey: c.plan_key !== undefined ? (c.plan_key || planOf(c.plan_name, plans)?.key || "") : undefined, features: Array.isArray(c.features) ? c.features : undefined,
-    planName: c.plan_name, planAmount: String(c.plan_amount || ""), billingCycle: c.billing_cycle === "yearly" ? "yearly" : "monthly", paidUntil: c.paid_until || "", ownerPhone: c.owner_phone, note: c.admin_note,
+    planName: c.plan_name, planAmount: String(c.plan_amount || ""), billingCycle: c.billing_cycle === "yearly" ? "yearly" : "monthly", paidUntil: c.paid_until || "", ownerPhone: c.owner_phone, ownerName: c.owner_name || "", note: c.admin_note,
     businessType: c.business_type, slug: c.slug || "", paymentMode: c.payment_mode === "cashfree" ? "cashfree" : "test", splitPercent: String(Number(c.split_percent)),
   });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -265,6 +265,7 @@ function EditPanel({ c, act, busy, close, plans, cashfreeEnv = "sandbox" }) {
     <form onSubmit={submit} className="ad-form ad-sub-panel">
       <PlanPicker value={f} plans={plans} onChange={(v) => setF({ ...f, ...v })} />
       <label>Paid until<input type="date" value={f.paidUntil} onChange={set("paidUntil")} /></label>
+      <label>Owner&apos;s name<input maxLength={80} value={f.ownerName} onChange={(e) => setF({ ...f, ownerName: e.target.value })} /></label>
       <label>Owner&apos;s WhatsApp<input inputMode="numeric" value={f.ownerPhone} onChange={(e) => setF({ ...f, ownerPhone: e.target.value.replace(/\D/g, "").slice(0, 10) })} /></label>
       <label>Type of shop<select value={f.businessType} onChange={set("businessType")}>{TYPE_KEYS.map((k) => <option key={k} value={k}>{BUSINESS_TYPES[k].label}</option>)}</select></label>
       <label>Short link<input value={f.slug} onChange={(e) => setF({ ...f, slug: slugify(e.target.value) })} placeholder={`${slugify(c.name) || "ravi-tea"} (optional)`} /></label>

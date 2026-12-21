@@ -20,6 +20,7 @@ import { FEATURE_KEYS, FEATURES, cleanFeatures } from "@/lib/features";
 import { getGateway, isTeamOwner, maskId } from "@/lib/shopGateway";
 import { isDeletedShop } from "@/lib/deletedShop";
 import { notePayment } from "@/lib/googleScript";
+import { makeInvite } from "@/lib/invite";
 
 export const dynamic = "force-dynamic";
 const fail = (message, status = 400) => NextResponse.json({ error: message }, { status });
@@ -28,8 +29,8 @@ const isPhone = (p) => typeof p === "string" && /^[6-9]\d{9}$/.test(p);
 const isDate = (d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(new Date(d).getTime());
 const site = () => (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/+$/, "");
 
-const NEW_SHOP_COLS = ["auto_paused_at", "renewal_reminded_for", "renewal_reminded_at", "renewal_reminded_by", "billing_cycle", "plan_key", "features", ...AUTOPAY_COLS];
-const COLS = "id, name, area, owner_id, business_type, slug, payment_mode, accepting_orders, plan_name, plan_amount, paid_until, suspended, owner_phone, admin_note, cf_vendor_id, cf_vendor_status, payout_last4, split_percent, created_at, renewal_reminded_for, renewal_reminded_at, renewal_reminded_by, billing_cycle, plan_key, features, auto_paused_at, " + AUTOPAY_COLS.join(", ");
+const NEW_SHOP_COLS = ["owner_name", "auto_paused_at", "renewal_reminded_for", "renewal_reminded_at", "renewal_reminded_by", "billing_cycle", "plan_key", "features", ...AUTOPAY_COLS];
+const COLS = "id, name, area, owner_id, business_type, slug, payment_mode, accepting_orders, plan_name, plan_amount, paid_until, suspended, owner_phone, admin_note, cf_vendor_id, cf_vendor_status, payout_last4, split_percent, created_at, renewal_reminded_for, renewal_reminded_at, renewal_reminded_by, billing_cycle, plan_key, features, auto_paused_at, owner_name, " + AUTOPAY_COLS.join(", ");
 
 // Which plan (from Plans & pricing) and which features a shop gets. planKey "" = custom: features chosen by hand.
 async function planFeatures(planKey, features) {
@@ -130,7 +131,7 @@ export async function POST(req) {
   const log = (action, details = "") => logActivity(db, actor, { action, type: "client", id: shop.id, name: shop.name, details });
   const update = async (patch, ok = {}, logAs = "", logDetails = "") => {
     // Plan details added by later database updates are skipped (not fatal) if that update hasn't been run yet.
-    const { error } = await writeCompat((row) => db.from("shops").update(row).eq("id", shop.id), patch, ["billing_cycle", "plan_key", "features", "auto_paused_at", ...AUTOPAY_COLS]);
+    const { error } = await writeCompat((row) => db.from("shops").update(row).eq("id", shop.id), patch, ["billing_cycle", "plan_key", "features", "auto_paused_at", "owner_name", ...AUTOPAY_COLS]);
     if (error && missingColumn(error)) return fail("Run the latest database update in Supabase (paytoken-update-all-pending.sql) to use this.", 400);
     if (error && /features_check/.test(error.message || "")) return fail("Run the latest database update in Supabase (paytoken-update-021-new-features.sql) to use Table ordering and Order for later.", 400);
     if (error) return fail(error.message.includes("slug") ? "That short link is taken or not allowed" : "Could not save", 400);
@@ -156,6 +157,7 @@ export async function POST(req) {
       if (b.billingCycle !== undefined) { if (!["monthly", "yearly"].includes(b.billingCycle)) return fail("Invalid billing cycle"); patch.billing_cycle = b.billingCycle; }
       if (b.ownerPhone !== undefined) { if (b.ownerPhone && !isPhone(b.ownerPhone)) return fail("Invalid phone"); patch.owner_phone = b.ownerPhone || ""; }
       if (b.note !== undefined) patch.admin_note = cleanText(b.note, 500);
+      if (b.ownerName !== undefined) patch.owner_name = cleanText(b.ownerName, 80);
       if (b.businessType !== undefined) { if (!TYPE_KEYS.includes(b.businessType)) return fail("Invalid type"); patch.business_type = b.businessType; }
       // A blank short link means "leave it as it is" (shops made before short links have none; printed QRs need an existing one kept).
       if (b.slug !== undefined && String(b.slug).trim() !== "" && b.slug !== shop.slug) {
@@ -210,7 +212,7 @@ export async function POST(req) {
     case "link": {
       const { data: owner } = await db.auth.admin.getUserById(shop.owner_id);
       if (!owner?.user?.email) return fail("This shop has no owner email");
-      try { const link = await welcomeLink(db, owner.user.email); await log("Made login link"); return NextResponse.json({ ok: true, link }); }
+      try { const { link } = await makeInvite(db, { shopId: shop.id, email: owner.user.email, ownerName: shop.owner_name || "", by: actor.id }); await log("Made login link"); return NextResponse.json({ ok: true, link }); }
       catch (e) { return fail(e.message, 500); }
     }
 
@@ -303,9 +305,9 @@ async function createClient(db, b) {
     plan_key: pf.plan_key, features: pf.features,
     owner_id: owner.id, name, area: cleanText(b.area, 100), business_type: type, slug,
     plan_name: cleanText(b.planName, 60), plan_amount: planAmount, paid_until: b.paidUntil || null,
-    owner_phone: b.ownerPhone || "", admin_note: cleanText(b.note, 500),
+    owner_phone: b.ownerPhone || "", admin_note: cleanText(b.note, 500), owner_name: cleanText(b.ownerName, 80),
     ...(b.billingCycle === "yearly" ? { billing_cycle: "yearly" } : {}),
-  }, ["billing_cycle", "plan_key", "features"]);
+  }, ["billing_cycle", "plan_key", "features", "owner_name"]);
   if (error && /features_check/.test(error.message || "")) return fail("Run the latest database update in Supabase (paytoken-update-021-new-features.sql) to use Table ordering and Order for later, or untick them for now.", 400);
   if (error) return fail("Could not create the shop", 500);
 
@@ -315,7 +317,7 @@ async function createClient(db, b) {
     })));
   }
   let link = "";
-  try { link = await welcomeLink(db, email); } catch { /* the team can make a new link from the Clients page */ }
+  try { ({ link } = await makeInvite(db, { shopId: shop.id, email, ownerName: cleanText(b.ownerName, 80) })); } catch { /* the team can make a new link from the Clients page */ }
   return NextResponse.json({ ok: true, shopId: shop.id, slug: shop.slug, link });
 }
 
