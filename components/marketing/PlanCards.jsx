@@ -39,7 +39,7 @@ export default function PlanCards({ plans }) {
               {p.setup_fee > 0 && <p className="plan-setup">+ one-time setup {rupees(p.setup_fee)} <span className="muted">(QR stand, menu setup, staff training)</span></p>}
               {p.setup_fee === 0 && <p className="plan-setup">✓ Free setup</p>}
               <ul className="plan-features">{(p.features || []).map((f) => <li key={f}>{f}</li>)}</ul>
-              <a className={`btn ${p.highlight ? "btn-red" : "btn-soft"} plan-cta`} href={`/?plan=${encodeURIComponent(p.key)}&cycle=${cycle}#demo`}>
+              <a className={`btn ${p.highlight ? "btn-red" : "btn-soft"} plan-cta`} href={`?plan=${encodeURIComponent(p.key)}&cycle=${cycle}#demo`}>
                 {price === null && !yearlyMissing ? "Get my price" : `Choose ${p.name}`}
               </a>
             </article>

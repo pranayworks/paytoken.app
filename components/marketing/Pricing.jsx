@@ -43,7 +43,7 @@ export default async function Pricing() {
             <div className="mk-steps">
               {steps.map(([t, d]) => <div className="card" key={t}><h3 style={{ fontSize: 19 }}>{t}</h3><p className="muted" style={{ margin: 0 }}>{d}</p></div>)}
             </div>
-            <div className="mk-cta"><a href="/#demo" className="btn btn-red">Get my price</a></div>
+            <div className="mk-cta"><a href="#demo" className="btn btn-red">Get my price</a></div>
           </>
         )}
       </div>

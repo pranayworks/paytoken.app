@@ -14,6 +14,7 @@ export default function DemoForm({ plans = [] }) {
     const q = new URLSearchParams(window.location.search);
     const key = q.get("plan");
     if (key && plans.some((p) => p.key === key)) setF((v) => ({ ...v, plan: key, cycle: q.get("cycle") === "yearly" ? "yearly" : "monthly" }));
+    if (window.location.hash === "#demo") setTimeout(() => document.getElementById("demo")?.scrollIntoView({ behavior: "smooth", block: "start" }), 150);
   }, [plans]);
   const optionLabel = (p) => {
     const m = planPrice(p, "monthly"), y = planPrice(p, "yearly");
