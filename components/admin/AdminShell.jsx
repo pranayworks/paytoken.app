@@ -1,6 +1,6 @@
 "use client";
 import Logo from "@/components/brand/Logo";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LayoutDashboard, Store, Inbox, Footprints, Megaphone, Star, LogOut, Menu, X, ExternalLink, History, Wallet, Tags, LifeBuoy } from "lucide-react";
@@ -22,11 +22,42 @@ const NAV = [
   ["/admin/activity", "Activity log", History],
 ];
 
+const BADGE = { "/admin/help": "help", "/admin/leads": "leads" };
+// Open Help requests and new demo requests, checked every minute (and when the tab is opened again).
+function useCounts(on) {
+  const [c, setC] = useState({});
+  useEffect(() => {
+    if (!on) return;
+    let stop = false;
+    const load = async () => {
+      try {
+        const { data } = await supabaseBrowser().auth.getSession();
+        const r = await fetch("/api/admin/counts", { headers: { Authorization: `Bearer ${data.session?.access_token || ""}` }, cache: "no-store" });
+        if (r.ok && !stop) {
+          const j = await r.json();
+          setC(j);
+          const n = (j.help || 0) + (j.leads || 0);
+          document.title = document.title.replace(/^\(\d+\) /, "");
+          if (n) document.title = `(${n}) ${document.title}`;
+        }
+      } catch {}
+    };
+    load();
+    const t = setInterval(load, 60000);
+    const vis = () => document.visibilityState === "visible" && load();
+    document.addEventListener("visibilitychange", vis);
+    window.addEventListener("pt-counts", load); // a page changed something (e.g. Mark solved)
+    return () => { stop = true; clearInterval(t); document.removeEventListener("visibilitychange", vis); window.removeEventListener("pt-counts", load); };
+  }, [on]);
+  return c;
+}
+
 // Frame for every Paytoken team page: sidebar, top bar and the page title.
 export default function AdminShell({ title, subtitle, actions, children }) {
   const user = useOwner();
   const path = usePathname();
   const [open, setOpen] = useState(false);
+  const counts = useCounts(!!user);
 
   if (!user) return <div className="ad-root"><PaytokenLoader /></div>;
   return (
@@ -40,6 +71,7 @@ export default function AdminShell({ title, subtitle, actions, children }) {
           {NAV.map(([href, label, Icon]) => (
             <Link key={href} href={href} className="ad-nav-item" aria-current={path === href ? "page" : undefined} onClick={() => setOpen(false)}>
               <Icon size={18} strokeWidth={1.8} /> {label}
+              {BADGE[href] && counts[BADGE[href]] > 0 && <span className="ad-count" aria-label={`${counts[BADGE[href]]} new`}>{counts[BADGE[href]] > 99 ? "99+" : counts[BADGE[href]]}</span>}
             </Link>
           ))}
         </nav>

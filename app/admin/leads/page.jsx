@@ -39,6 +39,7 @@ export default function LeadsPage() {
   const setStatus = async (id, status) => {
     setLeads((ls) => ls.map((l) => (l.id === id ? { ...l, status } : l)));
     await api("PATCH", { id, status });
+    window.dispatchEvent(new Event("pt-counts"));
   };
   const toVisits = async (l) => {
     const r = await sales("POST", { action: "create", shopName: l.shop_name, ownerName: l.name, phone: l.phone, area: l.area, businessType: TYPE_TO_KEY[l.shop_type] || "other",

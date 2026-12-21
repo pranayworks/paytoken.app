@@ -26,7 +26,7 @@ export default function HelpAdmin() {
     setD(r); setErr("");
   }, [api, status]);
   useEffect(() => { if (user) load(); }, [user, load]);
-  const mark = async (id, s) => { await api("PATCH", { id, status: s }); load(); };
+  const mark = async (id, s) => { await api("PATCH", { id, status: s }); load(); window.dispatchEvent(new Event("pt-counts")); };
 
   return (
     <AdminShell title="Help requests" subtitle="Problems sent with the Help button. Each one was also emailed to you.">

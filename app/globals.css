@@ -899,3 +899,4 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .shop-legal b { color: var(--ink); font-size: 14px; }
 .shop-legal a { color: inherit; }
 .wl-note { margin: 0 0 10px; padding: 10px 12px; border-radius: 10px; background: #eff6ff; color: #1e3a8a; font-size: 14px; }
+.ad-count { margin-left: auto; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px; background: #e8344f; color: #fff; font-size: 12px; font-weight: 800; display: inline-grid; place-items: center; line-height: 1; }
