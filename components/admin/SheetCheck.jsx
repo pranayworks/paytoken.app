@@ -1,0 +1,21 @@
+"use client";
+import { useState } from "react";
+import { FileSpreadsheet } from "lucide-react";
+import { useAdminApi } from "./useAdminApi";
+
+// "Test Google Sheet": checks the payments sheet + Gmail connection and says what's wrong in plain words.
+export default function SheetCheck() {
+  const api = useAdminApi("/api/admin/script-check");
+  const [r, setR] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const run = async () => { setBusy(true); setR(await api("GET")); setBusy(false); };
+  return (
+    <div className="ad-panel" style={{ display: "grid", gap: 10 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        <strong style={{ display: "flex", alignItems: "center", gap: 8 }}><FileSpreadsheet size={18} /> Payments sheet &amp; emails</strong>
+        <button type="button" className="ad-btn" onClick={run} disabled={busy}>{busy ? "Testing…" : "Test Google Sheet"}</button>
+      </div>
+      {r && <div className={`ad-notice ${r.ok ? "tone-ok" : "tone-error"}`} role="status">{r.why || r.error || "No answer"}</div>}
+    </div>
+  );
+}

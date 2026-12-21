@@ -1,0 +1,21 @@
+import { NextResponse } from "next/server";
+import { isPlatformAdmin } from "@/lib/admin";
+import { callScript } from "@/lib/googleScript";
+
+export const dynamic = "force-dynamic";
+
+// Team only: is the Google Sheet script connected? Says what's wrong in plain words.
+export async function GET(req) {
+  if (!(await isPlatformAdmin(req))) return NextResponse.json({ error: "Not allowed" }, { status: 403 });
+  const url = (process.env.GOOGLE_SCRIPT_URL || "").trim();
+  const secret = (process.env.GOOGLE_SCRIPT_SECRET || "").trim();
+  if (!url) return NextResponse.json({ ok: false, why: "GOOGLE_SCRIPT_URL is missing in Vercel (Production), or you didn't redeploy after adding it." });
+  if (!secret) return NextResponse.json({ ok: false, why: "GOOGLE_SCRIPT_SECRET is missing in Vercel (Production), or you didn't redeploy after adding it." });
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec$/.test(url)) return NextResponse.json({ ok: false, why: "GOOGLE_SCRIPT_URL doesn't look right. It must be the Web app URL that starts with https://script.google.com/macros/s/ and ends with /exec (not the Deployment ID)." });
+  const r = await callScript("ping");
+  if (r.ok) return NextResponse.json({ ok: true, why: `Connected ✓ Emails will go from ${r.owner || "your Gmail"}.` });
+  if (r.error === "not allowed") return NextResponse.json({ ok: false, why: "The script answered, but the secret doesn't match. Run setup again in Apps Script, copy the code from the log exactly (no spaces), update GOOGLE_SCRIPT_SECRET in Vercel, and redeploy." });
+  if (r.error === "not json") return NextResponse.json({ ok: false, why: /accounts\.google|sign in|signin/i.test(`${r.finalUrl} ${r.preview}`) ? "Google asked for a sign-in: the web app isn't open to Anyone. In Apps Script: Deploy → Manage deployments → ✏️ Edit → Who has access: Anyone → Deploy." : `The script didn't answer properly (${r.status}). ${r.preview || ""}`.trim() });
+  if (r.error === "unknown action") return NextResponse.json({ ok: false, why: "The script is an old copy. Paste the latest Paytoken-Google-Script.gs, Save, then Deploy → Manage deployments → ✏️ Edit → Version: New version → Deploy." });
+  return NextResponse.json({ ok: false, why: `Could not reach the script: ${r.error || "no answer"}.` });
+}
