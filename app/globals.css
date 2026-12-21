@@ -788,3 +788,34 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 /* A shop whose data was deleted: a small, faded record */
 .ad-row-deleted { opacity: .75; }
 .ad-row-deleted .ad-row-title { display: flex; align-items: center; gap: 6px; }
+
+/* Split the table bill */
+.split-choice { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
+.split-choice legend { font-weight: 700; margin-bottom: 6px; }
+.split-choice > label { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1.5px solid var(--line, #e5e0dc); border-radius: 10px; font-weight: 600; cursor: pointer; min-height: 44px; }
+.split-choice > label.on { border-color: var(--red, #E8344F); background: #fff1f3; }
+.split-people { display: flex; align-items: center; gap: 12px; font-weight: 600; }
+.split-people button { width: 40px; height: 40px; border-radius: 10px; border: 1.5px solid var(--line, #e5e0dc); background: #fff; font-size: 20px; font-weight: 800; cursor: pointer; }
+.split-people strong { min-width: 24px; text-align: center; font-size: 18px; }
+
+/* Staff attendance QR on the counter screen */
+.att-qr { position: fixed; inset: 0; z-index: 2000; background: #fff; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 20px; text-align: center; }
+.att-qr h2 { margin: 0; font-size: 28px; }
+.att-qr img { width: min(80vw, 60vh, 520px); height: auto; image-rendering: pixelated; }
+.att-qr-wait { width: min(80vw, 60vh, 520px); aspect-ratio: 1; display: grid; place-items: center; background: #f5f2ef; border-radius: 16px; }
+.att-qr-note { color: #666; font-size: 14px; margin: 0; }
+.att-qr-close { position: absolute; top: 14px; right: 14px; width: 48px; height: 48px; border-radius: 50%; border: 1px solid #ddd; background: #fff; cursor: pointer; display: grid; place-items: center; }
+.table-scroll { overflow-x: auto; }
+
+/* All your shops (owners with 2+ branches) */
+.branches { display: grid; gap: 12px; }
+.branches .seg { display: inline-flex; border: 1px solid var(--line, #e5e0dc); border-radius: 10px; overflow: hidden; }
+.branches .seg button { border: 0; background: #fff; padding: 8px 12px; font-weight: 600; cursor: pointer; min-height: 40px; }
+.branches .seg button[aria-pressed="true"] { background: var(--red, #E8344F); color: #fff; }
+.branch-bars { display: grid; gap: 10px; }
+.branch-row { display: grid; gap: 6px; text-decoration: none; color: inherit; padding: 10px; border-radius: 10px; border: 1px solid var(--line, #eee); }
+.branch-row:hover { background: #fff8f5; }
+.branch-bar { height: 12px; background: #f3eeea; border-radius: 6px; overflow: hidden; }
+.branch-bar span { display: block; height: 100%; background: var(--red, #E8344F); border-radius: 6px; }
+.branch-num .up { color: #15803d; font-weight: 700; }
+.branch-num .down { color: #b91c1c; font-weight: 700; }

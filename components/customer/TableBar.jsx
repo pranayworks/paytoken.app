@@ -20,7 +20,7 @@ export default function TableBar({ shopId, table, t }) {
     if (!saved?.orderId || Date.now() - saved.at > 8 * 3600000) return;
     fetch(`/api/orders/${saved.orderId}?c=${encodeURIComponent(saved.code)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => {
       const b = d?.tableBill;
-      if (!b || b.status === "closed") { try { localStorage.removeItem(`pt_tab_${shopId}_${table}`); } catch {} return; }
+      if (!b || b.status === "closed") { try { localStorage.removeItem(`pt_tab_${shopId}_${table}`); localStorage.removeItem(`pt_mine_${shopId}_${table}`); } catch {} return; }
       setTab({ href: `/s/${shopId}/o/${saved.orderId}?c=${encodeURIComponent(saved.code)}`, amount: b.amount, paid: b.status === "paid" });
     }).catch(() => {});
   }, [shopId, table]);

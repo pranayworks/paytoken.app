@@ -1,5 +1,6 @@
 "use client";
 import CashChecks from "@/components/owner/CashChecks";
+import VoiceSummary from "@/components/owner/VoiceSummary";
 import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { IndianRupee, Receipt, Armchair, ChefHat, CalendarClock, BookOpen, QrCode, Users } from "lucide-react";
@@ -42,6 +43,7 @@ function Overview({ shop }) {
   return (
     <div style={{ display: "grid", gap: 16 }}>
       <WaiterCalls shopId={shop.id} />
+      {r && Number(r.today?.orders) > 0 && <VoiceSummary shop={shop} report={r} />}
       <div className="ad-stats">
         <Stat icon={IndianRupee} label={`${w.revenue} · ${w.todayStats}`} value={r ? rupees(r.today?.revenue || 0) : "…"} hint={r ? `Yesterday ${rupees(r.yesterday?.revenue || 0)}` : ""} tone="green" />
         <Stat icon={Receipt} label={w.ordersToday} value={r ? r.today?.orders || 0 : "…"} hint={r?.cash_pending?.orders ? `${r.cash_pending.orders} cash to collect` : "Paid and served"} tone="blue" />

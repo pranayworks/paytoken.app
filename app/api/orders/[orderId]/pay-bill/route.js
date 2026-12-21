@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isUuid } from "@/lib/format";
 import { safeEqual } from "@/lib/secure";
-import { startTablePay, testConfirm } from "@/lib/tablePay";
+import { startTablePay, testConfirm, shareOf } from "@/lib/tablePay";
 
 export const dynamic = "force-dynamic";
 
@@ -30,8 +30,19 @@ export async function POST(req, { params }) {
     return NextResponse.json({ ok: true });
   }
 
+  // Split bill: { share: "full" | "mine" | "equal", mine: [{ id, code }] (orders from this phone), people }
+  const split = { share: body?.share, mine: body?.mine, people: body?.people };
+  if (body?.quote) {
+    // Just the amount for this choice, nothing started.
+    const { data: session } = await db.from("table_sessions").select("id, status").eq("id", order.session_id).maybeSingle();
+    if (!session || ["paid", "closed"].includes(session.status)) return fail("This table's bill is already paid.", 409, "tablePaid");
+    const part = await shareOf(db, session, split);
+    if (part.error) return fail(part.error, 409, part.code);
+    return NextResponse.json({ amount: part.amount });
+  }
+
   const site = (process.env.NEXT_PUBLIC_SITE_URL || new URL(req.url).origin).replace(/\/+$/, "");
-  const r = await startTablePay({ order, phone: typeof body?.phone === "string" ? body.phone.trim() : "", site });
+  const r = await startTablePay({ order, phone: typeof body?.phone === "string" ? body.phone.trim() : "", site, split });
   if (r.error) return fail(r.error, r.status, r.code);
   return NextResponse.json(r.ok);
 }

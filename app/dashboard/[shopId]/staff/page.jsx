@@ -4,6 +4,7 @@ import ShopFrame from "@/components/owner/ShopFrame";
 import Locked from "@/components/owner/Locked";
 import { hasFeature } from "@/lib/features";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
+import Attendance from "@/components/owner/Attendance";
 
 const ROLES = {
   manager: ["Manager", "Everything except Staff and Settings: orders, tables, bills, menu, sales report"],
@@ -83,6 +84,7 @@ function Staff({ shop }) {
           </div>
         ))}
       </div>
+      <Attendance shop={shop} />
     </div>
   );
 }

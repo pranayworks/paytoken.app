@@ -23,7 +23,9 @@ export default function Login() {
         : await sb.auth.signUp({ email, password });
     setBusy(false);
     if (error) return setMsg(error.message);
-    if (data.session) router.replace("/dashboard");
+    // ?next=/attend/… brings staff back to where they scanned (only paths on this site).
+    const next = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("next") || "" : "";
+    if (data.session) router.replace(/^\/(?!\/)/.test(next) ? next : "/dashboard");
     else setMsg("Check your email to confirm your account, then sign in.");
   };
 

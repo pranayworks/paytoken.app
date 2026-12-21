@@ -90,3 +90,47 @@ test("counter orders (not at a table) can't use bill payment", async () => {
   assert.equal(r.status, 200, JSON.stringify(r.json));
   assert.equal((await pay(r.json.orderId, { code: r.json.code })).json.code, "notTable");
 });
+
+test("split bill: each friend pays only their own items, nobody pays the same items twice, the last one closes the table", async () => {
+  const a = await place(); // friend A: ₹120
+  const b = await place(); // friend B: ₹120
+  const mineA = [{ id: a.json.orderId, code: a.json.code }];
+  // quote first: nothing started
+  let q = await pay(a.json.orderId, { code: a.json.code, quote: true, share: "mine", mine: mineA });
+  assert.equal(q.json.amount, 120);
+  assert.equal(db.table_payments.length, 0);
+  // A pays only A's items
+  let s = await pay(a.json.orderId, { code: a.json.code, share: "mine", mine: mineA });
+  assert.equal(s.status, 200, JSON.stringify(s.json));
+  assert.equal(s.json.amount, 120);
+  await pay(a.json.orderId, { code: a.json.code, testPay: s.json.paymentId });
+  assert.notEqual(db.table_sessions[0].status, "paid", "B hasn't paid yet");
+  // A can't pay their items again
+  q = await pay(a.json.orderId, { code: a.json.code, quote: true, share: "mine", mine: mineA });
+  assert.equal(q.json.code, "minePaid");
+  // someone can't claim B's order without B's secret code
+  q = await pay(a.json.orderId, { code: a.json.code, quote: true, share: "mine", mine: [{ id: b.json.orderId, code: "wrong" }] });
+  assert.equal(q.json.code, "noMine");
+  // B pays B's part: the table is now fully paid
+  s = await pay(b.json.orderId, { code: b.json.code, share: "mine", mine: [{ id: b.json.orderId, code: b.json.code }] });
+  assert.equal(s.json.amount, 120);
+  await pay(b.json.orderId, { code: b.json.code, testPay: s.json.paymentId });
+  assert.equal(db.table_sessions[0].status, "paid");
+});
+
+test("split equally: the bill divided by the number of people, rounded up, never more than what's left", async () => {
+  await place(); await place(); const c = await place(); // ₹360
+  let q = await pay(c.json.orderId, { code: c.json.code, quote: true, share: "equal", people: 4 });
+  assert.equal(q.json.amount, 90);
+  q = await pay(c.json.orderId, { code: c.json.code, quote: true, share: "equal", people: 7 });
+  assert.equal(q.json.amount, 52, "360 / 7 = 51.4 → 52");
+  q = await pay(c.json.orderId, { code: c.json.code, quote: true, share: "equal", people: 1 });
+  assert.equal(q.json.code, "people");
+  // three people pay ₹120 each → the table closes
+  for (let i = 0; i < 3; i++) {
+    const s = await pay(c.json.orderId, { code: c.json.code, share: "equal", people: 3 });
+    assert.equal(s.json.amount, 120);
+    await pay(c.json.orderId, { code: c.json.code, testPay: s.json.paymentId });
+  }
+  assert.equal(db.table_sessions[0].status, "paid");
+});

@@ -76,7 +76,14 @@ function TokenView({ orderId }) {
   // Remember this table's bill on the phone, so scanning the table QR again shows "View bill & pay".
   useEffect(() => {
     if (!o?.dineIn || !o.table) return;
-    try { localStorage.setItem(`pt_tab_${o.shopId}_${o.table}`, JSON.stringify({ orderId, code, at: Date.now() })); } catch {}
+    try {
+      localStorage.setItem(`pt_tab_${o.shopId}_${o.table}`, JSON.stringify({ orderId, code, at: Date.now() }));
+      // Every order this phone placed at this table: "pay only my items" adds these up.
+      const key = `pt_mine_${o.shopId}_${o.table}`;
+      const list = JSON.parse(localStorage.getItem(key) || "[]").filter((m) => Date.now() - (m.at || 0) < 8 * 3600000);
+      if (!list.some((m) => m.id === orderId)) list.push({ id: orderId, code, at: Date.now() });
+      localStorage.setItem(key, JSON.stringify(list.slice(-40)));
+    } catch {}
   }, [o?.dineIn, o?.table, o?.shopId, orderId, code]);
 
   // Tab title shows the token and shop, and flips to "Ready" so it's visible even from another tab.
@@ -165,7 +172,7 @@ function TokenView({ orderId }) {
       {o.dineIn && o.tableBill && (
         <div className="table-bill-box">
           <div>{t.tableSoFar(o.tableBill.orders, rupees(o.tableBill.amount))}</div>
-          <PayBill orderId={orderId} code={code} bill={o.tableBill} t={t} onChange={() => setReloadKey((k) => k + 1)} />
+          <PayBill orderId={orderId} code={code} bill={o.tableBill} t={t} mineKey={`pt_mine_${o.shopId}_${o.table}`} onChange={() => setReloadKey((k) => k + 1)} />
           {!["paid", "closed"].includes(o.tableBill.status) && <AskBill shopId={o.shopId} table={o.table} t={t} />}
         </div>
       )}

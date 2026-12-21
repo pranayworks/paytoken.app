@@ -266,3 +266,32 @@ select set_config('request.jwt.claim.sub','11111111-1111-1111-1111-111111111111'
 do $$ begin insert into public.plan_orders (shop_id, amount, status) values ('bbbbbbbb-0000-0000-0000-000000000002', 1, 'paid'); exception when others then null; end $$;
 reset role;
 select pg_temp.chk('an owner can''t write a fake "paid" plan payment', (select count(*) = 0 from public.plan_orders));
+
+-- 17. All my shops: an owner sees their own shops' sales, never someone else's
+reset role;
+insert into public.shops (id, owner_id, name) values
+  ('cccccccc-0000-0000-0000-000000000003','44444444-4444-4444-4444-444444444444','Branch One'),
+  ('dddddddd-0000-0000-0000-000000000004','44444444-4444-4444-4444-444444444444','Branch Two') on conflict do nothing;
+insert into public.orders (shop_id, items, amount, status, payment_mode, day)
+  values ('cccccccc-0000-0000-0000-000000000003', '[{"item_id":"x","name":"Chai","qty":3,"price":20}]', 60, 'paid', 'test', public.india_today()),
+         ('cccccccc-0000-0000-0000-000000000003', '[{"item_id":"x","name":"Chai","qty":1,"price":20}]', 20, 'paid', 'test', public.india_today()),
+         ('dddddddd-0000-0000-0000-000000000004', '[{"item_id":"y","name":"Samosa","qty":2,"price":15}]', 30, 'awaiting_payment', 'test', public.india_today());
+set role authenticated;
+select set_config('request.jwt.claim.sub','44444444-4444-4444-4444-444444444444',false) \gset
+select pg_temp.chk('the all-shops view lists both of the owner''s shops',
+  (select json_array_length(public.my_branches_summary(public.india_today())) = 2));
+select pg_temp.chk('and never another owner''s shop',
+  (select not (public.my_branches_summary(public.india_today())::text like '%Tea B%')));
+select pg_temp.chk('today''s sales count only paid orders (₹80 from 2, unpaid ₹30 left out), best seller Chai',
+  (select (x->'today'->>'revenue')::int = 80 and (x->'today'->>'orders')::int = 2 and x->>'top_item' = 'Chai'
+     from json_array_elements(public.my_branches_summary(public.india_today())) x where x->>'name' = 'Branch One')
+  and (select (x->'today'->>'revenue')::int = 0 from json_array_elements(public.my_branches_summary(public.india_today())) x where x->>'name' = 'Branch Two'));
+select set_config('request.jwt.claim.sub','33333333-3333-3333-3333-333333333333',false) \gset
+select pg_temp.chk('a stranger sees no shops', (select json_array_length(public.my_branches_summary(public.india_today())) = 0));
+
+-- 18. Attendance: staff can't write their own check-ins (only the server, after the counter QR)
+set role authenticated;
+select set_config('request.jwt.claim.sub','22222222-2222-2222-2222-222222222222',false) \gset
+do $$ begin insert into public.staff_attendance (shop_id, user_id, day) values ('bbbbbbbb-0000-0000-0000-000000000002', '22222222-2222-2222-2222-222222222222', public.india_today()); exception when others then null; end $$;
+reset role;
+select pg_temp.chk('nobody can fake their own attendance', (select count(*) = 0 from public.staff_attendance));

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import { BUSINESS_TYPES, TYPE_KEYS, typeLabel } from "@/lib/businessTypes";
 import { useOwner } from "@/components/owner/useOwner";
+import Branches from "@/components/owner/Branches";
 
 export default function Dashboard() {
   const router = useRouter();
@@ -33,6 +34,7 @@ export default function Dashboard() {
         <h1 style={{ fontSize: 32 }}>Your shops</h1>
         <p className="muted">Each shop gets its own menu, QR code and KOT screen.</p>
       </div>
+      <Branches />
       {shops === null ? <p className="muted">Loading…</p> : shops.length === 0 ? (
         <p className="card muted">No shops yet. Add your first shop below.</p>
       ) : (
