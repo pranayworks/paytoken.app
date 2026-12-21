@@ -1,0 +1,19 @@
+{
+  "id": "011-change-problem",
+  "title": "Number hook: ₹12 tea, ₹500 note, ₹488 change? Exact amount by UPI, no change hunting",
+  "scenes": [
+    { "type": "hook", "emoji": "😩", "main": "₹12 tea కి\n₹500 note!", "sub": "Change ఎక్కడ తెస్తారు? 👇",
+      "lines": [["1 Tea", "₹12"], ["Customer ఇచ్చింది", "₹500"], ["Change ఇవ్వాలి", "₹488"], ["…", ""]], "stamp": "Change లేదు!",
+      "voice": "పన్నెండు రూపాయల tea కి, ఐదు వందల note! Change ఎక్కడ తెస్తారు అన్నా?" },
+    { "type": "phone", "screen": "menu-te.png", "screen2": "cart-te.png", "main": "Exact ₹12, UPI తో pay", "sub": "QR scan → order → pay",
+      "voice": "Paytoken లో customer QR scan చేసి, exact amount UPI తో pay చేస్తాడు." },
+    { "type": "phone", "screen": "token-te.png", "main": "Pay అయింది → Token #", "sub": "UPI paid ✓", "sfx": "ding",
+      "voice": "Pay అవ్వగానే token number వస్తుంది." },
+    { "type": "list", "main": "Change tension తగ్గుతుంది", "items": ["✅ ₹500 note కి change వెతకక్కర్లేదు", "✅ \"చిల్లర తర్వాత ఇస్తా\" లేదు", "✅ Rush లో లెక్కలు వేయక్కర్లేదు"],
+      "voice": "Change వెతకక్కర్లేదు, చిల్లర తర్వాత ఇస్తా అనక్కర్లేదు!" },
+    { "type": "cta", "main": "Change కోసం తిరిగే\nshop అన్న కి send చేయండి 👇", "pill": "FREE demo", "sub": "Hyderabad shops కోసం",
+      "voice": "Change కోసం తిరిగే మీ tea shop అన్న కి, ఈ video send చేయండి!" }
+  ],
+  "caption": "₹12 tea కి ₹500 note… ₹488 change ఎక్కడ తెస్తారు? 😩\nPaytoken: customer phone లోనే order + exact amount UPI pay → token వస్తుంది. UPI orders కి change వెతకక్కర్లేదు.\n\nమీ shop లో రోజుకు ఎన్ని ₹500 notes వస్తాయి? Comment చేయండి 👇\nChange కోసం తిరిగే shop అన్న కి share చేయండి 🙏\nFree demo కోసం WhatsApp: 80749 35169",
+  "hashtags": "#Paytoken #ChangeProblem #TeaStall #ChaiShop #Hyderabad #SmallBusiness #ShopOwner #UPI #QROrdering #TeluguReels #Telangana"
+}
