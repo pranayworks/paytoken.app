@@ -28,7 +28,13 @@ export function useShop(shopId, user) {
   useEffect(() => {
     if (!user) return;
     const sb = supabaseBrowser();
-    sb.from("shops").select("*").eq("id", shopId).maybeSingle().then(async ({ data }) => {
+    sb.from("shops").select("*").eq("id", shopId).maybeSingle().then(async ({ data, error }) => {
+      // An expired or ended login: send them to sign in again and come back here.
+      if (error && /jwt|token|auth|401/i.test(`${error.message} ${error.code}`)) {
+        await sb.auth.signOut({ scope: "local" }).catch(() => {});
+        window.location.replace(`/login?next=${encodeURIComponent(window.location.pathname)}`);
+        return;
+      }
       if (!data) return setShop(null);
       // Owner, or a staff member with a role (manager, cashier, waiter, kitchen).
       let role = "owner";
