@@ -4,11 +4,12 @@ import { randomUUID, randomBytes } from "node:crypto";
 
 export const db = { shops: [], menu_items: [], orders: [], token_counters: [], leads: [], testimonials: [], client_payments: [], prospects: [], prospect_visits: [], marketing_activities: [], admin_settings: [], admin_activity: [], plans: [], agreement_acceptances: [], waiter_calls: [], table_sessions: [], shop_members: [], table_reservations: [], table_payments: [], shop_gateways: [], shop_invites: [] };
 export const authUsers = []; // fake Supabase Auth users: { id, email }
+export const resetMails = []; // emails Supabase's own reset mail went to
 export const fakeUsers = {}; // token -> user
 export const fakeRpc = {};
 export const missingCols = new Set(); // pretend these columns don't exist yet (database update not run)
 export const fakeStorage = {}; // path -> { bytes, contentType } // name -> (args) => ({ data, error })
-export const resetDb = () => { for (const k of Object.keys(db)) db[k] = []; authUsers.length = 0; missingCols.clear(); };
+export const resetDb = () => { for (const k of Object.keys(db)) db[k] = []; authUsers.length = 0; resetMails.length = 0; missingCols.clear(); };
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 
 class Query {
@@ -135,6 +136,7 @@ export function supabaseAdmin() {
         },
         listUsers: async ({ page }) => ({ data: { users: page === 1 ? [...authUsers] : [] }, error: null }),
       },
+      resetPasswordForEmail: async (email) => { resetMails.push(email); return { data: {}, error: null }; },
       getUser: async (token) => (fakeUsers[token] ? { data: { user: fakeUsers[token] }, error: null } : { data: { user: null }, error: { message: "bad token" } }) },
     rpc: async (name, args) => (name === "mark_order_paid" ? markOrderPaid(args) : fakeRpc[name] ? fakeRpc[name](args) : { data: null, error: { message: "unknown rpc" } }),
   };

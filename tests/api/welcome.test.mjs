@@ -2,13 +2,14 @@
 // password set on the server → link used up → welcome email. Twice over, with every way it could go wrong.
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { db, resetDb, fakeUsers, authUsers } from "./fakeDb.mjs";
+import { db, resetDb, fakeUsers, authUsers, resetMails } from "./fakeDb.mjs";
 
 process.env.SUPABASE_SERVICE_ROLE_KEY = "test-service-key-1234567890";
 process.env.PLATFORM_ADMIN_IDS = "admin-id-1";
 process.env.NEXT_PUBLIC_SITE_URL = "https://paytoken-app.vercel.app";
 const clients = await import("../../app/api/admin/clients/route.js");
 const welcome = await import("../../app/api/welcome/[code]/route.js");
+const forgot = await import("../../app/api/forgot/route.js");
 
 beforeEach(() => { resetDb(); fakeUsers["admin-token"] = { id: "admin-id-1" }; });
 const res = async (r) => ({ status: r.status, json: await r.json() });
@@ -25,7 +26,7 @@ test("creating a client gives a short, neat link that greets the owner by name w
   assert.ok(r.json.link.length < 50);
   assert.equal(db.shops[0].owner_name, "Ravi Kumar");
   const g = await look(codeOf(r.json.link));
-  assert.deepEqual(g.json, { state: "ok", email: "ravi@example.com", ownerName: "Ravi Kumar", shopName: "Ravi Tea Point" });
+  assert.deepEqual(g.json, { state: "ok", email: "ravi@example.com", ownerName: "Ravi Kumar", shopName: "Ravi Tea Point", returning: false });
 });
 
 test("setting the password works on the server, the link is then used up, and opening it again says 'sign in'", async () => {
@@ -84,4 +85,39 @@ test("the welcome email goes to the owner (with their email and links, never the
     globalThis.fetch = realFetch;
     delete process.env.GOOGLE_SCRIPT_URL; delete process.env.GOOGLE_SCRIPT_SECRET;
   }
+});
+
+const ask = (email) => forgot.POST(new Request("https://x.test/api/forgot", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email }) })).then(res);
+
+test("forgot password: an owner gets a 1-hour reset link, the page says 'Set a new password', and it can't be spammed", async () => {
+  await newShop();
+  await setPw(codeOf((await admin({ action: "link", shopId: db.shops[0].id })).json.link), "chai-time-2026");
+  const user = authUsers.find((u) => u.email === "ravi@example.com");
+  user.last_sign_in_at = new Date().toISOString();
+  const before = db.shop_invites.length;
+  const r = await ask("  RAVI@example.com ");
+  assert.deepEqual(r.json, { ok: true });
+  const inv = db.shop_invites.at(-1);
+  assert.equal(db.shop_invites.length, before + 1);
+  assert.equal(inv.created_by, user.id);
+  const mins = (new Date(inv.expires_at) - Date.now()) / 60000;
+  assert.ok(mins > 55 && mins <= 61, "lasts 1 hour");
+  const g = await look(inv.code);
+  assert.equal(g.json.returning, true);
+  const ok = await setPw(inv.code, "new-chai-2027");
+  assert.equal(ok.status, 200);
+  assert.equal(ok.json.returning, true);
+  assert.equal(user.password, "new-chai-2027");
+  // asking again straight away makes no new link
+  await ask("ravi@example.com");
+  assert.equal(db.shop_invites.length, before + 1);
+});
+
+test("forgot password: an unknown email gets the same answer and nothing is made; a bad email is refused", async () => {
+  await newShop();
+  const n = db.shop_invites.length;
+  assert.deepEqual((await ask("nobody@example.com")).json, { ok: true });
+  assert.equal(db.shop_invites.length, n);
+  assert.equal(resetMails.length, 0);
+  assert.equal((await ask("not-an-email")).status, 400);
 });
