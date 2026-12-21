@@ -2,6 +2,8 @@
 // A4 portrait. Every size is in cqw (1cqw = 1% of the poster width), so it looks the same on screen and on paper.
 // qrSvg: an SVG string of the QR (crisp at any print size). url: printed at the bottom for people who can't scan.
 
+import { INSTAGRAM } from "@/lib/site";
+
 const RED = "#E8344F", RED_D = "#CC1F3C", YEL = "#F5B301", INK = "#22110C", CREAM = "#FFF8EF";
 
 function ChaiGlass({ style }) {
@@ -16,6 +18,17 @@ function ChaiGlass({ style }) {
       <path d="M23 82h74l-1.4 14H24.4z" fill="#E9B27A" />
       <g stroke="#fff" strokeWidth="3" opacity=".45"><path d="M36 64l6 98" /><path d="M60 64v100" /><path d="M84 64l-6 98" /></g>
       <path d="M18 62h84" stroke="#fff" strokeWidth="6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+// A plain camera outline (not Instagram's logo), drawn so it prints sharp.
+function CameraIcon({ size }) {
+  return (
+    <svg viewBox="0 0 24 24" style={{ width: size, height: size, flex: "none" }} aria-hidden="true">
+      <rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" strokeWidth="2.2" />
+      <circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" strokeWidth="2.2" />
+      <circle cx="17.3" cy="6.7" r="1.3" fill="currentColor" />
     </svg>
   );
 }
@@ -60,7 +73,7 @@ export default function TokenPoster({ shopName, area = "", qrSvg, url = "", vari
       ))}
 
       {/* header: shop + chai glass */}
-      <div style={{ position: "relative", padding: "5cqw 6cqw 0", display: "grid", gridTemplateColumns: "1fr auto", gap: "3cqw", alignItems: "start" }}>
+      <div style={{ position: "relative", padding: "4.2cqw 6cqw 0", display: "grid", gridTemplateColumns: "1fr auto", gap: "3cqw", alignItems: "start" }}>
         <div>
           <div style={{ fontWeight: 800, fontSize: `${nameSize}cqw`, lineHeight: 1.05, letterSpacing: "-0.03em" }}>{shopName}</div>
           {area && <div style={{ fontSize: "3.2cqw", opacity: 0.92, marginTop: "1cqw" }}>{B ? "" : "📍 "}{area}</div>}
@@ -77,7 +90,7 @@ export default function TokenPoster({ shopName, area = "", qrSvg, url = "", vari
       </div>
 
       {/* THE TICKET */}
-      <div style={{ position: "relative", margin: "4cqw auto 0", width: "88cqw", transform: "rotate(-2.5deg)", filter: "drop-shadow(0 2cqw 2.5cqw rgba(0,0,0,.25))" }}>
+      <div style={{ position: "relative", margin: "3cqw auto 0", width: "88cqw", transform: "rotate(-2.5deg)", filter: "drop-shadow(0 2cqw 2.5cqw rgba(0,0,0,.25))" }}>
         <div style={{ position: "relative", display: "grid", gridTemplateColumns: "1fr 39cqw", background: YEL, borderRadius: "3cqw", color: INK }}>
           <div style={notch("left")} />
           <div style={notch("right")} />
@@ -100,7 +113,7 @@ export default function TokenPoster({ shopName, area = "", qrSvg, url = "", vari
       </div>
 
       {/* steps */}
-      <div style={{ position: "relative", display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "2cqw", margin: "5cqw 5cqw 0", textAlign: "center" }}>
+      <div style={{ position: "relative", display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "2cqw", margin: "2.4cqw 5cqw 0", textAlign: "center" }}>
         {steps.map(([icon, en, te], i) => (
           <div key={en} style={{ position: "relative" }}>
             <div style={{ width: "10.5cqw", height: "10.5cqw", margin: "0 auto", borderRadius: "50%", background: CREAM, display: "grid", placeItems: "center", fontSize: "5.2cqw", boxShadow: "0 1cqw 0 rgba(0,0,0,.15)" }}>{icon}</div>
@@ -112,9 +125,17 @@ export default function TokenPoster({ shopName, area = "", qrSvg, url = "", vari
       </div>
 
       <div style={{ flex: 1 }} />
-      <div style={{ position: "relative", textAlign: "center", fontWeight: 800, fontSize: "3.2cqw", padding: "0 6cqw 2.6cqw" }}>
+      <div style={{ position: "relative", textAlign: "center", fontWeight: 800, fontSize: "3.2cqw", padding: "1cqw 6cqw 1.8cqw" }}>
         {B ? B.bottom : "Menu in English · తెలుగు · हिंदी"}
       </div>
+
+      {/* Paytoken's Instagram: text only (a second QR would be scanned by mistake instead of the menu) */}
+      {INSTAGRAM && (
+        <div style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "center", gap: "1.6cqw", background: RED_D, padding: "1.2cqw 6cqw", fontSize: "2.8cqw", fontWeight: 700 }}>
+          <CameraIcon size="3.6cqw" />
+          <span>Follow us on Instagram <b style={{ fontWeight: 800 }}>{INSTAGRAM.handle}</b></span>
+        </div>
+      )}
 
       {/* footer */}
       <div style={{ position: "relative", background: CREAM, color: INK, padding: "2.2cqw 6cqw", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "2cqw" }}>

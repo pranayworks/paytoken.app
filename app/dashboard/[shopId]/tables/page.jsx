@@ -1,5 +1,6 @@
 "use client";
 import { use, useEffect, useState } from "react";
+import { INSTAGRAM } from "@/lib/site";
 import QRCode from "qrcode";
 import ShopFrame from "@/components/owner/ShopFrame";
 import Locked from "@/components/owner/Locked";
@@ -87,6 +88,7 @@ function TableSetup({ shop, reload }) {
               <img src={q.img} alt={`QR code for table ${q.n}`} />
               <p>Scan to order · Call waiter</p>
               <p className="te">స్కాన్ చేసి ఆర్డర్ చేయండి</p>
+              {INSTAGRAM && <p style={{ fontSize: 12, fontWeight: 700 }}>📷 Instagram {INSTAGRAM.handle}</p>}
             </div>
           ))}
         </div>
