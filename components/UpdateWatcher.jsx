@@ -40,11 +40,21 @@ export default function UpdateWatcher() {
 
   // A page opened before an update can fail to load its next part: reload once to get the new version.
   useEffect(() => {
-    const onErr = (e) => {
-      const m = String(e?.message || e?.reason?.message || "");
-      if (!/ChunkLoadError|Loading chunk|Failed to fetch dynamically imported module/i.test(m)) return;
-      try { if (sessionStorage.getItem("pt_chunk_reload")) return; sessionStorage.setItem("pt_chunk_reload", "1"); } catch {}
+    // Reload once (per new version) so the page comes back instead of staying blank.
+    const reloadOnce = (tag) => {
+      try { if (sessionStorage.getItem("pt_chunk_reload") === tag) return; sessionStorage.setItem("pt_chunk_reload", tag); } catch {}
       window.location.reload();
+    };
+    const onErr = async (e) => {
+      const m = String(e?.message || e?.reason?.message || e?.error?.message || "");
+      if (/ChunkLoadError|Loading chunk|Failed to fetch dynamically imported module/i.test(m)) return reloadOnce("chunk");
+      // Any other crash right after an update ("e[o] is not a function"): if a newer version is live, load it.
+      if (MINE === "dev") return;
+      try {
+        const r = await fetch("/api/version", { cache: "no-store" });
+        const { v } = await r.json();
+        if (v && v !== "dev" && v !== MINE) reloadOnce(v);
+      } catch {}
     };
     window.addEventListener("error", onErr);
     window.addEventListener("unhandledrejection", onErr);
