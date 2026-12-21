@@ -139,8 +139,9 @@ export default function TokenPoster({ shopName, area = "", qrSvg, url = "", vari
 
       {/* footer */}
       <div style={{ position: "relative", background: CREAM, color: INK, padding: "2.2cqw 6cqw", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "2cqw" }}>
-        <div style={{ fontSize: shortUrl.length > 34 ? "2.15cqw" : "2.5cqw", fontWeight: 600, whiteSpace: "nowrap" }}>{shortUrl ? <>Can&apos;t scan? <b>{shortUrl}</b></> : null}</div>
-        <div style={{ display: "flex", alignItems: "center", gap: "1cqw", fontWeight: 800, fontSize: "3cqw", whiteSpace: "nowrap" }}>
+        {/* A long address (a shop with no short link) wraps onto a second line instead of running into "by Paytoken". */}
+        <div style={{ flex: "1 1 auto", minWidth: 0, fontSize: shortUrl.length > 60 ? "1.9cqw" : shortUrl.length > 34 ? "2.15cqw" : "2.5cqw", fontWeight: 600, lineHeight: 1.25, overflowWrap: "anywhere" }}>{shortUrl ? <>Can&apos;t scan? <b>{shortUrl}</b></> : null}</div>
+        <div style={{ flex: "none", display: "flex", alignItems: "center", gap: "1cqw", fontWeight: 800, fontSize: "3cqw", whiteSpace: "nowrap" }}>
           <span style={{ fontWeight: 600, fontSize: "2.4cqw" }}>by</span>
           <span style={{ color: RED }}>Pay</span><span style={{ background: YEL, borderRadius: "1cqw", padding: "0.2cqw 1.2cqw" }}>token</span>
         </div>
