@@ -1,5 +1,4 @@
 "use client";
-import GeoPicker from "@/components/GeoPicker";
 import { useState } from "react";
 import { Plus, MessageCircle, Copy, CheckCircle2, X } from "lucide-react";
 import { BUSINESS_TYPES, TYPE_KEYS } from "@/lib/businessTypes";
@@ -15,7 +14,7 @@ const startPlan = (plans) => {
   return p ? { planKey: p.key, planName: planTitle(p, "monthly"), planAmount: price !== null ? String(price) : "", features: p.unlocks || [] } : { planKey: "", planName: "", planAmount: "" };
 };
 
-const empty = { shopName: "", area: "", businessType: "tea", ownerName: "", ownerEmail: "", ownerPhone: "", planName: "", planAmount: "", billingCycle: "monthly", paidUntil: "", slug: "", note: "", starterMenu: true, instagram: "", geo: { lat: null, lng: null, radius: 100, on: false } };
+const empty = { shopName: "", area: "", businessType: "tea", ownerName: "", ownerEmail: "", ownerPhone: "", planName: "", planAmount: "", billingCycle: "monthly", paidUntil: "", slug: "", note: "", starterMenu: true, instagram: "" };
 
 // Create a shop for a paying client and get their welcome link to send on WhatsApp.
 export default function AddClient({ api, onDone, close, plans = [] }) {
@@ -69,7 +68,6 @@ export default function AddClient({ api, onDone, close, plans = [] }) {
         <PlanPicker value={f} plans={plans} onChange={(v) => setF({ ...f, ...v })} />
         <label>Paid until<input type="date" value={f.paidUntil} onChange={set("paidUntil")} /></label>
         <label>Shop&apos;s Instagram (optional)<input value={f.instagram} onChange={set("instagram")} placeholder="@ravi.tea" autoCapitalize="none" spellCheck={false} /></label>
-        <GeoPicker value={f.geo} onChange={(geo) => setF({ ...f, geo })} />
         <label className="full check"><input type="checkbox" checked={f.starterMenu} onChange={set("starterMenu")} /> Start with a sample {BUSINESS_TYPES[f.businessType].label.toLowerCase()} menu</label>
         <label className="full">Private note<textarea rows={2} maxLength={500} value={f.note} onChange={set("note")} /></label>
         {msg && <div className="ad-notice tone-error full">{msg}</div>}

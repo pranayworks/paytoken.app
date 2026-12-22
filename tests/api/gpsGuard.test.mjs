@@ -32,31 +32,11 @@ test("distance maths and Google Maps links", () => {
   assert.equal(atShop({ geo_lat: SPOT.lat, geo_lng: SPOT.lng, geo_radius_m: 100 }, north(500, 400)).why, "rough");
 });
 
-test("at the shop: orders go through; a phone 1 km away, or one that won't share its location, is refused", async () => {
-  assert.equal((await order({ pay: "cash", loc: north(40) })).status, 200, "40 m away is at the shop");
-  assert.equal((await order({ loc: north(120, 30) })).status, 200, "120 m with ±30 m GPS still counts");
-  const far = await order({ pay: "cash", loc: north(1000) });
-  assert.equal(far.status, 403); assert.equal(far.json.code, "tooFar"); assert.ok(far.json.distance > 900);
-  assert.equal((await order({ loc: north(1000) })).json.code, "tooFar", "online-paid 'now' orders too");
-  assert.equal((await order({ pay: "cash" })).json.code, "needLocation");
-  assert.equal((await order({ loc: north(10, 900) })).json.code, "roughLocation");
-  assert.equal((await order({ loc: { lat: "x", lng: 1 } })).json.code, "needLocation");
-});
-
-test("on my way / for later: allowed from outside only when paid online; cash from outside is refused", async () => {
-  assert.equal((await order({ arriveIn: 10, loc: north(3000) })).status, 200, "UPI order on the way from 3 km");
-  assert.equal((await order({ arriveIn: 10 })).status, 200, "UPI order on the way without location");
-  const cash = await order({ arriveIn: 10, pay: "cash", loc: north(3000) });
-  assert.equal(cash.status, 403); assert.equal(cash.json.code, "tooFar");
-});
-
-test("guard off (or no location set): nothing changes; the menu never shows the shop's exact spot", async () => {
-  db.shops[0].geo_guard = false;
-  assert.equal((await order({ pay: "cash" })).status, 200);
-  db.shops[0].geo_guard = true; db.shops[0].geo_lat = null;
-  assert.equal((await order({ pay: "cash" })).status, 200, "on without a location = off");
-  db.shops[0].geo_lat = SPOT.lat;
+test("location check is removed: even a shop that had it on takes orders from anywhere, and never asks for location", async () => {
+  // db.shops[0] has the guard on with a spot set (old setting)
+  assert.equal((await order({ pay: "cash" })).status, 200, "no location sent");
+  assert.equal((await order({ pay: "cash", location: north(1000) })).status, 200, "1 km away");
   const m = await (await menu.GET(new Request(`https://x.test/api/shops/${SHOP}/menu`), { params: Promise.resolve({ shopId: SHOP }) })).json();
-  assert.equal(m.shop.geoGuard, true);
+  assert.equal(m.shop.geoGuard, false, "customer page won't ask for location");
   assert.ok(!("geo_lat" in m.shop) && !("geo_lng" in m.shop), "coordinates stay private");
 });

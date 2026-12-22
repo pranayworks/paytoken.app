@@ -1,5 +1,4 @@
 "use client";
-import GeoPicker from "@/components/GeoPicker";
 import { useEffect, useState } from "react";
 import { IndianRupee, Pause, Play, KeyRound, Pencil, Landmark, ExternalLink, MessageCircle, RefreshCw, MapPin, Mail, Phone, ChevronDown, ChevronUp, FileText, Share2, BellRing, History, TrendingUp, TrendingDown, Repeat, Copy, XCircle, Trash2 } from "lucide-react";
 import { BUSINESS_TYPES, TYPE_KEYS, typeLabel } from "@/lib/businessTypes";
@@ -288,7 +287,6 @@ function EditPanel({ c, act, busy, close, plans, cashfreeEnv = "sandbox" }) {
     shopName: c.name || "", area: c.area || "", ownerEmail: c.owner_email || "",
     planName: c.plan_name, planAmount: String(c.plan_amount || ""), billingCycle: c.billing_cycle === "yearly" ? "yearly" : "monthly", paidUntil: c.paid_until || "", ownerPhone: c.owner_phone, ownerName: c.owner_name || "", note: c.admin_note,
     instagram: c.instagram ? `@${c.instagram}` : "",
-    geo: { lat: c.geo_lat ?? null, lng: c.geo_lng ?? null, radius: c.geo_radius_m || 100, on: !!c.geo_guard },
     businessType: c.business_type, slug: c.slug || "", paymentMode: c.payment_mode === "cashfree" ? "cashfree" : "test", splitPercent: String(Number(c.split_percent)),
   });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -320,7 +318,6 @@ function EditPanel({ c, act, busy, close, plans, cashfreeEnv = "sandbox" }) {
         <p className="full ad-notice tone-warn" style={{ margin: 0 }}>Live payments need the shop&apos;s own Cashfree first: use &quot;Connect Cashfree&quot; on this card (or the owner pastes their keys in Settings → Online payments). Until then, keep Test mode.</p>
       )}
       {"instagram" in c && <label>Shop&apos;s Instagram<input value={f.instagram} onChange={set("instagram")} placeholder="@ravi.tea" autoCapitalize="none" spellCheck={false} /></label>}
-      {"geo_guard" in c && <GeoPicker value={f.geo} onChange={(geo) => setF({ ...f, geo })} />}
       <label className="full">Private note<textarea rows={2} maxLength={500} value={f.note} onChange={set("note")} /></label>
       <div className="ad-form-actions"><button className="ad-btn primary" disabled={busy}>Save</button><button type="button" className="ad-btn" onClick={close}>Cancel</button></div>
     </form>
