@@ -41,11 +41,31 @@ export default function CartSheet({ shop, table = null, lines, t, noteLabel, onC
     try { setPhone(localStorage.getItem("nk_phone") || ""); } catch {}
   }, []);
 
+  const [locating, setLocating] = useState(false);
+  // GPS guard: ask the phone where it is (only when the shop has it on). The position is checked, never saved.
+  const where = () => new Promise((resolve) => {
+    if (!shop.geoGuard) return resolve(undefined);
+    if (!navigator.geolocation) return resolve(null);
+    navigator.geolocation.getCurrentPosition(
+      (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy || 0) }),
+      () => resolve(null),
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 },
+    );
+  });
+
   const pay = async () => {
     if (needsPhone && !isMobile(phone)) return setError(t.phoneBad);
     setBusy(true);
     setError("");
     try {
+      let loc;
+      if (shop.geoGuard) {
+        setLocating(true);
+        loc = await where();
+        setLocating(false);
+        const outsideOk = canLater && (later || when === "way") && !payCash && !dineIn;
+        if (!loc && !outsideOk) throw new Error(t.err.needLocation);
+      }
       if (needsPhone) try { localStorage.setItem("nk_phone", phone); } catch {}
       const res = await fetch("/api/orders", {
         method: "POST",
@@ -57,6 +77,7 @@ export default function CartSheet({ shop, table = null, lines, t, noteLabel, onC
           table: table || undefined,
           pickupAt: later ? slot : undefined,
           arriveIn: canLater && when === "way" ? arrive : undefined,
+          loc: loc || undefined,
           lines: lines.map((l) => ({ itemId: l.item.id, qty: l.qty, notes: l.notes })),
         }),
       });
@@ -81,6 +102,7 @@ export default function CartSheet({ shop, table = null, lines, t, noteLabel, onC
     } catch (e) {
       setError(e.message);
       setBusy(false);
+      setLocating(false);
     }
   };
 
@@ -166,11 +188,12 @@ export default function CartSheet({ shop, table = null, lines, t, noteLabel, onC
         </label>
       )}
       <p className="muted" style={{ fontSize: 14, margin: "0 0 12px" }}>{dineIn ? t.payAtEnd : <>{later ? `${t.laterNote(slotLabel(slot))} ` : ""}{payCash ? t.cashNote : shop.payment_mode === "test" ? t.testPay : t.tokenNote}</>}</p>
+      {shop.geoGuard && !dineIn && <p className="muted" style={{ fontSize: 13, margin: "0 0 10px" }}>{t.geoNote}</p>}
       {error && <p className="err" role="alert">{error}</p>}
       <div className="row">
         <button className="btn-soft" onClick={onClose} disabled={busy}>{t.addMore}</button>
         <button className="btn-ok" style={{ flex: 1, fontSize: 17, minHeight: 50 }} onClick={pay} disabled={busy || !lines.length}>
-          {busy ? t.processing : dineIn ? t.sendKitchen(rupees(total)) : payCash ? t.placeCash(rupees(total)) : t.pay(rupees(total))}
+          {locating ? t.locating : busy ? t.processing : dineIn ? t.sendKitchen(rupees(total)) : payCash ? t.placeCash(rupees(total)) : t.pay(rupees(total))}
         </button>
       </div>
     </Sheet>

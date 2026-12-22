@@ -24,6 +24,7 @@ export default function Privacy() {
         <li><strong>Payment details:</strong> the payment reference and status. Your UPI PIN, card number and bank details go only to the payment partner. We never see or store them.</li>
         <li><strong>Feedback:</strong> a 👍/👎 and any short note you choose to write. The shop sees it.</li>
         <li><strong>Fraud protection:</strong> a scrambled one-way code made from your network address and browser, never the address itself. We use it to stop fake or repeated orders.</li>
+          <li><strong>Location (only at shops that turn on the GPS guard):</strong> when you place an order, your phone tells us where it is so we can check you&apos;re at the shop. It is checked once and not saved. You can say no, but then that shop&apos;s QR orders won&apos;t work from your phone.</li>
       </ul>
       <p><strong>Why:</strong> to take your order, confirm payment, give you a token, let the shop hand over the right order, handle refunds and complaints, and keep the service safe.</p>
       <p>

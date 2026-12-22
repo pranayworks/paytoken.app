@@ -900,3 +900,12 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .shop-legal a { color: inherit; }
 .wl-note { margin: 0 0 10px; padding: 10px 12px; border-radius: 10px; background: #eff6ff; color: #1e3a8a; font-size: 14px; }
 .ad-count { margin-left: auto; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px; background: #e8344f; color: #fff; font-size: 12px; font-weight: 800; display: inline-grid; place-items: center; line-height: 1; }
+/* GPS guard box (admin + owner settings) */
+.geo-box { display: grid; gap: 10px; padding: 12px; border: 1px dashed var(--ad-line, #e5e7eb); border-radius: 12px; grid-column: 1 / -1; }
+.geo-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.geo-head .muted { font-size: 13px; }
+.geo-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.geo-inline { display: inline-flex !important; align-items: center; gap: 6px; font-weight: 600; font-size: 14px; }
+.geo-inline input[type=checkbox] { width: 20px; min-height: 20px; }
+.geo-msg { margin: 0; font-size: 14px; color: #065f46; }
+.geo-help { margin: 0; font-size: 12.5px; }

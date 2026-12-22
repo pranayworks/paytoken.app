@@ -6,6 +6,7 @@ import { isUuid } from "@/lib/format";
 import { validateLines, priceOrder } from "@/lib/order";
 import { createPayment, phonepeConfigured } from "@/lib/phonepe";
 import { createCashfreeOrder, cashfreeEnv } from "@/lib/cashfree";
+import { atShop, guardOn } from "@/lib/geo";
 import { payRoute, payStartFailed } from "@/lib/shopGateway";
 import { clientHash } from "@/lib/secure";
 import { isOpenAt, nextOpening, nextOpeningParts } from "@/lib/hours";
@@ -26,7 +27,7 @@ export async function POST(req) {
 
   const db = supabaseAdmin();
   const { data: shop, error: shopError } = await selectCompat((c) => db.from("shops").select(c).eq("id", shopId).maybeSingle(),
-    "id, name, owner_id, payment_mode, accepting_orders, opens_at, closes_at, closed_days, suspended, cf_vendor_id, cf_vendor_status, split_percent, allow_cash, features, table_count", ["allow_cash", "features", "table_count"]);
+    "id, name, owner_id, payment_mode, accepting_orders, opens_at, closes_at, closed_days, suspended, cf_vendor_id, cf_vendor_status, split_percent, allow_cash, features, table_count, geo_guard, geo_lat, geo_lng, geo_radius_m", ["allow_cash", "features", "table_count", "geo_guard", "geo_lat", "geo_lng", "geo_radius_m"]);
   if (shopError) return fail("Could not load the shop", 500, "failed");
   if (!shop) return fail("Shop not found", 404, "invalid");
   if (shop.suspended) return fail("This shop is not taking QR orders right now. Please order at the counter.", 400, "paused");
@@ -56,6 +57,19 @@ export async function POST(req) {
     if (!pickupAt) return fail("That time isn't available any more. Please pick another time.", 400, "badTime");
   }
   const extra = { ...(tableNo ? { table_no: tableNo } : {}), ...(pickupAt ? { pickup_at: pickupAt.toISOString() } : {}) };
+
+  // GPS guard: the phone must be at the shop. "On my way" and "for later" orders may come from outside,
+  // but only paid online first (never cash), so nobody can place unpaid orders from home.
+  if (guardOn(shop)) {
+    const loc = body?.loc && { lat: Number(body.loc.lat), lng: Number(body.loc.lng), acc: Number(body.loc.acc) };
+    const here = atShop(shop, loc);
+    const outsideOk = pickupAt && body?.pay !== "cash";
+    if (!here.ok && !outsideOk) {
+      if (here.why === "noLocation") return fail("This shop takes QR orders only at the shop. Please allow location and try again.", 403, "needLocation");
+      if (here.why === "rough") return fail("Your location is not clear. Please turn on GPS (Location) and try again.", 403, "roughLocation");
+      return fail(pickupAt ? "You're away from the shop. Orders for later must be paid online." : "You're too far from the shop. QR orders work only at the shop.", 403, "tooFar", { distance: here.distance });
+    }
+  }
 
   const { data: menu } = await selectCompat((c) => db.from("menu_items").select(c).eq("shop_id", shopId),
     "id, name, category, price, available, counter_only, spice, stock", ["spice", "stock"]);

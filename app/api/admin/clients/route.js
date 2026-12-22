@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { selectCompat, writeCompat, missingColumn } from "@/lib/dbCompat";
+import { validPoint, RADIUS_CHOICES } from "@/lib/geo";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isPlatformAdmin } from "@/lib/admin";
 import { cleanText } from "@/lib/secure";
@@ -30,8 +31,21 @@ const isPhone = (p) => typeof p === "string" && /^[6-9]\d{9}$/.test(p);
 const isDate = (d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(new Date(d).getTime());
 const site = () => (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/+$/, "");
 
-const NEW_SHOP_COLS = ["owner_name", "auto_paused_at", "renewal_reminded_for", "renewal_reminded_at", "renewal_reminded_by", "billing_cycle", "plan_key", "features", ...AUTOPAY_COLS];
-const COLS = "id, name, area, owner_id, business_type, slug, payment_mode, accepting_orders, plan_name, plan_amount, paid_until, suspended, owner_phone, admin_note, cf_vendor_id, cf_vendor_status, payout_last4, split_percent, created_at, renewal_reminded_for, renewal_reminded_at, renewal_reminded_by, billing_cycle, plan_key, features, auto_paused_at, owner_name, " + AUTOPAY_COLS.join(", ");
+// GPS guard settings from the admin form: { lat, lng, radius, on }. Turning it on needs a location.
+function geoPatch(g) {
+  if (!g || typeof g !== "object") return { error: "Invalid shop location" };
+  const lat = g.lat === "" || g.lat === null || g.lat === undefined ? null : Number(g.lat);
+  const lng = g.lng === "" || g.lng === null || g.lng === undefined ? null : Number(g.lng);
+  const has = lat !== null && lng !== null;
+  if (has && !validPoint({ lat, lng })) return { error: "Shop location doesn't look right. Use \"Use my location\" at the shop, or paste a Google Maps link." };
+  const radius = Number(g.radius || 100);
+  if (!RADIUS_CHOICES.includes(radius)) return { error: "Pick a GPS guard distance" };
+  if (g.on && !has) return { error: "Set the shop's location before turning on the GPS guard." };
+  return { patch: { geo_lat: has ? lat : null, geo_lng: has ? lng : null, geo_radius_m: radius, geo_guard: !!g.on && has } };
+}
+const GEO_COLS = ["geo_guard", "geo_lat", "geo_lng", "geo_radius_m"];
+const NEW_SHOP_COLS = [...GEO_COLS, "owner_name", "auto_paused_at", "renewal_reminded_for", "renewal_reminded_at", "renewal_reminded_by", "billing_cycle", "plan_key", "features", ...AUTOPAY_COLS];
+const COLS = "id, name, area, owner_id, business_type, slug, payment_mode, accepting_orders, plan_name, plan_amount, paid_until, suspended, owner_phone, admin_note, cf_vendor_id, cf_vendor_status, payout_last4, split_percent, created_at, renewal_reminded_for, renewal_reminded_at, renewal_reminded_by, billing_cycle, plan_key, features, auto_paused_at, owner_name, geo_guard, geo_lat, geo_lng, geo_radius_m, " + AUTOPAY_COLS.join(", ");
 
 // Which plan (from Plans & pricing) and which features a shop gets. planKey "" = custom: features chosen by hand.
 async function planFeatures(planKey, features) {
@@ -132,7 +146,7 @@ export async function POST(req) {
   const log = (action, details = "") => logActivity(db, actor, { action, type: "client", id: shop.id, name: shop.name, details });
   const update = async (patch, ok = {}, logAs = "", logDetails = "") => {
     // Plan details added by later database updates are skipped (not fatal) if that update hasn't been run yet.
-    const { error } = await writeCompat((row) => db.from("shops").update(row).eq("id", shop.id), patch, ["billing_cycle", "plan_key", "features", "auto_paused_at", "owner_name", ...AUTOPAY_COLS]);
+    const { error } = await writeCompat((row) => db.from("shops").update(row).eq("id", shop.id), patch, ["billing_cycle", "plan_key", "features", "auto_paused_at", "owner_name", ...GEO_COLS, ...AUTOPAY_COLS]);
     if (error && missingColumn(error)) return fail("Run the latest database update in Supabase (paytoken-update-all-pending.sql) to use this.", 400);
     if (error && /features_check/.test(error.message || "")) return fail("Run the latest database update in Supabase (paytoken-update-021-new-features.sql) to use Table ordering and Order for later.", 400);
     if (error) return fail(error.message.includes("slug") ? "That short link is taken or not allowed" : "Could not save", 400);
@@ -159,6 +173,7 @@ export async function POST(req) {
       if (b.ownerPhone !== undefined) { if (b.ownerPhone && !isPhone(b.ownerPhone)) return fail("Invalid phone"); patch.owner_phone = b.ownerPhone || ""; }
       if (b.note !== undefined) patch.admin_note = cleanText(b.note, 500);
       if (b.ownerName !== undefined) patch.owner_name = cleanText(b.ownerName, 80);
+      if (b.geo !== undefined) { const g = geoPatch(b.geo); if (g.error) return fail(g.error); Object.assign(patch, g.patch); }
       if (b.businessType !== undefined) { if (!TYPE_KEYS.includes(b.businessType)) return fail("Invalid type"); patch.business_type = b.businessType; }
       // A blank short link means "leave it as it is" (shops made before short links have none; printed QRs need an existing one kept).
       if (b.slug !== undefined && String(b.slug).trim() !== "" && b.slug !== shop.slug) {
@@ -321,13 +336,16 @@ async function createClient(db, b) {
 
   const pf = await planFeatures(typeof b.planKey === "string" ? b.planKey : "", b.features);
   if (pf.error) return fail(pf.error);
+  const geo = b.geo ? geoPatch(b.geo) : { patch: {} };
+  if (geo.error) return fail(geo.error);
   const { data: shop, error } = await writeCompat((row) => db.from("shops").insert(row).select("id, slug").single(), {
+    ...geo.patch,
     plan_key: pf.plan_key, features: pf.features,
     owner_id: owner.id, name, area: cleanText(b.area, 100), business_type: type, slug,
     plan_name: cleanText(b.planName, 60), plan_amount: planAmount, paid_until: b.paidUntil || null,
     owner_phone: b.ownerPhone || "", admin_note: cleanText(b.note, 500), owner_name: cleanText(b.ownerName, 80),
     ...(b.billingCycle === "yearly" ? { billing_cycle: "yearly" } : {}),
-  }, ["billing_cycle", "plan_key", "features", "owner_name"]);
+  }, ["billing_cycle", "plan_key", "features", "owner_name", ...GEO_COLS]);
   if (error && /features_check/.test(error.message || "")) return fail("Run the latest database update in Supabase (paytoken-update-021-new-features.sql) to use Table ordering and Order for later, or untick them for now.", 400);
   if (error) return fail("Could not create the shop", 500);
 
