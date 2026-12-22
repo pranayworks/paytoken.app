@@ -16,6 +16,7 @@ export default function KotSlip({ order, shopName }) {
       {order.items.filter((i) => i.qty > 0).map((i, idx) => (
         <div key={idx}>
           <div style={line}><span>{i.qty} x {i.name}</span><span>{rupees(i.qty * i.price)}</span></div>
+          {i.who && <div style={{ fontWeight: 800 }}>&gt; for {i.who}</div>}
           {i.notes?.length > 0 && <div style={{ fontWeight: 700 }}>  * {i.notes.join(", ")}</div>}
         </div>
       ))}

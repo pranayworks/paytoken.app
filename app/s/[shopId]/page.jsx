@@ -15,6 +15,7 @@ import CustomizeSheet from "@/components/customer/CustomizeSheet";
 import TableBar from "@/components/customer/TableBar";
 import DietMark from "@/components/customer/DietMark";
 import UsualBanner from "@/components/customer/UsualBanner";
+import MyToken from "@/components/customer/MyToken";
 import { openCashfreeCheckout } from "@/lib/cashfreeCheckout";
 import { whatsappMenuLink } from "@/lib/share";
 import { searchItems } from "@/lib/suggest";
@@ -179,6 +180,7 @@ export default function CustomerMenu({ params }) {
           <div>
             <h1 style={{ fontSize: 30 }}>{shop.name}</h1>
             <ByPaytoken onRed label={t.by} />
+            <span className="verified-chip" title={t.verifyPay(shop.name)}>✓ {t.verified}</span>
             <p style={{ margin: "4px 0 0", opacity: 0.85 }}>{shop.area ? `${shop.area} · ` : ""}{t.tagline}</p>
           </div>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
@@ -193,6 +195,7 @@ export default function CustomerMenu({ params }) {
       {shop.payment_mode === "test" && <div className="banner">{t.testMode}</div>}
       {table && <TableBar shopId={shopId} table={table} t={t} />}
       <div className="wrap" style={{ maxWidth: 760, paddingTop: 16 }}>
+        {!table && <MyToken shopId={shopId} t={t} />}
         {hours && !hours.open ? (
           <div className="card closed-card" role="status">
             <div style={{ fontSize: 40 }} aria-hidden="true">🌙</div>

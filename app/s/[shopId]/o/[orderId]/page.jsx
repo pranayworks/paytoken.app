@@ -12,6 +12,8 @@ import Feedback from "@/components/customer/Feedback";
 import PayBill from "@/components/customer/PayBill";
 import { slotLabel } from "@/lib/schedule";
 import PaytokenLoader from "@/components/brand/PaytokenLoader";
+import ReadyAlert from "@/components/customer/ReadyAlert";
+import CancelOrder from "@/components/customer/CancelOrder";
 
 // Buzz and chime once when the order becomes ready.
 function announceReady() {
@@ -87,6 +89,15 @@ function TokenView({ orderId }) {
     } catch {}
   }, [o?.dineIn, o?.table, o?.shopId, orderId, code]);
 
+  // Remember today's token on this phone: opening the shop's QR again shows "Your token #12" at the top.
+  useEffect(() => {
+    if (!o?.token || !o.shopId || o.dineIn) return;
+    try {
+      const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+      localStorage.setItem(`pt_tok_${o.shopId}`, JSON.stringify({ id: orderId, c: code, token: o.token, day: today }));
+    } catch {}
+  }, [o?.token, o?.shopId, o?.dineIn, orderId, code]);
+
   // Tab title shows the token and shop, and flips to "Ready" so it's visible even from another tab.
   useEffect(() => {
     if (!o?.shopName) return;
@@ -130,7 +141,16 @@ function TokenView({ orderId }) {
         </div>
       )}
 
-      {o.status === "awaiting_payment" && <p style={{ fontWeight: 600 }}>{t.waitingPay}</p>}
+      {o.status === "awaiting_payment" && (
+        <div className="pay-check" role="status">
+          <b>⏳ {t.payChecking}</b>
+          <span>{t.payDontAgain}</span>
+          {o.createdAt && Date.now() - new Date(o.createdAt).getTime() > 60000 && (
+            <span className="pay-check-code">{t.payStuck} <b>{o.refCode}</b> · {rupees(o.amount)}</span>
+          )}
+          <button type="button" className="btn-soft" onClick={() => setReloadKey((k) => k + 1)}>{t.checkAgain}</button>
+        </div>
+      )}
       {o.cashDue && (
         <div className="cash-due" role="alert">
           <div className="cash-due-title">💵 {t.cashDue(rupees(o.amount))}</div>
@@ -151,13 +171,15 @@ function TokenView({ orderId }) {
           {o.etaMin && <p className="muted" style={{ fontSize: 12, margin: "2px 0 0" }}>{t.etaNote}</p>}
         </div>
       )}
+      {o.status === "paid" && !o.ready && !o.dineIn && <ReadyAlert orderId={orderId} code={code} t={t} />}
+      {o.cancelUntil && <CancelOrder orderId={orderId} code={code} until={o.cancelUntil} amount={o.amount} online={o.paymentMode === "cashfree"} t={t} onDone={() => setReloadKey((k) => k + 1)} />}
       {o.status === "paid" && o.ready && <div className="ready-box" role="alert">🔔 {t.readyNow}</div>}
       {o.status === "handed_over" && <p style={{ fontWeight: 700 }}>{t.collected}</p>}
       {o.status === "cancelled" && !o.refund && <p className="err">{t.cancelled}</p>}
       {o.refund && (
         <div className="refund-box" role="status">
-          <b>😔 {t.ranOut(o.refund.items.map((x) => `${x.qty} × ${tr(x.name)}`).join(", "))}</b>
-          <span>{o.refund.how.includes("online") ? t.refundOnline(rupees(o.refund.amount)) : o.refund.how.includes("cash") ? t.refundCash(rupees(o.refund.amount)) : o.refund.how.includes("unpaid") ? t.refundLess(rupees(o.refund.amount)) : t.refundOnline(rupees(o.refund.amount))}</span>
+          <b>{o.refund.byCustomer ? `✓ ${t.youCancelled}` : `😔 ${t.ranOut(o.refund.items.map((x) => `${x.qty} × ${tr(x.name)}`).join(", "))}`}</b>
+          <span>{o.refund.how.includes("online") ? t.refundOnline(rupees(o.refund.amount)) : o.refund.how.includes("cash") ? t.refundCash(rupees(o.refund.amount)) : o.refund.how.includes("unpaid") ? (o.refund.byCustomer ? t.nothingToPay : t.refundLess(rupees(o.refund.amount))) : o.refund.how.includes("test") ? t.testRefund : t.refundOnline(rupees(o.refund.amount))}</span>
         </div>
       )}
 
@@ -165,17 +187,21 @@ function TokenView({ orderId }) {
         {o.items.filter((i) => i.qty > 0).map((i, idx) => (
           <li key={idx} className="row" style={{ justifyContent: "space-between", padding: "6px 0", borderBottom: "1px dashed var(--line)", flexWrap: "nowrap" }}>
             <span>
-              {i.qty} × {tr(i.name)}
+              {i.qty} × {tr(i.name)}{i.who ? <span className="muted"> · 👤 {i.who}</span> : null}
               {i.notes?.length > 0 && <span className="notes" style={{ display: "block" }}>{i.notes.map(noteLabel).join(" · ")}</span>}
             </span>
             <span>{rupees(i.qty * i.price)}</span>
           </li>
         ))}
       </ul>
+      {o.discount > 0 && <div className="row" style={{ justifyContent: "space-between", color: "#0b7a3b", fontWeight: 700 }}><span>🎁 {t.rewardLine}</span><span>−{rupees(o.discount)}</span></div>}
       <div className="row" style={{ justifyContent: "space-between", fontWeight: 800, fontSize: 18 }}>
         <span>{o.dineIn ? t.onBill : o.cashDue ? t.toPay : cash && o.token ? t.cashPaid : o.token ? t.paid : t.total}</span><span>{rupees(o.amount)}</span>
       </div>
       {o.paymentRef && <p className="muted" style={{ fontSize: 12 }}>{t.ref} {o.paymentRef}</p>}
+      {o.token && ["paid", "handed_over"].includes(o.status) && !o.cashDue && !o.dineIn && (
+        <p style={{ margin: "6px 0 0" }}><a className="btn-soft bill-link" href={`/bill/${orderId}?c=${encodeURIComponent(code)}`} target="_blank" rel="noreferrer">🧾 {t.getBill}</a></p>
+      )}
       {o.dineIn && o.tableBill && (
         <div className="table-bill-box">
           <div>{t.tableSoFar(o.tableBill.orders, rupees(o.tableBill.amount))}</div>

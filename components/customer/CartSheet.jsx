@@ -22,7 +22,22 @@ export default function CartSheet({ shop, table = null, lines, t, noteLabel, onC
   // Dine-in: orders from a table go on its running bill; the table pays once at the end.
   const dineIn = !!table && shop.dine_in === true;
   const needsPhone = !dineIn && shop.payment_mode === "cashfree" && !payCash;
-  const total = lines.reduce((s, l) => s + l.qty * l.item.price, 0);
+  const subtotal = lines.reduce((s, l) => s + l.qty * l.item.price, 0);
+  // Name on each cup (optional): who an item is for. Printed on the counter slip.
+  const [names, setNames] = useState({});
+  const [naming, setNaming] = useState("");
+  // Rewards (if the shop has them): progress for this phone, and the free item on the Nth order.
+  const rewardsOn = !dineIn && Number(shop.loyalty_every) > 0;
+  const [reward, setReward] = useState(null);
+  useEffect(() => {
+    if (!rewardsOn || !isMobile(phone)) { setReward(null); return; }
+    let live = true;
+    fetch(`/api/shops/${shop.id}/loyalty?phone=${phone}`).then((r) => (r.ok ? r.json() : null)).then((d) => live && setReward(d?.on ? d : null)).catch(() => {});
+    return () => { live = false; };
+  }, [rewardsOn, phone, shop.id]);
+  const cheapest = Math.min(...lines.map((l) => l.item.price).filter((p) => p > 0));
+  const discount = reward?.freeNow && Number.isFinite(cheapest) ? Math.min(subtotal, reward.cap > 0 ? Math.min(cheapest, reward.cap) : cheapest) : 0;
+  const total = subtotal - discount;
   // Order for later (some plans): pick a time later today. Not for table orders: those are eaten now.
   const canLater = !table && hasFeature(shop, "schedule");
   const [when, setWhen] = useState("now"); // "now" | "way" (on my way) | "later"
@@ -66,7 +81,7 @@ export default function CartSheet({ shop, table = null, lines, t, noteLabel, onC
         const outsideOk = canLater && (later || when === "way") && !payCash && !dineIn;
         if (!loc && !outsideOk) throw new Error(t.err.needLocation);
       }
-      if (needsPhone) try { localStorage.setItem("nk_phone", phone); } catch {}
+      if (needsPhone || (rewardsOn && isMobile(phone))) try { localStorage.setItem("nk_phone", phone); } catch {}
       const res = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -74,11 +89,12 @@ export default function CartSheet({ shop, table = null, lines, t, noteLabel, onC
           shopId: shop.id,
           pay: dineIn ? "table" : payCash ? "cash" : "upi",
           phone: needsPhone ? phone : undefined,
+          rewardPhone: !needsPhone && rewardsOn && isMobile(phone) ? phone : undefined,
           table: table || undefined,
           pickupAt: later ? slot : undefined,
           arriveIn: canLater && when === "way" ? arrive : undefined,
           loc: loc || undefined,
-          lines: lines.map((l) => ({ itemId: l.item.id, qty: l.qty, notes: l.notes })),
+          lines: lines.map((l) => ({ itemId: l.item.id, qty: l.qty, notes: l.notes, ...(names[l.key]?.trim() ? { who: names[l.key].trim() } : {}) })),
         }),
       });
       const order = await res.json();
@@ -118,6 +134,14 @@ export default function CartSheet({ shop, table = null, lines, t, noteLabel, onC
                 <div style={{ fontWeight: 700 }}>{l.item.name}</div>
                 {l.notes.length > 0 && <div className="notes">{l.notes.map(noteLabel).join(" · ")}</div>}
                 <div className="muted" style={{ fontSize: 14 }}>{rupees(l.item.price)} × {l.qty} = <strong>{rupees(l.qty * l.item.price)}</strong></div>
+                {naming === l.key ? (
+                  <input className="cup-name" autoFocus maxLength={20} value={names[l.key] || ""} placeholder={t.cupNameHint} aria-label={t.cupName}
+                    onChange={(e) => setNames({ ...names, [l.key]: e.target.value })} onBlur={() => setNaming("")} onKeyDown={(e) => e.key === "Enter" && setNaming("")} />
+                ) : (
+                  <button type="button" className="cup-name-btn" disabled={busy} onClick={() => setNaming(l.key)}>
+                    {names[l.key]?.trim() ? `👤 ${names[l.key].trim()} ✎` : `+ ${t.cupName}`}
+                  </button>
+                )}
               </div>
               <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
                 <button className="btn-soft" style={{ width: 40, minHeight: 40, padding: 0, fontSize: 20 }} disabled={busy}
@@ -134,8 +158,9 @@ export default function CartSheet({ shop, table = null, lines, t, noteLabel, onC
       )}
       <Upsell item={upsellItem} t={t} onAdd={onAddUpsell} disabled={busy} />
       <div className="row" style={{ justifyContent: "space-between", fontWeight: 800, fontSize: 20, margin: "14px 0 6px" }}>
-        <span>{t.total}</span><span>{rupees(total)}</span>
+        <span>{t.total}</span><span>{discount > 0 ? <><s className="muted" style={{ fontWeight: 400, fontSize: 16 }}>{rupees(subtotal)}</s> {rupees(total)}</> : rupees(total)}</span>
       </div>
+      {discount > 0 && <p className="reward-free" role="status">🎉 {t.rewardFree(rupees(discount))}</p>}
       {canLater && (
         <fieldset className="when-choice" disabled={busy}>
           <legend>{t.whenReady}</legend>
@@ -179,16 +204,18 @@ export default function CartSheet({ shop, table = null, lines, t, noteLabel, onC
           </label>
         </fieldset>
       )}
-      {needsPhone && (
+      {(needsPhone || rewardsOn) && (
         <label style={{ display: "block", margin: "6px 0 12px", fontSize: 14, fontWeight: 600 }}>
-          {t.phone}
+          {needsPhone ? t.phone : t.rewardPhone}
           <input type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={10} value={phone} disabled={busy}
             onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))} placeholder="9876543210"
             style={{ width: "100%", marginTop: 4, fontSize: 18, letterSpacing: 1 }} />
+          {rewardsOn && <span className="reward-note">{reward ? (reward.freeNow ? t.rewardNow : t.rewardProgress(reward.count, reward.every)) : t.rewardHow(shop.loyalty_every)}</span>}
         </label>
       )}
       <p className="muted" style={{ fontSize: 14, margin: "0 0 12px" }}>{dineIn ? t.payAtEnd : <>{later ? `${t.laterNote(slotLabel(slot))} ` : ""}{payCash ? t.cashNote : shop.payment_mode === "test" ? t.testPay : t.tokenNote}</>}</p>
       {shop.geoGuard && !dineIn && <p className="muted" style={{ fontSize: 13, margin: "0 0 10px" }}>{t.geoNote}</p>}
+      {!dineIn && !payCash && shop.payment_mode === "cashfree" && <p className="verify-note">🛡️ {t.verifyPay(shop.name)}</p>}
       {error && <p className="err" role="alert">{error}</p>}
       <div className="row">
         <button className="btn-soft" onClick={onClose} disabled={busy}>{t.addMore}</button>

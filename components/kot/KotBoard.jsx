@@ -5,6 +5,7 @@ import { selectCompat } from "@/lib/dbCompat";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import { indiaToday, rupees } from "@/lib/format";
 import TokenMatch from "@/components/kot/TokenMatch";
+import FindPayment from "@/components/kot/FindPayment";
 import KotTicket from "@/components/kot/KotTicket";
 import KotSlip from "@/components/kot/KotSlip";
 import NewOrderAlert from "@/components/kot/NewOrderAlert";
@@ -112,6 +113,7 @@ export default function KotBoard({ shop }) {
         <NewOrderAlert pending={unseen} onSeen={() => setUnseen([])} />
         {hasFeature(shop, "tables") && Number(shop.table_count || 0) > 0 && <WaiterCalls shopId={shop.id} />}
         <TokenMatch shopId={shop.id} onDone={load} />
+        <FindPayment shopId={shop.id} onFound={load} />
         <SoldOutPanel shopId={shop.id} />
         <div className="row" style={{ gap: 32, margin: "8px 0 18px" }}>
           {stats.map(([label, value]) => (

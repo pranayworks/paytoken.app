@@ -64,8 +64,8 @@ class Query {
         id: randomUUID(), status: "awaiting_payment", day: today(), token: null, created_at: new Date().toISOString(),
         access_code: randomBytes(18).toString("hex"), feedback: null, ready_at: null, pickup_pin: null, status: this.table === "leads" ? "new" : "awaiting_payment", ...this.row,
       };
-      if (this.table === "orders" && !(row.amount > 0)) return { data: null, error: { message: "amount check" } };
-      db[this.table].push(row);
+      if (this.table === "orders" && !(row.amount >= 0)) return { data: null, error: { message: "amount check" } };
+      (db[this.table] ||= []).push(row);
       return { data: this.single1 ? this.shape(row) : [this.shape(row)], error: null };
     }
     if (this.op === "upsert") {
@@ -82,7 +82,7 @@ class Query {
     if (this.op === "update") {
       const hit = this.rows();
       // Same rule as the real database: an order's total is always more than ₹0.
-      if (this.table === "orders" && "amount" in (this.patch || {}) && !(this.patch.amount > 0) && hit.length) return { data: null, error: { code: "23514", message: "orders_amount_check" } };
+      if (this.table === "orders" && "amount" in (this.patch || {}) && !(this.patch.amount >= 0) && hit.length) return { data: null, error: { code: "23514", message: "orders_amount_check" } };
       for (const r of hit) Object.assign(r, this.patch);
       return { data: hit.map((r) => this.shape(r)), error: null };
     }

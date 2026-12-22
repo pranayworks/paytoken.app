@@ -166,7 +166,7 @@ export default function TableBoard({ shop }) {
                     {sel.os.map((o) => (
                       <li key={o.id}>
                         <div className="tb-order-head"><strong>#{o.token}</strong><span>{indiaTime(o.paid_at)}</span><span className={o.status === "handed_over" ? "tag ok" : "tag"}>{o.status === "handed_over" ? w.served : w.cooking}</span></div>
-                        {o.items.filter((i) => i.qty > 0).map((i, k) => <div key={k} className="tb-line"><span>{i.qty} × {i.name}{i.notes?.length ? ` (${i.notes.join(", ")})` : ""}</span><span>{rupees(i.qty * i.price)}</span></div>)}
+                        {o.items.filter((i) => i.qty > 0).map((i, k) => <div key={k} className="tb-line"><span>{i.qty} × {i.name}{i.who ? ` · ${i.who}` : ""}{i.notes?.length ? ` (${i.notes.join(", ")})` : ""}</span><span>{rupees(i.qty * i.price)}</span></div>)}
                       </li>
                     ))}
                   </ul>

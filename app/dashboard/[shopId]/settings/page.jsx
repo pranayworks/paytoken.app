@@ -3,6 +3,7 @@ import { use, useEffect, useState } from "react";
 import ShopFrame from "@/components/owner/ShopFrame";
 import ShopHours from "@/components/owner/ShopHours";
 import ShopInstagram from "@/components/owner/ShopInstagram";
+import LoyaltySettings from "@/components/owner/LoyaltySettings";
 import GrowthSettings from "@/components/owner/GrowthSettings";
 import BillSettings from "@/components/owner/BillSettings";
 import PrinterPanel from "@/components/owner/PrinterPanel";
@@ -38,6 +39,7 @@ function Settings({ shop, reload }) {
       {["owner", "manager"].includes(shop.role || "owner") && <OnlinePayments shop={shop} onChange={reload} />}
       <ShopHours shop={shop} onChange={reload} />
       {shop.role === "owner" && <ShopInstagram shop={shop} onChange={reload} />}
+      {shop.role === "owner" && <LoyaltySettings shop={shop} onChange={reload} />}
       <BillSettings shop={shop} onChange={reload} />
       {(hasFeature(shop, "print") || hasFeature(shop, "tables")) && <PrinterPanel allowAuto={hasFeature(shop, "print")} />}
       {items && <GrowthSettings shop={shop} items={items} onChange={reload} />}

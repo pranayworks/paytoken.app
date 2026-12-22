@@ -28,6 +28,12 @@ export default function KotTicket({ order, shopId, onPrint, onDone }) {
     setBusy(true);
     const { data, error } = await supabaseBrowser().rpc(name, { p_shop_id: shopId, p_token: order.token });
     setMsg(error || !data?.ok ? error?.message || data?.message : okMsg);
+    // Ready: buzz the customer's phone too (if they turned on alerts). Never holds up the counter.
+    if (name === "mark_ready" && !error && data?.ok) {
+      supabaseBrowser().auth.getSession().then(({ data: sd }) => fetch(`/api/shops/${shopId}/orders/${order.id}/ready-alert`, {
+        method: "POST", headers: { Authorization: `Bearer ${sd.session?.access_token || ""}` },
+      })).catch(() => {});
+    }
     setBusy(false);
     onDone();
   };
@@ -89,6 +95,7 @@ export default function KotTicket({ order, shopId, onPrint, onDone }) {
         {order.items.map((i, idx) => (
           <li key={idx} style={i.qty <= 0 ? { textDecoration: "line-through", opacity: 0.6 } : undefined}>
             <strong>{i.qty > 0 ? i.qty : i.refunded}</strong> × {i.name}
+            {i.who && <span className="kot-who"> 👤 {i.who}</span>}
             {i.refunded > 0 && <span className="kot-refunded"> {tr("{n} refunded", { n: i.refunded })}</span>}
             {i.notes?.length > 0 && <div className="notes" style={{ fontSize: 15 }}>{i.notes.join(" · ")}</div>}
           </li>

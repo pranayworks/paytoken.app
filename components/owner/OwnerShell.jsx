@@ -2,7 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, ClipboardList, Armchair, CalendarClock, BookOpen, BarChart3, QrCode, Users, Settings, LogOut, Menu, X, ExternalLink, Store, Lock, Languages, UserCheck } from "lucide-react";
+import { LayoutDashboard, ClipboardList, Armchair, CalendarClock, BookOpen, BarChart3, QrCode, Users, Settings, LogOut, Menu, X, ExternalLink, Store, Lock, Languages, UserCheck, Tv } from "lucide-react";
 import Logo from "@/components/brand/Logo";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import { hasFeature } from "@/lib/features";
@@ -87,6 +87,7 @@ export default function OwnerShell({ shop, page, actions, children }) {
               </select>
             </label>
             <a href={`/s/${shop.id}`} target="_blank" rel="noreferrer" className="ad-nav-item"><ExternalLink size={18} strokeWidth={1.8} /> {w.customerMenu}</a>
+            <a href={`/board/${shop.id}`} target="_blank" rel="noreferrer" className="ad-nav-item"><Tv size={18} strokeWidth={1.8} /> {w.nowServing}</a>
             <Link href="/dashboard" className="ad-nav-item"><Store size={18} strokeWidth={1.8} /> {w.myShops}</Link>
             <button type="button" className="ad-nav-item" onClick={() => supabaseBrowser().auth.signOut({ scope: "local" })}><LogOut size={18} strokeWidth={1.8} /> {w.signOut}</button>
           </div>

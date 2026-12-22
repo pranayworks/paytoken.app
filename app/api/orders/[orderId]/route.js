@@ -8,9 +8,10 @@ import { safeEqual } from "@/lib/secure";
 import { minutesPerOrder, estimateMinutes } from "@/lib/waitTime";
 
 export const dynamic = "force-dynamic";
+const CANCEL_MS = 60000; // customers can cancel for 1 minute after paying
 
 const COLUMNS =
-  "id, shop_id, day, token, items, amount, status, payment_mode, payment_ref, access_code, ready_at, paid_at, cash_received_at, feedback, table_no, pickup_at, session_id, refunded_amount, refunds, shops(name, google_review_url, payment_mode)";
+  "id, shop_id, day, token, items, amount, status, payment_mode, payment_ref, access_code, ready_at, paid_at, cash_received_at, feedback, table_no, pickup_at, session_id, refunded_amount, refunds, discount, created_at, shops(name, google_review_url, payment_mode)";
 
 // The customer's phone reads its own order with the secret code from its link.
 export async function GET(req, { params }) {
@@ -19,7 +20,7 @@ export async function GET(req, { params }) {
   if (!isUuid(orderId) || !code || code.length > 64) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   const db = supabaseAdmin();
-  const load = () => selectCompat((c) => db.from("orders").select(c).eq("id", orderId).maybeSingle(), COLUMNS, ["cash_received_at", "table_no", "pickup_at", "session_id", "refunded_amount", "refunds"]);
+  const load = () => selectCompat((c) => db.from("orders").select(c).eq("id", orderId).maybeSingle(), COLUMNS, ["cash_received_at", "table_no", "pickup_at", "session_id", "refunded_amount", "refunds", "discount"]);
   let { data: order } = await load();
   if (!order || !safeEqual(order.access_code, code)) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
@@ -102,7 +103,15 @@ export async function GET(req, { params }) {
     dineIn: order.payment_mode === "table",
     tableBill: tableBill || null,
     pickupAt: order.pickup_at || null,
+    discount: order.discount || 0,
+    createdAt: order.created_at || null,
+    refCode: order.id.slice(0, 6).toUpperCase(), // what the customer reads out at the counter if a payment is stuck
+    // "Cancel" for one minute after paying, until the kitchen marks it ready (paid online / test, or cash not yet paid).
+    cancelUntil: order.status === "paid" && !order.ready_at && order.paid_at && !order.session_id && !order.table_no
+      && (["cashfree", "test"].includes(order.payment_mode) || (order.payment_mode === "cash" && !order.cash_received_at))
+      && !(order.discount > 0 && order.amount === 0)
+      ? new Date(new Date(order.paid_at).getTime() + CANCEL_MS).toISOString() : null,
     // Items that ran out after paying: what went back, and how (online = to their UPI, cash = at the counter, unpaid = pay less).
-    refund: order.refunded_amount > 0 ? { amount: order.refunded_amount, items: (order.refunds || []).flatMap((r) => r.items || []).map((x) => ({ name: x.name, qty: x.qty })), how: [...new Set((order.refunds || []).map((r) => r.how))] } : null,
+    refund: order.refunded_amount > 0 ? { amount: order.refunded_amount, items: (order.refunds || []).flatMap((r) => r.items || []).map((x) => ({ name: x.name, qty: x.qty })), how: [...new Set((order.refunds || []).map((r) => r.how))], byCustomer: (order.refunds || []).some((r) => r.by === "customer") } : null,
   });
 }

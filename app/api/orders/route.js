@@ -11,6 +11,8 @@ import { payRoute, payStartFailed } from "@/lib/shopGateway";
 import { clientHash } from "@/lib/secure";
 import { isOpenAt, nextOpening, nextOpeningParts } from "@/lib/hours";
 import { checkPickup, checkArrive } from "@/lib/schedule";
+import { loyaltyReward } from "@/lib/order";
+import { loyaltyFor } from "@/lib/loyalty";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +29,7 @@ export async function POST(req) {
 
   const db = supabaseAdmin();
   const { data: shop, error: shopError } = await selectCompat((c) => db.from("shops").select(c).eq("id", shopId).maybeSingle(),
-    "id, name, owner_id, payment_mode, accepting_orders, opens_at, closes_at, closed_days, suspended, cf_vendor_id, cf_vendor_status, split_percent, allow_cash, features, table_count, geo_guard, geo_lat, geo_lng, geo_radius_m", ["allow_cash", "features", "table_count", "geo_guard", "geo_lat", "geo_lng", "geo_radius_m"]);
+    "id, name, owner_id, payment_mode, accepting_orders, opens_at, closes_at, closed_days, suspended, cf_vendor_id, cf_vendor_status, split_percent, allow_cash, features, table_count, geo_guard, geo_lat, geo_lng, geo_radius_m, loyalty_every, loyalty_cap", ["allow_cash", "features", "table_count", "geo_guard", "geo_lat", "geo_lng", "geo_radius_m", "loyalty_every", "loyalty_cap"]);
   if (shopError) return fail("Could not load the shop", 500, "failed");
   if (!shop) return fail("Shop not found", 404, "invalid");
   if (shop.suspended) return fail("This shop is not taking QR orders right now. Please order at the counter.", 400, "paused");
@@ -81,7 +83,9 @@ export async function POST(req) {
       { status: 409 },
     );
   }
-  const { items, amount } = priceOrder(lines, menu || [], { options: hasFeature(shop, "options") });
+  const priced = priceOrder(lines, menu || [], { options: hasFeature(shop, "options") });
+  const { items } = priced;
+  let amount = priced.amount;
   if (!items.length || amount <= 0) return fail("None of these items can be ordered online.", 400, "notOrderable");
   // Daily stock: never take more than what's left.
   const want = new Map();
@@ -92,6 +96,26 @@ export async function POST(req) {
     return NextResponse.json({ error: m.stock > 0 ? `Only ${m.stock} ${m.name} left. Please change the quantity.` : `Sorry, ${m.name} just sold out.`, code: "lowStock", soldOut: short.filter((x) => x.stock === 0).map((x) => x.id) }, { status: 409 });
   }
   const client = clientHash(req);
+  // Rewards: "every Nth order, one item free", counted by the customer's phone (stored only as a one-way code).
+  // Not for table bills (paid together at the end).
+  let reward = { discount: 0, key: null };
+  const rewardPhone = typeof body?.phone === "string" ? body.phone : typeof body?.rewardPhone === "string" ? body.rewardPhone : "";
+  if (amount > 0 && !(tableNo && !pickupAt)) {
+    const l = await loyaltyFor(db, shop, rewardPhone).catch(() => null);
+    if (l) reward = { discount: Math.min(amount, loyaltyReward(items, l.every, l.cap, l.count)), key: l.key };
+  }
+  const rewardCols = reward.key ? { discount: reward.discount, loyalty_key: reward.key } : {};
+  amount -= reward.discount;
+  // The reward covers the whole order: nothing to pay, the token comes straight away.
+  if (amount === 0 && reward.discount > 0) {
+    const { data: free, error: freeErr } = await writeCompat((row) => db.from("orders").insert(row).select("id, access_code").single(),
+      { shop_id: shopId, items, amount: 0, payment_mode: "cash", client_hash: client, ...extra, ...rewardCols }, ["table_no", "pickup_at"]);
+    if (freeErr) return fail("Could not create the order", 500, "failed");
+    const { error: tokErr } = await db.rpc("mark_order_paid", { p_order_id: free.id, p_mode: "cash", p_ref: "REWARD" });
+    if (tokErr) return fail("Could not create the order", 500, "failed");
+    await db.from("orders").update({ cash_received_at: new Date().toISOString() }).eq("id", free.id);
+    return NextResponse.json({ orderId: free.id, code: free.access_code, mode: "cash", amount: 0, discount: reward.discount, items });
+  }
 
   // Dine-in: every order from a table goes on that table's running bill and straight to the kitchen.
   // The table pays once at the end, when staff print the bill (works after database update 022).
@@ -135,11 +159,11 @@ export async function POST(req) {
       .is("cash_received_at", null);
     if ((open || 0) >= 3) return fail("You already have cash orders waiting. Please pay for them at the counter first.", 429, "cashLimit");
     const { data: cashOrder, error: cashErr } = await writeCompat((row) => db.from("orders").insert(row).select("id, access_code").single(),
-      { shop_id: shopId, items, amount, payment_mode: "cash", client_hash: client, ...extra }, ["table_no", "pickup_at"]);
+      { shop_id: shopId, items, amount, payment_mode: "cash", client_hash: client, ...extra, ...rewardCols }, ["table_no", "pickup_at"]);
     if (cashErr) return fail("Could not create the order", 500, "failed");
     const { error: tokErr } = await db.rpc("mark_order_paid", { p_order_id: cashOrder.id, p_mode: "cash", p_ref: "CASH" });
     if (tokErr) return fail("Could not create the order", 500, "failed");
-    return NextResponse.json({ orderId: cashOrder.id, code: cashOrder.access_code, mode: "cash", amount, items });
+    return NextResponse.json({ orderId: cashOrder.id, code: cashOrder.access_code, mode: "cash", amount, discount: reward.discount, items });
   }
 
   const mode = shop.payment_mode;
@@ -158,7 +182,7 @@ export async function POST(req) {
   if ((recent || 0) >= 8) return fail("Too many unpaid orders from this phone. Please wait a few minutes.", 429, "tooMany");
 
   const { data: order, error } = await writeCompat((row) => db.from("orders").insert(row).select("id, access_code").single(),
-    { shop_id: shopId, items, amount, payment_mode: mode, client_hash: client, ...extra }, ["table_no", "pickup_at"]);
+    { shop_id: shopId, items, amount, payment_mode: mode, client_hash: client, ...extra, ...rewardCols }, ["table_no", "pickup_at"]);
   if (error) return fail("Could not create the order", 500, "failed");
 
   if (mode === "test") {

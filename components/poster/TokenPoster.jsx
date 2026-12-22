@@ -60,7 +60,7 @@ export default function TokenPoster({ shopName, area = "", qrSvg, url = "", vari
   const shortUrl = url.replace(/^https?:\/\//, "");
   const nameSize = shopName.length > 26 ? 5.6 : shopName.length > 16 ? 6.6 : 8;
   // Two Instagram lines need room: tighten the gaps so everything stays on one A4 page.
-  const t = shopInstagram ? (shopName.length > 26 ? 0.4 : 0.55) : 1;
+  const t = shopInstagram ? (shopName.length > 26 ? 0.3 : 0.55) : shopName.length > 26 ? 0.45 : 0.75;
   const gap = (n) => `${(n * t).toFixed(2)}cqw`;
   const notch = (side) => ({ position: "absolute", [side]: "-3cqw", top: "calc(50% - 3cqw)", width: "6cqw", height: "6cqw", borderRadius: "50%", background: RED });
   return (
@@ -99,7 +99,7 @@ export default function TokenPoster({ shopName, area = "", qrSvg, url = "", vari
           <div style={notch("right")} />
           <div style={{ padding: "4cqw 2cqw 4cqw 6cqw", display: "flex", flexDirection: "column", justifyContent: "center" }}>
             <div style={{ fontWeight: 800, fontSize: "3cqw", letterSpacing: "0.18em" }}>{B ? B.ticketTop : "YOUR TOKEN"}</div>
-            <div style={{ fontWeight: 800, fontSize: "20cqw", lineHeight: 0.95, color: RED_D, letterSpacing: "-0.05em" }}>{B ? B.ticketBig : "#?"}</div>
+            <div style={{ fontWeight: 800, fontSize: "18cqw", lineHeight: 0.95, color: RED_D, letterSpacing: "-0.05em" }}>{B ? B.ticketBig : "#?"}</div>
             <div style={{ fontWeight: 800, fontSize: "3.5cqw", lineHeight: 1.25, marginTop: "1.5cqw" }}>{B ? B.ticketLine : "Scan to find out 👉"}</div>
             <div style={{ fontWeight: 600, fontSize: "3.1cqw", marginTop: "0.6cqw" }}>{B ? B.ticketTe : "మీ టోకెన్ నంబర్ ఎంత?"}</div>
           </div>
@@ -119,9 +119,9 @@ export default function TokenPoster({ shopName, area = "", qrSvg, url = "", vari
       <div style={{ position: "relative", display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "2cqw", margin: `${gap(2.4)} 5cqw 0`, textAlign: "center" }}>
         {steps.map(([icon, en, te], i) => (
           <div key={en} style={{ position: "relative" }}>
-            <div style={{ width: "10.5cqw", height: "10.5cqw", margin: "0 auto", borderRadius: "50%", background: CREAM, display: "grid", placeItems: "center", fontSize: "5.2cqw", boxShadow: "0 1cqw 0 rgba(0,0,0,.15)" }}>{icon}</div>
-            {i < 3 && <div aria-hidden="true" style={{ position: "absolute", top: "3.6cqw", right: "-3.3cqw", fontWeight: 800, fontSize: "4cqw", color: "#FFE08A" }}>→</div>}
-            <div style={{ fontWeight: 800, fontSize: "3cqw", marginTop: "1.3cqw", lineHeight: 1.15 }}>{en}</div>
+            <div style={{ width: "9cqw", height: "9cqw", margin: "0 auto", borderRadius: "50%", background: CREAM, display: "grid", placeItems: "center", fontSize: "4.6cqw", boxShadow: "0 1cqw 0 rgba(0,0,0,.15)" }}>{icon}</div>
+            {i < 3 && <div aria-hidden="true" style={{ position: "absolute", top: "2.9cqw", right: "-3.3cqw", fontWeight: 800, fontSize: "4cqw", color: "#FFE08A" }}>→</div>}
+            <div style={{ fontWeight: 800, fontSize: "3cqw", marginTop: "1cqw", lineHeight: 1.15 }}>{en}</div>
             <div style={{ fontWeight: 600, fontSize: "2.7cqw", opacity: 0.92 }}>{te}</div>
           </div>
         ))}
@@ -130,6 +130,7 @@ export default function TokenPoster({ shopName, area = "", qrSvg, url = "", vari
       <div style={{ flex: 1 }} />
       <div style={{ position: "relative", textAlign: "center", fontWeight: 800, fontSize: "3.2cqw", padding: `${gap(1)} 6cqw ${gap(1.8)}` }}>
         {B ? B.bottom : "Menu in English · తెలుగు · हिंदी"}
+        {!B && <div style={{ fontWeight: 600, fontSize: "2.3cqw", opacity: 0.92, marginTop: "0.6cqw" }}>🛡️ Pay only if the page shows <b style={{ fontWeight: 800 }}>{shopName}</b> ✓ Verified</div>}
       </div>
 
       {/* Instagram: text only (a second QR would be scanned by mistake instead of the menu).
