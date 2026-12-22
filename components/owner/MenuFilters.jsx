@@ -19,7 +19,14 @@ export default function MenuFilters({ shop, items, onShopChange, onItemsChange }
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const counts = useMemo(() => Object.fromEntries(filters.map((f) => [f.id, (items || []).filter((i) => (i.tags || []).includes(f.id)).length])), [filters, items]);
-  if (!("menu_filters" in shop)) return null; // database update 036 not run yet
+  const hasCustom = "menu_filters" in shop; // database update 036
+  const hasSwitches = "show_diet_filter" in shop; // database update 039
+  const [sw, setSw] = useState({ show_diet_filter: shop.show_diet_filter === true, show_cat_filter: shop.show_cat_filter !== false });
+  const flip = async (col, val) => {
+    setSw((v) => ({ ...v, [col]: val })); // the switch moves straight away
+    const { error } = await supabaseBrowser().from("shops").update({ [col]: val }).eq("id", shop.id);
+    if (error) { setSw((v) => ({ ...v, [col]: !val })); setMsg(tr("Could not save. Please try again.")); } else { setMsg(""); onShopChange?.(); }
+  };
 
   const saveFilters = async (next) => {
     setBusy(true);
@@ -65,7 +72,15 @@ export default function MenuFilters({ shop, items, onShopChange, onItemsChange }
   return (
     <section className="card owner-mf" aria-labelledby="mf-h" style={{ display: "grid", gap: 10 }}>
       <strong id="mf-h">🏷️ {tr("Your menu filters")}</strong>
-      <span className="muted" style={{ fontSize: 14 }}>{tr("Make your own buttons for customers, like Bestseller, Jain or Combos. They tap one to see only those dishes.")}</span>
+      <span className="muted" style={{ fontSize: 14 }}>{tr("Customers see only the filter buttons you turn on here.")}</span>
+      {hasSwitches ? (
+        <div style={{ display: "grid", gap: 6 }}>
+          <label className="row" style={{ gap: 8 }}><input type="checkbox" style={{ width: 20, minHeight: 20 }} checked={sw.show_diet_filter} onChange={(e) => flip("show_diet_filter", e.target.checked)} /> {tr("Show Veg / Non-veg buttons")}</label>
+          <label className="row" style={{ gap: 8 }}><input type="checkbox" style={{ width: 20, minHeight: 20 }} checked={sw.show_cat_filter} onChange={(e) => flip("show_cat_filter", e.target.checked)} /> {tr("Show category buttons (Tea, Snacks…)")}</label>
+        </div>
+      ) : <p className="ad-notice tone-warn" style={{ margin: 0 }}>{tr("Ask Paytoken to run database update 039 to choose which filters customers see.")}</p>}
+      {!hasCustom && <p className="ad-notice tone-warn" style={{ margin: 0 }}>{tr("Ask Paytoken to run database update 036 to add your own filters (Bestseller, Jain…).")}</p>}
+      {hasCustom && <span className="muted" style={{ fontSize: 14 }}>{tr("Make your own buttons for customers, like Bestseller, Jain or Combos. They tap one to see only those dishes.")}</span>}
       {filters.length > 0 && (
         <div className="mf-list">
           {filters.map((f) => (
@@ -90,13 +105,13 @@ export default function MenuFilters({ shop, items, onShopChange, onItemsChange }
           </div>
         </div>
       )}
-      {filters.length < MAX && (
+      {hasCustom && filters.length < MAX && (
         <form className="row" style={{ gap: 8 }} onSubmit={(e) => { e.preventDefault(); add(name); }}>
           <input value={name} maxLength={24} onChange={(e) => setName(e.target.value)} placeholder={tr("New filter, e.g. Bestseller")} aria-label={tr("New filter name")} style={{ flex: "1 1 200px" }} />
           <button className="btn btn-red" disabled={busy || !name.trim()}><Plus size={16} /> {tr("Add filter")}</button>
         </form>
       )}
-      {filters.length === 0 && (
+      {hasCustom && filters.length === 0 && (
         <div className="row" style={{ gap: 6 }}>
           <span className="muted" style={{ fontSize: 13 }}>{tr("Ideas:")}</span>
           {IDEAS.map((x) => <button key={x} type="button" className="btn-soft" style={{ minHeight: 34, fontSize: 13, padding: "0 10px" }} onClick={() => add(x)}>{x}</button>)}

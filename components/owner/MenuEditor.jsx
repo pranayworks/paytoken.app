@@ -56,7 +56,7 @@ export default function MenuEditor({ shop, onShopChange }) {
         </div>
       )}
       {items?.length > 0 && <DietQuickMark items={items} onSaved={load} />}
-      {items?.length > 0 && <MenuFilters shop={shop} items={items} onShopChange={onShopChange} onItemsChange={load} />}
+      {items?.length > 0 && shop.role !== "kitchen" && <MenuFilters shop={shop} items={items} onShopChange={onShopChange} onItemsChange={load} />}
       {items?.length > 0 && (
         <div className="card" style={{ padding: 0 }}>
           {items.map((it) => <MenuRow key={it.id} item={it} shopId={shop.id} onChanged={load} stock={hasFeature(shop, "stock")} onSave={(patch) => run(sb.from("menu_items").update(patch).eq("id", it.id))}

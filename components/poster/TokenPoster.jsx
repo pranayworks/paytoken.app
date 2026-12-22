@@ -130,13 +130,11 @@ export default function TokenPoster({ shopName, area = "", qrSvg, url = "", vari
       </div>
 
       {/* Instagram: text only (a second QR would be scanned by mistake instead of the menu).
-          The shop's own handle comes first when it has one; Paytoken's stays as a small "by" line. */}
-      {(shopInstagram || INSTAGRAM) && (
-        <div style={{ position: "relative", display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "center", gap: "0.6cqw 1.6cqw", background: RED_D, padding: "1.2cqw 5cqw", fontSize: "2.8cqw", fontWeight: 700, textAlign: "center" }}>
-          <CameraIcon size="3.6cqw" />
-          {shopInstagram
-            ? <><span>Follow us on Instagram <b style={{ fontWeight: 800, fontSize: "3.3cqw", color: "#FFE08A" }}>@{shopInstagram}</b></span>{INSTAGRAM && <span style={{ fontSize: "2.2cqw", opacity: 0.85, flexBasis: "100%" }}>and Paytoken {INSTAGRAM.handle}</span>}</>
-            : <span>Follow us on Instagram <b style={{ fontWeight: 800 }}>{INSTAGRAM.handle}</b></span>}
+          Paytoken's handle is always there; the shop's own handle is added when it has one. */}
+      {(INSTAGRAM || shopInstagram) && (
+        <div style={{ position: "relative", display: "grid", gap: "0.5cqw", justifyItems: "center", background: RED_D, padding: "1.2cqw 5cqw", fontSize: "2.8cqw", fontWeight: 700, textAlign: "center" }}>
+          {INSTAGRAM && <div style={{ display: "flex", alignItems: "center", gap: "1.6cqw" }}><CameraIcon size="3.6cqw" /><span>Follow us on Instagram <b style={{ fontWeight: 800 }}>{INSTAGRAM.handle}</b></span></div>}
+          {shopInstagram && <div style={{ display: "flex", alignItems: "center", gap: "1.6cqw" }}><CameraIcon size="3.6cqw" /><span>{shopName} on Instagram <b style={{ fontWeight: 800, color: "#FFE08A" }}>@{shopInstagram}</b></span></div>}
         </div>
       )}
 

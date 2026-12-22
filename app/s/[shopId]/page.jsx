@@ -144,9 +144,11 @@ export default function CustomerMenu({ params }) {
   const tagOk = (i) => !tag || (i.tags || []).includes(tag);
   const shopFilters = (shop.menu_filters || []).filter((f) => items.some((i) => (i.tags || []).includes(f.id)));
   const shown = (query.trim() ? searchItems(items, query) : items.filter((i) => cat === "All" || i.category === cat)).filter(dietOk).filter(tagOk);
-  const hasDiet = items.some((i) => i.diet); // shown once the owner marks items
+  // Filter buttons only when the owner turned them on (Menu → Your menu filters).
+  const hasDiet = shop.show_diet_filter === true && items.some((i) => i.diet);
   const removeSoldOut = (ids) => setCart((c) => Object.fromEntries(Object.entries(c).filter(([, v]) => !ids.includes(v.itemId))));
   const cats = ["All", ...new Set(items.map((i) => i.category))];
+  const showCats = shop.show_cat_filter !== false && cats.length > 2;
   // Only a table this shop really has (and only on plans with table ordering).
   const table = tableParam && hasFeature(shop, "tables") && tableParam <= Number(shop.table_count || 0) ? tableParam : null;
 
@@ -225,7 +227,7 @@ export default function CustomerMenu({ params }) {
                   ))}
                 </div>
               )}
-              {!query && (
+              {!query && showCats && (
                 <div className="tabs">
                   {cats.map((c) => (
                     <button key={c} className="chip" aria-pressed={c === cat} onClick={() => setCat(c)}>{c === "All" ? t.all : c}</button>

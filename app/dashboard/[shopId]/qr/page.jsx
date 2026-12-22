@@ -31,8 +31,8 @@ function QrPoster({ shop }) {
         {img && <img src={img} alt={`QR code for ${shop.name} menu`} style={{ width: "100%", maxWidth: 260, background: "#fff", borderRadius: 16, padding: 12, margin: "12px auto", display: "block" }} />}
         <p style={{ fontWeight: 600, fontSize: 18, marginBottom: 4 }}>Pay first · Get token · Collect</p>
         <p className="te" style={{ margin: 0 }}>స్కాన్ చేసి ఆర్డర్ చేయండి, టోకెన్ తీసుకోండి</p>
-        {igHandle(shop.instagram) ? <p style={{ margin: "12px 0 0", fontWeight: 700, fontSize: 15 }}>📷 Follow us on Instagram @{igHandle(shop.instagram)}</p>
-          : INSTAGRAM && <p style={{ margin: "12px 0 0", fontWeight: 700, fontSize: 15 }}>📷 Follow us on Instagram {INSTAGRAM.handle}</p>}
+        {INSTAGRAM && <p style={{ margin: "12px 0 0", fontWeight: 700, fontSize: 15 }}>📷 Follow us on Instagram {INSTAGRAM.handle}</p>}
+        {igHandle(shop.instagram) && <p style={{ margin: "4px 0 0", fontWeight: 700, fontSize: 15 }}>📷 {shop.name} on Instagram @{igHandle(shop.instagram)}</p>}
       </div>
       <div className="no-print" style={{ display: "grid", gap: 12 }}>
         <h3 style={{ fontSize: 20 }}>Put this outside the shop</h3>
