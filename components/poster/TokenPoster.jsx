@@ -59,6 +59,9 @@ export default function TokenPoster({ shopName, area = "", qrSvg, url = "", vari
   const steps = B ? B.steps : STEPS;
   const shortUrl = url.replace(/^https?:\/\//, "");
   const nameSize = shopName.length > 26 ? 5.6 : shopName.length > 16 ? 6.6 : 8;
+  // Two Instagram lines need room: tighten the gaps so everything stays on one A4 page.
+  const t = shopInstagram ? (shopName.length > 26 ? 0.4 : 0.55) : 1;
+  const gap = (n) => `${(n * t).toFixed(2)}cqw`;
   const notch = (side) => ({ position: "absolute", [side]: "-3cqw", top: "calc(50% - 3cqw)", width: "6cqw", height: "6cqw", borderRadius: "50%", background: RED });
   return (
     <div className="token-poster" style={{
@@ -73,7 +76,7 @@ export default function TokenPoster({ shopName, area = "", qrSvg, url = "", vari
       ))}
 
       {/* header: shop + chai glass */}
-      <div style={{ position: "relative", padding: "4.2cqw 6cqw 0", display: "grid", gridTemplateColumns: "1fr auto", gap: "3cqw", alignItems: "start" }}>
+      <div style={{ position: "relative", padding: `${gap(4.2)} 6cqw 0`, display: "grid", gridTemplateColumns: "1fr auto", gap: "3cqw", alignItems: "start" }}>
         <div>
           <div style={{ fontWeight: 800, fontSize: `${nameSize}cqw`, lineHeight: 1.05, letterSpacing: "-0.03em" }}>{shopName}</div>
           {area && <div style={{ fontSize: "3.2cqw", opacity: 0.92, marginTop: "1cqw" }}>{B ? "" : "📍 "}{area}</div>}
@@ -84,13 +87,13 @@ export default function TokenPoster({ shopName, area = "", qrSvg, url = "", vari
         </div>
       </div>
 
-      <div style={{ position: "relative", padding: "1.5cqw 6cqw 0" }}>
+      <div style={{ position: "relative", padding: `${gap(1.5)} 6cqw 0` }}>
         <div style={{ fontWeight: 800, fontSize: "7.8cqw", lineHeight: 1.1, color: "#FFE08A" }}>{B ? B.headline : <>లైన్ వద్దు.<br />Scan చేయండి!</>}</div>
         <div style={{ fontWeight: 600, fontSize: "3.5cqw", marginTop: "1cqw" }}>{B ? B.sub : "Skip the queue. Order & pay on your phone."}</div>
       </div>
 
       {/* THE TICKET */}
-      <div style={{ position: "relative", margin: "3cqw auto 0", width: "88cqw", transform: "rotate(-2.5deg)", filter: "drop-shadow(0 2cqw 2.5cqw rgba(0,0,0,.25))" }}>
+      <div style={{ position: "relative", margin: `${gap(3)} auto 0`, width: "88cqw", transform: "rotate(-2.5deg)", filter: "drop-shadow(0 2cqw 2.5cqw rgba(0,0,0,.25))" }}>
         <div style={{ position: "relative", display: "grid", gridTemplateColumns: "1fr 39cqw", background: YEL, borderRadius: "3cqw", color: INK }}>
           <div style={notch("left")} />
           <div style={notch("right")} />
@@ -113,7 +116,7 @@ export default function TokenPoster({ shopName, area = "", qrSvg, url = "", vari
       </div>
 
       {/* steps */}
-      <div style={{ position: "relative", display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "2cqw", margin: "2.4cqw 5cqw 0", textAlign: "center" }}>
+      <div style={{ position: "relative", display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "2cqw", margin: `${gap(2.4)} 5cqw 0`, textAlign: "center" }}>
         {steps.map(([icon, en, te], i) => (
           <div key={en} style={{ position: "relative" }}>
             <div style={{ width: "10.5cqw", height: "10.5cqw", margin: "0 auto", borderRadius: "50%", background: CREAM, display: "grid", placeItems: "center", fontSize: "5.2cqw", boxShadow: "0 1cqw 0 rgba(0,0,0,.15)" }}>{icon}</div>
@@ -125,21 +128,21 @@ export default function TokenPoster({ shopName, area = "", qrSvg, url = "", vari
       </div>
 
       <div style={{ flex: 1 }} />
-      <div style={{ position: "relative", textAlign: "center", fontWeight: 800, fontSize: "3.2cqw", padding: "1cqw 6cqw 1.8cqw" }}>
+      <div style={{ position: "relative", textAlign: "center", fontWeight: 800, fontSize: "3.2cqw", padding: `${gap(1)} 6cqw ${gap(1.8)}` }}>
         {B ? B.bottom : "Menu in English · తెలుగు · हिंदी"}
       </div>
 
       {/* Instagram: text only (a second QR would be scanned by mistake instead of the menu).
           Paytoken's handle is always there; the shop's own handle is added when it has one. */}
       {(INSTAGRAM || shopInstagram) && (
-        <div style={{ position: "relative", display: "grid", gap: "0.5cqw", justifyItems: "center", background: RED_D, padding: "1.2cqw 5cqw", fontSize: "2.8cqw", fontWeight: 700, textAlign: "center" }}>
+        <div style={{ position: "relative", display: "grid", gap: "0.5cqw", justifyItems: "center", background: RED_D, padding: `${shopInstagram ? 1 : 1.2}cqw 5cqw`, fontSize: "2.8cqw", fontWeight: 700, textAlign: "center" }}>
           {INSTAGRAM && <div style={{ display: "flex", alignItems: "center", gap: "1.6cqw" }}><CameraIcon size="3.6cqw" /><span>Follow us on Instagram <b style={{ fontWeight: 800 }}>{INSTAGRAM.handle}</b></span></div>}
-          {shopInstagram && <div style={{ display: "flex", alignItems: "center", gap: "1.6cqw" }}><CameraIcon size="3.6cqw" /><span>{shopName} on Instagram <b style={{ fontWeight: 800, color: "#FFE08A" }}>@{shopInstagram}</b></span></div>}
+          {shopInstagram && <div style={{ display: "flex", alignItems: "center", gap: "1.6cqw" }}><CameraIcon size="3.6cqw" /><span>{shopName.length > 20 ? "Our shop" : shopName} on Instagram <b style={{ fontWeight: 800, color: "#FFE08A" }}>@{shopInstagram}</b></span></div>}
         </div>
       )}
 
       {/* footer */}
-      <div style={{ position: "relative", background: CREAM, color: INK, padding: "2.2cqw 6cqw", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "2cqw" }}>
+      <div style={{ position: "relative", background: CREAM, color: INK, padding: `${shopInstagram ? 1.6 : 2.2}cqw 6cqw`, display: "flex", alignItems: "center", justifyContent: "space-between", gap: "2cqw" }}>
         {/* A long address (a shop with no short link) wraps onto a second line instead of running into "by Paytoken". */}
         <div style={{ flex: "1 1 auto", minWidth: 0, fontSize: shortUrl.length > 60 ? "1.9cqw" : shortUrl.length > 34 ? "2.15cqw" : "2.5cqw", fontWeight: 600, lineHeight: 1.25, overflowWrap: "anywhere" }}>{shortUrl ? <>Can&apos;t scan? <b>{shortUrl}</b></> : null}</div>
         <div style={{ flex: "none", display: "flex", alignItems: "center", gap: "1cqw", fontWeight: 800, fontSize: "3cqw", whiteSpace: "nowrap" }}>
