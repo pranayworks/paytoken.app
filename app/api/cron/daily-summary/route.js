@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { sendBackup } from "@/lib/backup";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { safeEqual } from "@/lib/secure";
 import { summaryParts } from "@/lib/summary";
@@ -15,6 +16,9 @@ export async function GET(req) {
   const secret = process.env.CRON_SECRET;
   const given = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
   if (!secret || !safeEqual(given, secret)) return NextResponse.json({ error: "Not allowed" }, { status: 401 });
+  // 🗄️ Nightly backup of all shop data, emailed to the team, whatever happens below.
+  let backup = null;
+  try { const b = await sendBackup(supabaseAdmin()); backup = { ok: b.ok, error: b.error, bytes: b.bytes }; } catch (e) { backup = { ok: false, error: String(e?.message || e) }; }
 
   const day = indiaToday();
   const db = supabaseAdmin();
@@ -42,5 +46,5 @@ export async function GET(req) {
       console.error("daily summary failed", r.shop_id, out.status, out.error);
     }
   }
-  return NextResponse.json(result);
+  return NextResponse.json({ ...result, backup });
 }

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { sendMorning } from "@/lib/morning";
 import { selectCompat, writeCompat, missingColumn } from "@/lib/dbCompat";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { safeEqual } from "@/lib/secure";
@@ -28,6 +29,9 @@ export async function GET(req) {
   const secret = process.env.CRON_SECRET;
   const given = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
   if (!secret || !safeEqual(given, secret)) return NextResponse.json({ error: "Not allowed" }, { status: 401 });
+  // ☀️ The team's morning report goes out first (8:00 am India), whatever happens below.
+  let morning = null;
+  try { morning = await sendMorning(supabaseAdmin()); } catch (e) { morning = { ok: false, error: String(e?.message || e) }; }
 
   const db = supabaseAdmin();
   const today = indiaToday();
@@ -147,7 +151,7 @@ export async function GET(req) {
       result.gateways.down = gws.filter((g) => g.status === "down").length;
     }
   } catch { /* the check is a bonus */ }
-  return NextResponse.json(result);
+  return NextResponse.json({ ...result, morning });
 }
 
 const STAGES = ["due", "ended", "paused"];

@@ -26,12 +26,14 @@ class Query {
   gte(k, v) { this.filters.push((r) => r[k] >= v); return this; }
   gt(k, v) { this.filters.push((r) => r[k] > v); return this; }
   lt(k, v) { this.filters.push((r) => r[k] < v); return this; }
+  lte(k, v) { this.filters.push((r) => r[k] <= v); return this; }
+  range(a, b) { this.from0 = a; this.lim = b - a + 1; return this; }
   in(k, vs) { this.filters.push((r) => vs.includes(r[k])); return this; }
   order() { return this; }
   limit(n) { this.lim = n; return this; }
   maybeSingle() { this.single1 = "maybe"; return this; }
   single() { this.single1 = "one"; return this; }
-  rows() { return db[this.table].filter((r) => this.filters.every((f) => f(r))); }
+  rows() { return (db[this.table] ||= []).filter((r) => this.filters.every((f) => f(r))); }
   // Returns only the requested columns, like the real database does.
   shape(r) {
     let out = { ...r };
@@ -84,6 +86,7 @@ class Query {
     }
     let rows = this.rows();
     if (this.opts.count) return { count: rows.length, data: this.opts.head ? null : rows, error: null };
+    if (this.from0) rows = rows.slice(this.from0);
     if (this.lim) rows = rows.slice(0, this.lim);
     if (this.single1) return { data: rows[0] ? this.shape(rows[0]) : null, error: this.single1 === "one" && !rows[0] ? { message: "no rows" } : null };
     return { data: rows.map((r) => this.shape(r)), error: null };
