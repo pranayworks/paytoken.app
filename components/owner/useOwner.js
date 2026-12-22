@@ -9,12 +9,18 @@ export function useOwner() {
   const [user, setUser] = useState(null);
   useEffect(() => {
     const sb = supabaseBrowser();
-    sb.auth.getUser().then(({ data }) => {
-      if (data.user) setUser(data.user);
-      else router.replace("/login");
+    // If the login has really ended, sign in again and come straight back to this page.
+    const toLogin = () => router.replace(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+    sb.auth.getSession().then(async ({ data: s }) => {
+      if (!s.session) return toLogin();
+      const { data, error } = await sb.auth.getUser();
+      if (data.user) return setUser(data.user);
+      // No internet right now: keep the saved login and carry on instead of signing out.
+      if (error && !/jwt|token|session|invalid|expired|not found|401|403/i.test(`${error.message} ${error.status}`)) return setUser(s.session.user);
+      toLogin();
     });
-    const { data: sub } = sb.auth.onAuthStateChange((_e, session) => {
-      if (!session) router.replace("/login");
+    const { data: sub } = sb.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT" && !session) toLogin();
     });
     return () => sub.subscription.unsubscribe();
   }, [router]);
