@@ -44,6 +44,18 @@ export async function GET() {
     page("/", "Paytoken"),
     page("/pricing", "₹"),
     page("/login", "Sign in"),
+    // Every website page.
+    page("/features", "Everything your counter needs"),
+    page("/why-paytoken", "Why Paytoken"),
+    page("/roadmap", "Roadmap"),
+    page("/about", "About Paytoken"),
+    page("/contact", "Contact us"),
+    page("/refer", "Refer"),
+    page("/privacy", "Privacy policy"),
+    page("/terms", "Terms of service"),
+    page("/refund-policy", "refund"),
+    page("/shop-agreement", "Shop service agreement"),
+    page("/sitemap.xml", "<urlset"),
     page(DEMO_PATH),
     // A shop's menu loads with items (the demo shop).
     check("demo menu API", async () => {
