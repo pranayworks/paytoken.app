@@ -39,3 +39,5 @@ export const refundCashfreeOrder = async (id, opts, creds) => {
   if (globalThis.cashfreeRefundFail) throw new CashfreeError("Insufficient balance for refund", 400, "cashfree");
   globalThis.cashfreeRefunds.push({ id, ...opts, creds: creds || null }); return { status: "PENDING", ref: "cfr_1" };
 };
+globalThis.cashfreeRefundState ||= {};
+export const getCashfreeRefund = async (orderId, refundId) => ({ status: globalThis.cashfreeRefundState[refundId] || "PENDING", note: "" });

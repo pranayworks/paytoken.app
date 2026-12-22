@@ -1,9 +1,10 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { shopUser } from "@/lib/accounts";
 import { isUuid } from "@/lib/format";
 import { cashfreeRefundFor } from "@/lib/shopGateway";
 import { missingColumn } from "@/lib/dbCompat";
+import { refundAlert } from "@/lib/refundAlert";
 
 export const dynamic = "force-dynamic";
 const fail = (error, status = 400, code = "") => NextResponse.json({ error, ...(code ? { code } : {}) }, { status });
@@ -53,14 +54,14 @@ export async function POST(req, { params }) {
 
   // How the money goes back.
   let how;
-  let refundRef = "", refundStatus = "";
+  let refundRef = "", refundStatus = "", refundId = "";
   if (o.payment_mode === "cashfree") {
     if (b.cashBack === true) how = "cash";
     else {
       try {
         const rid = `PT${o.id.replace(/-/g, "").slice(0, 16)}${(Array.isArray(o.refunds) ? o.refunds.length : 0) + 1}`;
         const r = await cashfreeRefundFor(db, shopId, o.id, { amount, refundId: rid, note: `${back.map((x) => x.name).join(", ")} not available` });
-        how = "online"; refundRef = r.ref || rid; refundStatus = r.status;
+        how = "online"; refundRef = r.ref || ""; refundStatus = r.status; refundId = rid;
       } catch (e) {
         return NextResponse.json({ error: `Cashfree couldn't refund ₹${amount} right now (${String(e.message || "").slice(0, 80)}). You can give ₹${amount} back in cash instead.`, code: "refundFailed", amount }, { status: 502 });
       }
@@ -69,20 +70,29 @@ export async function POST(req, { params }) {
   else if (o.payment_mode === "cash" || o.payment_mode === "table") how = o.cash_received_at ? "cash" : "unpaid";
   else how = "cash"; // any other way the customer paid: hand it back at the counter
 
-  const entry = { at: new Date().toISOString(), by: me.user.email?.endsWith("@staff.paytoken.app") ? `📱 ${me.user.email.split("@")[0]}` : me.user.email || "", role: me.role, items: back, amount, how, ref: refundRef, status: refundStatus };
+  const entry = { at: new Date().toISOString(), by: me.user.email?.endsWith("@staff.paytoken.app") ? `📱 ${me.user.email.split("@")[0]}` : me.user.email || "", role: me.role, items: back, amount, how, id: refundId, ref: refundRef, status: refundStatus };
   const patch = {
-    items, amount: o.amount - amount, refunded_amount: (o.refunded_amount || 0) + amount,
+    // Everything refunded: the order is cancelled (reports skip it) and keeps its total, since a total can't be ₹0.
+    items, amount: allGone ? o.amount : o.amount - amount, refunded_amount: (o.refunded_amount || 0) + amount,
     refunds: [...(Array.isArray(o.refunds) ? o.refunds : []), entry],
     ...(allGone ? { status: "cancelled" } : {}),
   };
   const { error: upErr } = await db.from("orders").update(patch).eq("id", o.id).eq("status", "paid");
   if (upErr) {
+    console.error("refund save failed", upErr);
     // The money already went back online: say so plainly, so nobody refunds twice.
     return fail(how === "online" ? `₹${amount} was refunded to the customer, but the order couldn't be updated. Don't refund again; tell Paytoken.` : "Couldn't save. Please try again.", 500);
   }
+  // It ran out: take it off the menu too, so the next customer can't order it (on by default).
+  if (b.soldOut !== false) {
+    const ids = [...new Set([...picked.keys()].map((i) => items[i].item_id).filter(Boolean))];
+    if (ids.length) await db.from("menu_items").update({ available: false }).eq("shop_id", shopId).in("id", ids);
+  }
+  // The owner hears about every refund someone else does (cash going back is where money can go missing).
+  if (me.role !== "owner") after(() => refundAlert(db, me.shop, o, entry).catch(() => {}));
   const say = how === "online" ? `₹${amount} is going back to the customer's UPI / card (reaches in 3–5 working days).`
     : how === "cash" ? `Give ₹${amount} back to the customer in cash.`
-    : how === "unpaid" ? `Customer now pays ₹${o.amount - amount}${allGone ? " (nothing: order cancelled)" : ""}.`
+    : how === "unpaid" ? (allGone ? `Token #${o.token} cancelled. The customer pays nothing.` : `Customer now pays ₹${o.amount - amount}.`)
     : `Test order: ₹${amount} taken off.`;
-  return NextResponse.json({ ok: true, how, amount, left: o.amount - amount, cancelled: allGone, message: say });
+  return NextResponse.json({ ok: true, how, amount, left: allGone ? 0 : o.amount - amount, cancelled: allGone, message: say });
 }

@@ -16,7 +16,8 @@ export default function KotTicket({ order, shopId, onPrint, onDone }) {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [finish, setFinish] = useState(null); // null = closed; else { [itemIndex]: qty ran out }
-  const [cashOffer, setCashOffer] = useState(0); // Cashfree couldn't refund: offer "gave cash back"
+  const [cashOffer, setCashOffer] = useState(0);
+  const [soldOut, setSoldOut] = useState(true); // also take the item off the menu // Cashfree couldn't refund: offer "gave cash back"
   const canRefund = order.status === "paid" && order.items.some((i) => i.qty > 0);
   const ready = !!order.ready_at;
   const cash = order.payment_mode === "cash";
@@ -52,7 +53,7 @@ export default function KotTicket({ order, shopId, onPrint, onDone }) {
     const { data } = await supabaseBrowser().auth.getSession();
     const r = await fetch(`/api/shops/${shopId}/orders/${order.id}/refund`, {
       method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session?.access_token || ""}` },
-      body: JSON.stringify({ lines, cashBack }),
+      body: JSON.stringify({ lines, cashBack, soldOut }),
     }).catch(() => null);
     const j = r ? await r.json().catch(() => ({})) : { error: tr("No internet. Please try again.") };
     setBusy(false);
@@ -107,6 +108,7 @@ export default function KotTicket({ order, shopId, onPrint, onDone }) {
           <p className="muted" style={{ margin: 0, fontSize: 13 }}>
             {order.payment_mode === "cashfree" ? tr("Money goes back to the customer's UPI / card by itself.") : cash && !cashDue ? tr("You'll give this back in cash.") : cashDue || onTab ? tr("The customer will pay less.") : ""}
           </p>
+          <label className="row" style={{ gap: 6, fontSize: 14 }}><input type="checkbox" checked={soldOut} onChange={(e) => setSoldOut(e.target.checked)} style={{ width: 20, minHeight: 20 }} /> {tr("Also mark it sold out on the menu")}</label>
           <div className="row" style={{ gap: 8 }}>
             <button type="button" className="btn-soft" onClick={() => { setFinish(null); setCashOffer(0); }}>{tr("Cancel")}</button>
             <button type="button" className="btn-red" disabled={busy || refundTotal <= 0} onClick={() => sendRefund(false)}>{tr("Refund {amt}", { amt: rupees(refundTotal) })}</button>

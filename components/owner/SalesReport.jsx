@@ -5,6 +5,7 @@ import { hasFeature } from "@/lib/features";
 import Locked from "@/components/owner/Locked";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import { indiaToday, rupees } from "@/lib/format";
+import RefundsDay from "@/components/owner/RefundsDay";
 import { summaryText } from "@/lib/summary";
 
 const change = (now, before) => {
@@ -95,6 +96,7 @@ export default function SalesReport({ shop }) {
               : <p className="muted" style={{ margin: 0 }}>No orders on this day.</p>}
           </div>
           </>) : <Locked shop={shop} feature="insights" />}
+          <RefundsDay shop={shop} day={day} />
           {r.complaints.length > 0 && (
             <div className="card">
               <h3 style={{ marginBottom: 8 }}>What customers didn&apos;t like</h3>

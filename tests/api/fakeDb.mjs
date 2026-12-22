@@ -81,6 +81,8 @@ class Query {
     }
     if (this.op === "update") {
       const hit = this.rows();
+      // Same rule as the real database: an order's total is always more than ₹0.
+      if (this.table === "orders" && "amount" in (this.patch || {}) && !(this.patch.amount > 0) && hit.length) return { data: null, error: { code: "23514", message: "orders_amount_check" } };
       for (const r of hit) Object.assign(r, this.patch);
       return { data: hit.map((r) => this.shape(r)), error: null };
     }

@@ -47,7 +47,8 @@ test("everything ran out → whole amount back and the order is cancelled", asyn
   assert.equal(r.status, 200);
   assert.equal(globalThis.cashfreeRefunds[0].amount, 70);
   assert.equal(o().status, "cancelled");
-  assert.equal(o().amount, 0);
+  assert.equal(o().refunded_amount, 70);
+  assert.ok(o().amount > 0, "the database never allows a ₹0 total");
 });
 
 test("Cashfree refuses → nothing changes; staff can record that they gave cash back", async () => {
@@ -81,4 +82,36 @@ test("who can: kitchen and strangers can't; nothing picked, or already handed ov
   o().status = "handed_over";
   assert.equal((await call({ lines: [{ i: 0, qty: 1 }] }, "owner-t")).status, 400);
   assert.equal(globalThis.cashfreeRefunds.length, 0);
+});
+
+test("ran out → also taken off the menu (unless unticked); the owner gets an email when staff refund", async () => {
+  db.menu_items.push({ id: "a", shop_id: SHOP, name: "Samosa", available: true }, { id: "b", shop_id: SHOP, name: "Tea", available: true });
+  await call({ lines: [{ i: 0, qty: 1 }] });
+  assert.equal(db.menu_items.find((m) => m.id === "a").available, false);
+  await call({ lines: [{ i: 1, qty: 1 }], soldOut: false });
+  assert.equal(db.menu_items.find((m) => m.id === "b").available, true);
+  assert.ok(o().refunds[0].id.startsWith("PT"), "refund id saved so it can be checked later");
+});
+
+test("refund check: asks Cashfree, saves 'reached', and lists ones not reached after a day", async () => {
+  const { checkRefunds } = await import("../../lib/refundCheck.js");
+  await call({ lines: [{ i: 0, qty: 1 }] });
+  o().created_at = new Date().toISOString();
+  o().refunds[0].at = new Date(Date.now() - 30 * 3600000).toISOString(); // a day and more ago
+  const { supabaseAdmin } = await import("@/lib/supabaseAdmin");
+  let r = await checkRefunds(supabaseAdmin());
+  assert.equal(r.stuck.length, 1, "still pending after a day");
+  globalThis.cashfreeRefundState[o().refunds[0].id] = "SUCCESS";
+  r = await checkRefunds(supabaseAdmin());
+  assert.equal(r.stuck.length, 0);
+  assert.equal(o().refunds[0].status, "SUCCESS");
+});
+
+test("a one-item order that's not paid yet: refunding it cancels it (no ₹0 total)", async () => {
+  Object.assign(o(), { payment_mode: "cash", cash_received_at: null, amount: 15, items: [{ item_id: "a", name: "Samosa", qty: 1, price: 15, notes: [] }] });
+  const r = await call({ lines: [{ i: 0, qty: 1 }] });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.cancelled, true);
+  assert.equal(o().status, "cancelled");
+  assert.equal(o().amount, 15);
 });
