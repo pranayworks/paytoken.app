@@ -1,10 +1,11 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import { BUSINESS_TYPES } from "@/lib/businessTypes";
 import MenuRow from "@/components/owner/MenuRow";
 import DietQuickMark from "@/components/owner/DietQuickMark";
 import MenuFilters from "@/components/owner/MenuFilters";
+import CategoryPick from "@/components/owner/CategoryPick";
 import { hasFeature } from "@/lib/features";
 import { useTr } from "@/components/owner/OwnerShell";
 
@@ -14,6 +15,16 @@ export default function MenuEditor({ shop, onShopChange }) {
   const [form, setForm] = useState({ name: "", category: "Tea", price: "", diet: "" });
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(""); // "" | "saving" | "ok"
+  const [q, setQ] = useState("");
+  // Categories already on the menu, for the dropdown when adding or editing an item.
+  const cats = useMemo(() => [...new Set((items || []).map((i) => (i.category || "").trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b)), [items]);
+  const shown = useMemo(() => {
+    const k = q.trim().toLowerCase();
+    return k ? (items || []).filter((i) => `${i.name} ${i.category} ${i.price}`.toLowerCase().includes(k)) : items || [];
+  }, [items, q]);
+  const count = (f) => (items || []).filter(f).length;
+  // Start the "Add item" category on one the menu already has.
+  useEffect(() => { if (cats.length && !cats.includes(form.category) && form.category === "Tea") setForm((f) => ({ ...f, category: cats[0] })); }, [cats]); // eslint-disable-line react-hooks/exhaustive-deps
   const sb = supabaseBrowser();
 
   const load = useCallback(async () => {
@@ -63,8 +74,22 @@ export default function MenuEditor({ shop, onShopChange }) {
       {items?.length > 0 && <DietQuickMark items={items} onSaved={load} />}
       {items?.length > 0 && shop.role !== "kitchen" && <MenuFilters shop={shop} items={items} onShopChange={onShopChange} onItemsChange={load} />}
       {items?.length > 0 && (
+        <div className="card" style={{ display: "grid", gap: 10 }}>
+          <div className="row" style={{ gap: 8, flexWrap: "wrap", fontSize: 14 }}>
+            <span className="menu-count"><b>{items.length}</b> {tr("items")}</span>
+            <span className="menu-count">✓ <b>{count((i) => i.available)}</b> {tr("available")}</span>
+            <span className="menu-count">🚫 <b>{count((i) => !i.available)}</b> {tr("sold out")}</span>
+            <span className="menu-count">🏪 <b>{count((i) => i.counter_only)}</b> {tr("counter only")}</span>
+            <span className="menu-count">📂 <b>{cats.length}</b> {tr("categories")}</span>
+          </div>
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("🔍 Search menu (name, category or price)")} aria-label={tr("Search menu")} style={{ width: "100%" }} />
+          {q.trim() && <div className="muted" style={{ fontSize: 13 }}>{tr("{n} of {total} items", { n: shown.length, total: items.length })}</div>}
+        </div>
+      )}
+      {items?.length > 0 && shown.length === 0 && <p className="muted" style={{ margin: 0 }}>{tr("No items match \"{q}\".", { q: q.trim() })}</p>}
+      {shown.length > 0 && (
         <div className="card" style={{ padding: 0 }}>
-          {items.map((it) => <MenuRow key={it.id} item={it} shopId={shop.id} onChanged={load} stock={hasFeature(shop, "stock")} onSave={(patch) => run(sb.from("menu_items").update(patch).eq("id", it.id))}
+          {shown.map((it) => <MenuRow key={it.id} item={it} cats={cats} shopId={shop.id} onChanged={load} stock={hasFeature(shop, "stock")} onSave={(patch) => run(sb.from("menu_items").update(patch).eq("id", it.id))}
             onDelete={() => run(sb.from("menu_items").delete().eq("id", it.id))} />)}
         </div>
       )}
@@ -78,7 +103,7 @@ export default function MenuEditor({ shop, onShopChange }) {
       )}
       <form onSubmit={add} className="card row">
         <input placeholder={tr("Item name")} required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} style={{ flex: "2 1 180px" }} />
-        <input placeholder={tr("Category")} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} style={{ flex: "1 1 120px" }} />
+        <CategoryPick key={cats.join("|")} cats={cats} value={form.category} onChange={(v) => setForm({ ...form, category: v })} style={{ flex: "1 1 140px" }} />
         <input placeholder={tr("Price ₹")} inputMode="numeric" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} style={{ flex: "1 1 90px" }} />
         <select value={form.diet} onChange={(e) => setForm({ ...form, diet: e.target.value })} aria-label="Veg or non-veg" style={{ flex: "1 1 110px" }}>
           <option value="">{tr("Veg / non-veg?")}</option><option value="veg">{tr("Veg")}</option><option value="nonveg">{tr("Non-veg")}</option><option value="egg">{tr("Egg")}</option>

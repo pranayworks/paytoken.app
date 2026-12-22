@@ -3,11 +3,12 @@ import { useState } from "react";
 import DietMark from "@/components/customer/DietMark";
 import MenuPhoto from "@/components/owner/MenuPhoto";
 import { useTr } from "@/components/owner/OwnerShell";
+import CategoryPick from "@/components/owner/CategoryPick";
 
 const DIETS = [["", "Not set"], ["veg", "Veg"], ["nonveg", "Non-veg"], ["egg", "Egg"]];
 
 // One menu item in the shop's menu editor, with an Edit mode for name, category and price.
-export default function MenuRow({ item, shopId, stock = false, onSave, onDelete, onChanged }) {
+export default function MenuRow({ item, cats = [], shopId, stock = false, onSave, onDelete, onChanged }) {
   const tr = useTr();
   const [editing, setEditing] = useState(false);
   const blank = () => ({ name: item.name, category: item.category, price: String(item.price), diet: item.diet || "", description: item.description || "", spice: !!item.spice, stock: item.stock ?? "" });
@@ -38,7 +39,7 @@ export default function MenuRow({ item, shopId, stock = false, onSave, onDelete,
           <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required maxLength={80} style={{ width: "100%" }} autoFocus />
         </label>
         <label style={{ flex: "1 1 120px", fontSize: 13 }}>{tr("Category")}
-          <input value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} maxLength={40} style={{ width: "100%" }} />
+          <CategoryPick cats={cats} value={form.category} onChange={(v) => setForm({ ...form, category: v })} style={{ width: "100%" }} />
         </label>
         <label style={{ flex: "0 1 100px", fontSize: 13 }}>{tr("Price ₹")}
           <input value={form.price} inputMode="numeric" onChange={(e) => setForm({ ...form, price: e.target.value.replace(/\D/g, "") })} style={{ width: "100%" }} />

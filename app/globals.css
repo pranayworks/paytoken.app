@@ -910,3 +910,6 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .geo-msg { margin: 0; font-size: 14px; color: #065f46; }
 .geo-help { margin: 0; font-size: 12.5px; }
 .shop-legal .shop-ig { margin-top: 6px; padding: 8px 14px; border-radius: 999px; background: linear-gradient(90deg, #feda75, #d62976, #962fbf); color: #fff !important; font-weight: 800; text-decoration: none; font-size: 14px; }
+
+/* Owner menu: item counts */
+.menu-count { background: var(--soft); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; white-space: nowrap; }
