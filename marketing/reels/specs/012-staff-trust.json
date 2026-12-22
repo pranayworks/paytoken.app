@@ -1,0 +1,19 @@
+{
+  "id": "012-staff-trust",
+  "title": "Before vs after: staff no longer has to remember orders; every paid order is on the screen",
+  "scenes": [
+    { "type": "hook", "emoji": "😵", "main": "Before:\nఅన్నీ గుర్తుపెట్టుకో!", "sub": "Rush లో staff తల తిరుగుతుంది",
+      "lines": [["2 tea", "paid?"], ["1 coffee", "paid?"], ["3 samosa", "paid?"]], "stamp": "మర్చిపోయా!",
+      "voice": "అన్నా! Rush లో staff అన్ని orders గుర్తుపెట్టుకోవాలా? ఒకటి మర్చిపోతే గొడవ!" },
+    { "type": "card", "image": "kot-ticket.png", "main": "After: ప్రతి paid order\nscreen మీద ✓", "sub": "ఎవరూ గుర్తుపెట్టుకోనక్కర్లేదు",
+      "voice": "Paytoken తో, ప్రతి paid order counter screen మీద కనిపిస్తుంది." },
+    { "type": "phone", "screen": "token-te.png", "main": "Token # చూసి ఇవ్వండి", "sub": "UPI paid ✓", "sfx": "ding",
+      "voice": "Customer token number చూపిస్తే, match చేసి ఇస్తే చాలు." },
+    { "type": "phone", "screen": "report-phone.png", "main": "రోజు చివర లెక్క ready", "sub": "Orders + money అన్నీ phone లో",
+      "voice": "రోజు చివర ఎన్ని orders, ఎంత money, అన్నీ report లో. Doubt లేదు!" },
+    { "type": "cta", "main": "Staff తో shop నడిపే\nఅన్న కి send చేయండి 👇", "pill": "FREE demo", "sub": "Hyderabad shops కోసం",
+      "voice": "Staff తో shop నడిపే అన్న కి ఈ video send చేయండి!" }
+  ],
+  "caption": "Rush లో staff అన్ని orders గుర్తుపెట్టుకోవాలా? 😵\nPaytoken: ప్రతి paid order counter screen మీద → token చూసి ఇవ్వండి → రోజు చివర report ready.\n\nమీ shop లో ఎంత మంది staff పని చేస్తారు? Comment చేయండి 👇\nStaff తో shop నడిపే అన్న కి share చేయండి 🙏\nFree demo కోసం WhatsApp: 80749 35169",
+  "hashtags": "#Paytoken #TeaStall #ChaiShop #Hyderabad #SmallBusiness #ShopOwner #QROrdering #UPI #TeluguReels #Telangana #TiffinCentre"
+}
