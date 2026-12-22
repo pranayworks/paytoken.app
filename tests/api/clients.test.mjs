@@ -106,6 +106,7 @@ test("pausing a client stops QR orders and the menu shows 'paused'; resuming bri
 test("editing: short link rules, payment mode and the shop's share are checked", async () => {
   await newClient();
   const id = db.shops[0].id;
+  db.shops[0].slug = null; // an old shop made before short links: one can still be added once
   assert.equal((await call("POST", { action: "update", shopId: id, slug: "admin" })).status, 400, "website page names are reserved");
   assert.equal((await call("POST", { action: "update", shopId: id, slug: "Bad Link!" })).status, 400);
   assert.equal((await call("POST", { action: "update", shopId: id, splitPercent: 0 })).status, 400);
@@ -249,4 +250,23 @@ test("Record payment also writes the payment to your Google Sheet (when the scri
     globalThis.fetch = realFetch;
     delete process.env.GOOGLE_SCRIPT_URL; delete process.env.GOOGLE_SCRIPT_SECRET;
   }
+});
+
+test("editing: shop name, area and the owner's login email can change; a set short link can't", async () => {
+  await newClient();
+  const s = db.shops[0];
+  if (!s.slug) s.slug = "first-link";
+  const r = await call("POST", { action: "update", shopId: s.id, shopName: "Nature Kitchen Tea", area: "Kukatpally" });
+  assert.equal(r.status, 200);
+  assert.equal(s.name, "Nature Kitchen Tea");
+  assert.equal(s.area, "Kukatpally");
+  assert.equal((await call("POST", { action: "update", shopId: s.id, shopName: "x" })).status, 400, "too short");
+  const old = s.slug;
+  const bad = await call("POST", { action: "update", shopId: s.id, slug: "new-link" });
+  assert.equal(bad.status, 400, "printed QRs use the short link");
+  assert.equal(s.slug, old);
+  const u = authUsers.find((x) => x.id === s.owner_id);
+  assert.equal((await call("POST", { action: "update", shopId: s.id, ownerEmail: "not-an-email" })).status, 400);
+  assert.equal((await call("POST", { action: "update", shopId: s.id, ownerEmail: "New.Owner@Example.com" })).status, 200);
+  assert.equal(u.email, "new.owner@example.com");
 });

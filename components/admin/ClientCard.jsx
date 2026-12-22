@@ -285,6 +285,7 @@ function EditPanel({ c, act, busy, close, plans, cashfreeEnv = "sandbox" }) {
   const live = cashfreeEnv === "production";
   const [f, setF] = useState({
     planKey: c.plan_key !== undefined ? (c.plan_key || planOf(c.plan_name, plans)?.key || "") : undefined, features: Array.isArray(c.features) ? c.features : undefined,
+    shopName: c.name || "", area: c.area || "", ownerEmail: c.owner_email || "",
     planName: c.plan_name, planAmount: String(c.plan_amount || ""), billingCycle: c.billing_cycle === "yearly" ? "yearly" : "monthly", paidUntil: c.paid_until || "", ownerPhone: c.owner_phone, ownerName: c.owner_name || "", note: c.admin_note,
     instagram: c.instagram ? `@${c.instagram}` : "",
     geo: { lat: c.geo_lat ?? null, lng: c.geo_lng ?? null, radius: c.geo_radius_m || 100, on: !!c.geo_guard },
@@ -294,17 +295,25 @@ function EditPanel({ c, act, busy, close, plans, cashfreeEnv = "sandbox" }) {
   const submit = async (e) => {
     e.preventDefault();
     if (f.paymentMode === "cashfree" && c.payment_mode !== "cashfree" && !confirm(live ? "Switch this shop to LIVE payments? Customers will pay real money." : "Switch this shop to Cashfree TEST payments? Only Cashfree test payments work, no real money.")) return;
-    const r = await act({ action: "update", ...f, planAmount: Number(f.planAmount || 0) }, () => `${c.name} saved. The owner sees the change when they reload their page.`);
+    const body = { action: "update", ...f, planAmount: Number(f.planAmount || 0) };
+    if (!c.owner_email || c.team_shop || f.ownerEmail === c.owner_email) delete body.ownerEmail;
+    if (c.slug) delete body.slug;
+    const r = await act(body, () => `${c.name} saved. The owner sees the change when they reload their page.`);
     if (r) close();
   };
   return (
     <form onSubmit={submit} className="ad-form ad-sub-panel">
+      <label>Shop name<input required minLength={2} maxLength={80} value={f.shopName} onChange={set("shopName")} /></label>
+      <label>Area<input maxLength={100} value={f.area} onChange={set("area")} placeholder="e.g. Ameerpet" /></label>
       <PlanPicker value={f} plans={plans} onChange={(v) => setF({ ...f, ...v })} />
       <label>Paid until<input type="date" value={f.paidUntil} onChange={set("paidUntil")} /></label>
       <label>Owner&apos;s name<input maxLength={80} value={f.ownerName} onChange={(e) => setF({ ...f, ownerName: e.target.value })} /></label>
+      {c.owner_email && !c.team_shop && <label>Owner&apos;s email (their login)<input type="email" required value={f.ownerEmail} onChange={set("ownerEmail")} autoCapitalize="none" spellCheck={false} /></label>}
       <label>Owner&apos;s WhatsApp<input inputMode="numeric" value={f.ownerPhone} onChange={(e) => setF({ ...f, ownerPhone: e.target.value.replace(/\D/g, "").slice(0, 10) })} /></label>
       <label>Type of shop<select value={f.businessType} onChange={set("businessType")}>{TYPE_KEYS.map((k) => <option key={k} value={k}>{BUSINESS_TYPES[k].label}</option>)}</select></label>
-      <label>Short link<input value={f.slug} onChange={(e) => setF({ ...f, slug: slugify(e.target.value) })} placeholder={`${slugify(c.name) || "ravi-tea"} (optional)`} /></label>
+      {c.slug
+        ? <label>Short link (fixed)<input value={c.slug} readOnly disabled title="It's inside the QR on printed posters, so it can't change." /><small className="ad-muted">Inside the printed QR, so it can&apos;t change.</small></label>
+        : <label>Short link<input value={f.slug} onChange={(e) => setF({ ...f, slug: slugify(e.target.value) })} placeholder={`${slugify(c.name) || "ravi-tea"} (optional)`} /></label>}
       <label>Payments<select value={f.paymentMode} onChange={set("paymentMode")}><option value="test">Test mode (no real money)</option><option value="cashfree">{live ? "Live (Cashfree)" : "Cashfree test (sandbox)"}</option></select></label>
       {(EASY_SPLIT || c.cf_vendor_id) && <label>Shop&apos;s share of each payment (%)<input inputMode="decimal" value={f.splitPercent} onChange={set("splitPercent")} /></label>}
       {!(EASY_SPLIT || c.cf_vendor_id) && f.paymentMode === "cashfree" && !c.team_shop && c.gateway?.status !== "ok" && (

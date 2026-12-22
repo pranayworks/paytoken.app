@@ -174,10 +174,29 @@ export async function POST(req) {
       if (b.ownerPhone !== undefined) { if (b.ownerPhone && !isPhone(b.ownerPhone)) return fail("Invalid phone"); patch.owner_phone = b.ownerPhone || ""; }
       if (b.note !== undefined) patch.admin_note = cleanText(b.note, 500);
       if (b.ownerName !== undefined) patch.owner_name = cleanText(b.ownerName, 80);
+      if (b.shopName !== undefined) { const n = cleanText(b.shopName, 80); if (n.length < 2) return fail("Shop name: at least 2 letters"); patch.name = n; }
+      if (b.area !== undefined) patch.area = cleanText(b.area, 100);
       if (b.instagram !== undefined) { const h = igHandle(b.instagram); if (String(b.instagram).trim() && !h) return fail("Instagram: type the shop's Instagram name, like @ravi.tea"); patch.instagram = h; }
       if (b.geo !== undefined) { const g = geoPatch(b.geo); if (g.error) return fail(g.error); Object.assign(patch, g.patch); }
       if (b.businessType !== undefined) { if (!TYPE_KEYS.includes(b.businessType)) return fail("Invalid type"); patch.business_type = b.businessType; }
+      let emailChanged = false;
+      // The owner's login email: changed on their account too (same password, they stay signed in).
+      if (b.ownerEmail !== undefined) {
+        const email = String(b.ownerEmail || "").trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 120) return fail("Owner's email doesn't look right");
+        const { data: u } = await db.auth.admin.getUserById(shop.owner_id);
+        if (u?.user && (u.user.email || "").toLowerCase() !== email) {
+          if (isTeamOwner(shop.owner_id)) return fail("This shop belongs to a Paytoken team login; its email can't be changed here.");
+          const { error: ee } = await db.auth.admin.updateUserById(shop.owner_id, { email, email_confirm: true });
+          if (ee) return fail(/already|registered|exists/i.test(ee.message || "") ? "That email is already used by another login. Use a different email." : "Couldn't change the owner's email. Try again.");
+          await log("Changed owner's email", `${u.user.email} → ${email}`);
+          emailChanged = true;
+        }
+      }
       // A blank short link means "leave it as it is" (shops made before short links have none; printed QRs need an existing one kept).
+      if (b.slug !== undefined && String(b.slug).trim() !== "" && b.slug !== shop.slug && shop.slug) {
+        return fail("The short link can't be changed: it's inside the QR on printed posters, and they would stop working.");
+      }
       if (b.slug !== undefined && String(b.slug).trim() !== "" && b.slug !== shop.slug) {
         const slug = String(b.slug).trim().toLowerCase();
         if (!validSlug(slug)) return fail("Short link: 3–40 small letters, numbers or dashes (like ravi-tea), and not a website page name. Or leave it blank.");
@@ -197,10 +216,10 @@ export async function POST(req) {
         patch.payment_mode = b.paymentMode;
       }
       if (b.splitPercent !== undefined) { const p = Number(b.splitPercent); if (!(p > 0 && p <= 100)) return fail("Shop's share must be between 0 and 100%"); patch.split_percent = Math.round(p * 100) / 100; }
-      if (!Object.keys(patch).length) return fail("Nothing to change");
+      if (!Object.keys(patch).length) return emailChanged ? NextResponse.json({ ok: true }) : fail("Nothing to change");
       const changed = Object.keys(patch).filter((k) => String(patch[k] ?? "") !== String(shop[k] ?? "") && !(k === "plan_key" && !patch.plan_key && !shop.plan_key));
       if (!changed.length) return NextResponse.json({ ok: true });
-      const LABEL = { billing_cycle: "billing", plan_name: "plan", plan_amount: "plan price", paid_until: "paid until", owner_phone: "phone", admin_note: "note", business_type: "shop type", slug: "short link", payment_mode: "payments", split_percent: "shop's share" };
+      const LABEL = { name: "shop name", area: "area", billing_cycle: "billing", plan_name: "plan", plan_amount: "plan price", paid_until: "paid until", owner_phone: "phone", admin_note: "note", business_type: "shop type", slug: "short link", payment_mode: "payments", split_percent: "shop's share" };
       const details = changed.filter((k) => k !== "plan_key").map((k) => (k === "admin_note" ? "note" : k === "features" ? `features: ${featureNames(shop.features)} → ${featureNames(patch.features)}` : `${LABEL[k]}: ${shop[k] ?? "—"} → ${patch[k] ?? "—"}`)).join("; ");
       return update(patch, {}, patch.payment_mode && patch.payment_mode !== shop.payment_mode ? "Changed payments mode" : "Edited", details);
     }
