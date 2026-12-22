@@ -3,7 +3,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { readInvite } from "@/lib/invite";
 import { logActivity } from "@/lib/activity";
 import { welcomeEmail } from "@/lib/welcomeEmail";
-import { scriptConfigured, scriptEmail } from "@/lib/googleScript";
+import { emailConfigured, scriptEmail } from "@/lib/googleScript";
 import { sendTeamEmail, teamEmail } from "@/lib/teamEmail";
 import { phoneOf } from "@/lib/staffLogin";
 
@@ -80,7 +80,7 @@ export async function POST(req, { params }) {
   // Welcome email to the owner (from your Gmail, through the Google Sheet's script) and a note to you.
   const { subject, html } = welcomeEmail({ name: inv.owner_name, shopName: shop.name, email: inv.email, site: site(), menuUrl: `${site()}/${shop.slug || `s/${shop.id}`}`, shopId: shop.id });
   let emailed = false;
-  if (scriptConfigured()) emailed = (await scriptEmail(inv.email, subject, html)).ok === true;
+  if (emailConfigured()) emailed = (await scriptEmail(inv.email, subject, html)).ok === true;
   await sendTeamEmail({ subject: `🎉 ${shop.name} is now signed in to Paytoken`, key: `joined-${inv.code}`, html: teamEmail({ title: `${shop.name} set their password`, tone: "ok", shopId: shop.id, lines: [`${inv.owner_name || "The owner"} (${inv.email}) has set their password and can now use Paytoken.`, emailed ? "Their welcome email was sent." : "No welcome email was sent (Google script not set up)."] }) });
   return NextResponse.json({ ok: true, email: inv.email, shopId: shop.id, emailed });
 }

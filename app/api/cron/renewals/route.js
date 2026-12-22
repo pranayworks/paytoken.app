@@ -13,7 +13,7 @@ import { recheck, isTeamOwner } from "@/lib/shopGateway";
 import { graceDays } from "@/lib/planPay";
 import { isDeletedShop } from "@/lib/deletedShop";
 import { teamEmail } from "@/lib/teamEmail";
-import { scriptConfigured, scriptEmail } from "@/lib/googleScript";
+import { scriptConfigured, emailConfigured, scriptEmail } from "@/lib/googleScript";
 import { planEmail } from "@/lib/ownerEmail";
 
 export const dynamic = "force-dynamic";
@@ -153,7 +153,7 @@ export async function GET(req) {
 const STAGES = ["due", "ended", "paused"];
 // Emails the owner one plan notice, unless that one (or a later one) was already sent for this plan end date.
 async function ownerNotice(db, shop, stage) {
-  if (!scriptConfigured() || !shop.owner_id) return false;
+  if (!emailConfigured() || !shop.owner_id) return false;
   if (shop.owner_notice_for === shop.paid_until && STAGES.indexOf(shop.owner_notice_stage) >= STAGES.indexOf(stage)) return false;
   const { data: u } = await db.auth.admin.getUserById(shop.owner_id);
   const to = u?.user?.email;

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { makeInvite } from "@/lib/invite";
 import { resetEmail } from "@/lib/welcomeEmail";
-import { scriptConfigured, scriptEmail } from "@/lib/googleScript";
+import { emailConfigured, scriptEmail } from "@/lib/googleScript";
 import { logActivity } from "@/lib/activity";
 import { isDeletedShop } from "@/lib/deletedShop";
 
@@ -40,7 +40,7 @@ export async function POST(req) {
     if ((recent || []).length >= 6 || (recent || []).some((r) => Date.now() - new Date(r.created_at).getTime() < 120000)) return SAME();
     const { link, short } = await makeInvite(db, { shopId: shop.id, email, ownerName: shop.owner_name || "", by: user.id, hours: 1 }).catch(() => ({}));
     let sent = false;
-    if (short && scriptConfigured()) {
+    if (short && emailConfigured()) {
       const { subject, html } = resetEmail({ name: shop.owner_name, shopName: shop.name, email, link });
       sent = (await scriptEmail(email, subject, html)).ok === true;
     }
