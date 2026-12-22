@@ -44,6 +44,16 @@ export default function KotTicket({ order, shopId, onPrint, onDone }) {
     setBusy(false);
     onDone();
   };
+  const noShow = async () => {
+    if (!window.confirm(tr("Customer didn't come for token #{t}? It will be cancelled (no cash was paid).", { t: order.token }))) return;
+    setBusy(true); setMsg("");
+    const { data } = await supabaseBrowser().auth.getSession();
+    const r = await fetch(`/api/shops/${shopId}/orders/${order.id}/no-show`, { method: "POST", headers: { Authorization: `Bearer ${data.session?.access_token || ""}` } }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    setBusy(false);
+    if (!r?.ok) setMsg(j.error || tr("Something went wrong."));
+    onDone();
+  };
   const cancel = () => {
     const why = onTab ? tr("It comes off the table's bill.") : tr("Only do this if the customer never came to pay.");
     if (window.confirm(tr("Cancel token #{t}? {why}", { t: order.token, why }))) rpc("cancel_cash_order");
@@ -87,6 +97,7 @@ export default function KotTicket({ order, shopId, onPrint, onDone }) {
         <div className="kot-cash" role="note">
           <strong>💵 {tr("CASH ORDER · collect {amt}", { amt: rupees(order.amount) })}</strong>
           <span>{tr("Customer pays at the counter. Hand over only after you take the cash.")}</span>
+          {order.paid_at && <small className="muted">{tr("Cancels by itself if nobody comes within 30 minutes.")}</small>}
         </div>
       )}
       {cash && !cashDue && <span className="okmsg" style={{ fontSize: 14 }}>✓ {tr("Cash {amt} received", { amt: rupees(order.amount) })}</span>}
@@ -128,7 +139,8 @@ export default function KotTicket({ order, shopId, onPrint, onDone }) {
         {onPrint && <button className="btn-soft" onClick={() => onPrint(order)} aria-label={`Print KOT for token ${order.token}`}>{tr("Print")}</button>}
         {!ready && <button className="btn-tur" disabled={busy} onClick={() => rpc("mark_ready")}>{tr("Ready")}</button>}
         {canRefund && !finish && <button className="btn-soft" disabled={busy} onClick={() => { setFinish({}); setMsg(""); }}>{tr("😔 Item finished?")}</button>}
-        {(cashDue || onTab) && <button className="btn-soft" disabled={busy} onClick={cancel} aria-label={`Cancel unpaid token ${order.token}`}>{tr("Cancel")}</button>}
+        {onTab && <button className="btn-soft" disabled={busy} onClick={cancel} aria-label={`Cancel unpaid token ${order.token}`}>{tr("Cancel")}</button>}
+        {cashDue && <button className="btn-soft" disabled={busy} onClick={noShow} aria-label={`Customer didn't come for token ${order.token}`}>🚶 {tr("Didn't come")}</button>}
         {cashDue ? (
           <button className="btn-cash kot-main" disabled={busy} onClick={() => rpc("mark_cash_received", tr("Cash received. You can hand it over now."))}>
             💵 {tr("Cash received {amt}", { amt: rupees(order.amount) })}

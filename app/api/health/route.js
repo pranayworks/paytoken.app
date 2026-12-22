@@ -1,6 +1,7 @@
 import { NextResponse, after } from "next/server";
 import { claim } from "@/lib/alerts";
 import { paymentWatch } from "@/lib/watch";
+import { counterSweep } from "@/lib/counterSweep";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { DEMO_PATH } from "@/lib/site";
 import { emailConfigured } from "@/lib/googleScript";
@@ -76,6 +77,8 @@ export async function GET() {
   if (!process.env.CRON_SECRET) warnings.push("Daily jobs (backup, morning report, renewals) can't run: add CRON_SECRET in Vercel.");
   // Payment watch: at most every 5 minutes, after this reply is sent.
   after(async () => { try { if (await claim(db, "payment-watch", 5)) await paymentWatch(db); } catch {} });
+  // Counter clean-up every 5 minutes: cash orders nobody came for, tokens nobody handed over, no cash count at closing.
+  after(async () => { try { if (await claim(db, "counter-sweep", 5)) await counterSweep(db); } catch {} });
 
   const failed = Object.entries(results).filter(([, v]) => !v.ok).map(([k, v]) => `${k}: ${v.error}`);
   const body = { ok: failed.length === 0, failed, warnings, ms: Date.now() - started, checks: results };

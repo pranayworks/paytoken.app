@@ -6,6 +6,7 @@ import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import { indiaToday, rupees } from "@/lib/format";
 import TokenMatch from "@/components/kot/TokenMatch";
 import FindPayment from "@/components/kot/FindPayment";
+import MakeNow from "@/components/kot/MakeNow";
 import KotTicket from "@/components/kot/KotTicket";
 import KotSlip from "@/components/kot/KotSlip";
 import NewOrderAlert from "@/components/kot/NewOrderAlert";
@@ -115,6 +116,7 @@ export default function KotBoard({ shop }) {
         <TokenMatch shopId={shop.id} onDone={load} />
         <FindPayment shopId={shop.id} onFound={load} />
         <SoldOutPanel shopId={shop.id} />
+        <MakeNow orders={pending.filter((o) => !o.ready_at)} />
         <div className="row" style={{ gap: 32, margin: "8px 0 18px" }}>
           {stats.map(([label, value]) => (
             <div key={label}><div style={{ fontSize: 30, fontWeight: 800 }}>{value}</div><div className="muted" style={{ fontSize: 14 }}>{label}</div></div>

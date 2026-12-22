@@ -35,6 +35,8 @@ export default function CashCount({ shop }) {
     if (error) return setErr(/cash_tally_save|function/.test(error.message || "") ? "Cash check needs the latest database update (027). Ask Paytoken to run it." : "Could not save. Please try again.");
     try { localStorage.setItem(`pt_float_${shop.id}`, String(Number(opening) || 0)); } catch {}
     setRes(data);
+    // Short (or ₹100+ over): the owner hears at once by email. Never holds up the counter.
+    supabaseBrowser().auth.getSession().then(({ data: sd }) => fetch(`/api/shops/${shop.id}/cash-alert`, { method: "POST", headers: { Authorization: `Bearer ${sd.session?.access_token || ""}` } })).catch(() => {});
   };
   const reset = () => { setRes(null); setCounts({}); setCoins(""); setTotal(""); setNote(""); setOpen(false); };
 

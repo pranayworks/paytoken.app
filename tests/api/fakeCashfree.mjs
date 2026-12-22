@@ -41,3 +41,5 @@ export const refundCashfreeOrder = async (id, opts, creds) => {
 };
 globalThis.cashfreeRefundState ||= {};
 export const getCashfreeRefund = async (orderId, refundId) => ({ status: globalThis.cashfreeRefundState[refundId] || "PENDING", note: "" });
+globalThis.cashfreeSettlements ||= [];
+export const getSettlements = async () => globalThis.cashfreeSettlements;

@@ -158,6 +158,10 @@ export async function POST(req) {
       .eq("status", "paid")
       .is("cash_received_at", null);
     if ((open || 0) >= 3) return fail("You already have cash orders waiting. Please pay for them at the counter first.", 429, "cashLimit");
+    // Didn't come for 2 cash orders this week: this phone pays by UPI for now (stops joke orders).
+    const { count: noShows, error: nsErr } = await db.from("orders").select("id", { count: "exact", head: true })
+      .eq("client_hash", client).eq("shop_id", shopId).eq("no_show", true).gte("created_at", new Date(Date.now() - 7 * 86400000).toISOString());
+    if (!nsErr && (noShows || 0) >= 2) return fail("You didn't come for your earlier cash orders. Please pay by UPI this time.", 429, "noShowBlock");
     const { data: cashOrder, error: cashErr } = await writeCompat((row) => db.from("orders").insert(row).select("id, access_code").single(),
       { shop_id: shopId, items, amount, payment_mode: "cash", client_hash: client, ...extra, ...rewardCols }, ["table_no", "pickup_at"]);
     if (cashErr) return fail("Could not create the order", 500, "failed");

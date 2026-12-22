@@ -993,3 +993,13 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .board-start { position: fixed; inset: auto 4vw 6vh 4vw; min-height: 70px; font-size: 22px; font-weight: 800; border-radius: 16px; border: 0; background: #CC1F3C; color: #fff; }
 .board footer { text-align: right; opacity: .45; font-size: 14px; }
 @keyframes boardFlash { 50% { transform: scale(1.08); } }
+
+/* KOT: rush-hour batch list */
+.make-now { display: grid; gap: 8px; margin: 0 0 14px; padding: 12px 14px; border-radius: 14px; background: #fff1e6; border: 2px solid #f97316; }
+.make-now-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.make-now-item { background: #fff; border-radius: 10px; padding: 6px 12px; font-size: 18px; box-shadow: 0 1px 0 rgba(0,0,0,.06); }
+.make-now-item strong { font-size: 24px; color: #c2410c; margin-right: 2px; }
+.make-now-item small { font-size: 13px; color: #6b4b2a; }
+@media (prefers-color-scheme: dark) { .make-now { background: #3a1f0a; border-color: #c2410c; } .make-now-item { background: #2a1606; color: #ffe2c6; } .make-now-item small { color: #f3c89a; } }
+.money-bank-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.money-bank-list li { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 10px; border-radius: 10px; background: var(--soft); font-size: 14px; }
