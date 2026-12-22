@@ -66,7 +66,8 @@ export async function GET(_req, { params }) {
   if (suspended) publicShop.accepting_orders = false;
   return NextResponse.json(
     { shop: publicShop, items, popular: popularItemIds(today || []), suggest, hours },
+    // Cached only 3 seconds, so the owner's changes (sold out, counter only, prices) show almost at once.
     // An empty menu (a shop still being set up) is never cached, so items show the moment they're added.
-    { headers: { "Cache-Control": items.length ? "public, max-age=0, s-maxage=15, stale-while-revalidate=15" : "no-store" } },
+    { headers: { "Cache-Control": items.length ? "public, max-age=0, s-maxage=3" : "no-store" } },
   );
 }

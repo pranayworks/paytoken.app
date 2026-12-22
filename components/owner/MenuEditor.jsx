@@ -13,6 +13,7 @@ export default function MenuEditor({ shop, onShopChange }) {
   const [items, setItems] = useState(null);
   const [form, setForm] = useState({ name: "", category: "Tea", price: "", diet: "" });
   const [error, setError] = useState("");
+  const [saved, setSaved] = useState(""); // "" | "saving" | "ok"
   const sb = supabaseBrowser();
 
   const load = useCallback(async () => {
@@ -22,10 +23,14 @@ export default function MenuEditor({ shop, onShopChange }) {
   useEffect(() => { load(); }, [load]);
 
   const run = async (promise) => {
+    setSaved("saving");
     const { error: err } = await promise;
     setError(err ? err.message : "");
-    load();
+    setSaved(err ? "" : "ok");
+    await load();
   };
+  // Every change already saves by itself; this button re-checks with the server and says so plainly.
+  const saveAll = async () => { setSaved("saving"); setError(""); await load(); setSaved("ok"); };
 
   const addStarter = () =>
     run(sb.from("menu_items").insert((BUSINESS_TYPES[shop.business_type] || BUSINESS_TYPES.tea).menu.map(([name, category, price, counterOnly], i) => ({
@@ -61,6 +66,14 @@ export default function MenuEditor({ shop, onShopChange }) {
         <div className="card" style={{ padding: 0 }}>
           {items.map((it) => <MenuRow key={it.id} item={it} shopId={shop.id} onChanged={load} stock={hasFeature(shop, "stock")} onSave={(patch) => run(sb.from("menu_items").update(patch).eq("id", it.id))}
             onDelete={() => run(sb.from("menu_items").delete().eq("id", it.id))} />)}
+        </div>
+      )}
+      {items?.length > 0 && (
+        <div className="row" style={{ justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+          <span className="muted" style={{ fontSize: 14 }} role="status">
+            {saved === "saving" ? tr("Saving…") : saved === "ok" ? tr("✓ All changes saved. Customers see them within a few seconds.") : tr("Changes save by themselves.")}
+          </span>
+          <button type="button" className="btn-ok" onClick={saveAll} disabled={saved === "saving"}>{tr("💾 Save menu")}</button>
         </div>
       )}
       <form onSubmit={add} className="card row">

@@ -62,6 +62,17 @@ export default function CustomerMenu({ params }) {
       .catch((e) => setError(e.message));
   }, [shopId]);
 
+  // Keep the menu fresh while the page is open: the owner may mark something sold out or counter only.
+  useEffect(() => {
+    const again = () => {
+      if (document.visibilityState !== "visible") return;
+      fetch(`/api/shops/${shopId}/menu`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => d && setData(d)).catch(() => {});
+    };
+    const t = setInterval(again, 20000);
+    document.addEventListener("visibilitychange", again);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", again); };
+  }, [shopId]);
+
   // Item names and categories in the customer's language (display only; orders keep the shop's names).
   const items = useMemo(() => (data?.items || []).map((i) => ({ ...i, en: i.name, enCat: i.category, name: tr(i.name), category: tr(i.category) })), [data, lang]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (data?.shop?.name) document.title = `${data.shop.name} · Order & pay · by Paytoken`; }, [data]);
