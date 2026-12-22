@@ -10,7 +10,7 @@ import { minutesPerOrder, estimateMinutes } from "@/lib/waitTime";
 export const dynamic = "force-dynamic";
 
 const COLUMNS =
-  "id, shop_id, day, token, items, amount, status, payment_mode, payment_ref, access_code, ready_at, paid_at, cash_received_at, feedback, table_no, pickup_at, session_id, shops(name, google_review_url, payment_mode)";
+  "id, shop_id, day, token, items, amount, status, payment_mode, payment_ref, access_code, ready_at, paid_at, cash_received_at, feedback, table_no, pickup_at, session_id, refunded_amount, refunds, shops(name, google_review_url, payment_mode)";
 
 // The customer's phone reads its own order with the secret code from its link.
 export async function GET(req, { params }) {
@@ -19,7 +19,7 @@ export async function GET(req, { params }) {
   if (!isUuid(orderId) || !code || code.length > 64) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   const db = supabaseAdmin();
-  const load = () => selectCompat((c) => db.from("orders").select(c).eq("id", orderId).maybeSingle(), COLUMNS, ["cash_received_at", "table_no", "pickup_at", "session_id"]);
+  const load = () => selectCompat((c) => db.from("orders").select(c).eq("id", orderId).maybeSingle(), COLUMNS, ["cash_received_at", "table_no", "pickup_at", "session_id", "refunded_amount", "refunds"]);
   let { data: order } = await load();
   if (!order || !safeEqual(order.access_code, code)) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
@@ -102,5 +102,7 @@ export async function GET(req, { params }) {
     dineIn: order.payment_mode === "table",
     tableBill: tableBill || null,
     pickupAt: order.pickup_at || null,
+    // Items that ran out after paying: what went back, and how (online = to their UPI, cash = at the counter, unpaid = pay less).
+    refund: order.refunded_amount > 0 ? { amount: order.refunded_amount, items: (order.refunds || []).flatMap((r) => r.items || []).map((x) => ({ name: x.name, qty: x.qty })), how: [...new Set((order.refunds || []).map((r) => r.how))] } : null,
   });
 }

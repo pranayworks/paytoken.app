@@ -13,7 +13,7 @@ export default function KotSlip({ order, shopName }) {
       {order.table_no && <div style={{ textAlign: "center", fontSize: 22, fontWeight: 700 }}>TABLE {order.table_no}</div>}
       {order.pickup_at && <div style={{ textAlign: "center", fontWeight: 700 }}>READY BY {slotLabel(order.pickup_at).toUpperCase()}</div>}
       <div style={{ borderTop: "1px dashed #000" }} />
-      {order.items.map((i, idx) => (
+      {order.items.filter((i) => i.qty > 0).map((i, idx) => (
         <div key={idx}>
           <div style={line}><span>{i.qty} x {i.name}</span><span>{rupees(i.qty * i.price)}</span></div>
           {i.notes?.length > 0 && <div style={{ fontWeight: 700 }}>  * {i.notes.join(", ")}</div>}

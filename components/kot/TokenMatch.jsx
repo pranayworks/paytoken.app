@@ -25,7 +25,7 @@ export default function TokenMatch({ shopId, onDone }) {
     if (!token) return;
     setBusy(true);
     const r = await handOver(shopId, token);
-    const summary = r.ok && r.items ? " " + r.items.map((i) => `${i.qty} × ${i.name}${i.notes?.length ? ` (${i.notes.join(", ")})` : ""}`).join(", ") : "";
+    const summary = r.ok && r.items ? " " + r.items.filter((i) => i.qty > 0).map((i) => `${i.qty} × ${i.name}${i.notes?.length ? ` (${i.notes.join(", ")})` : ""}`).join(", ") : "";
     setResult({ ...r, message: r.message + summary });
     setBusy(false);
     setValue("");

@@ -153,10 +153,16 @@ function TokenView({ orderId }) {
       )}
       {o.status === "paid" && o.ready && <div className="ready-box" role="alert">🔔 {t.readyNow}</div>}
       {o.status === "handed_over" && <p style={{ fontWeight: 700 }}>{t.collected}</p>}
-      {o.status === "cancelled" && <p className="err">{t.cancelled}</p>}
+      {o.status === "cancelled" && !o.refund && <p className="err">{t.cancelled}</p>}
+      {o.refund && (
+        <div className="refund-box" role="status">
+          <b>😔 {t.ranOut(o.refund.items.map((x) => `${x.qty} × ${tr(x.name)}`).join(", "))}</b>
+          <span>{o.refund.how.includes("online") ? t.refundOnline(rupees(o.refund.amount)) : o.refund.how.includes("cash") ? t.refundCash(rupees(o.refund.amount)) : o.refund.how.includes("unpaid") ? t.refundLess(rupees(o.refund.amount)) : t.refundOnline(rupees(o.refund.amount))}</span>
+        </div>
+      )}
 
       <ul style={{ listStyle: "none", padding: 0, textAlign: "left", marginTop: 16 }}>
-        {o.items.map((i, idx) => (
+        {o.items.filter((i) => i.qty > 0).map((i, idx) => (
           <li key={idx} className="row" style={{ justifyContent: "space-between", padding: "6px 0", borderBottom: "1px dashed var(--line)", flexWrap: "nowrap" }}>
             <span>
               {i.qty} × {tr(i.name)}

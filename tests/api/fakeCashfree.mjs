@@ -33,3 +33,9 @@ export const fromCashfreeOrderId = (id) => {
   return hex && `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 };
 export const verifyCashfreeSignature = (raw, ts, sig, secret) => sig === "valid-signature" || realVerify(raw, ts, sig, secret);
+// Refunds: tests read globalThis.cashfreeRefunds; globalThis.cashfreeRefundFail makes Cashfree refuse.
+globalThis.cashfreeRefunds = [];
+export const refundCashfreeOrder = async (id, opts, creds) => {
+  if (globalThis.cashfreeRefundFail) throw new CashfreeError("Insufficient balance for refund", 400, "cashfree");
+  globalThis.cashfreeRefunds.push({ id, ...opts, creds: creds || null }); return { status: "PENDING", ref: "cfr_1" };
+};

@@ -15,6 +15,9 @@ export default function KotTicket({ order, shopId, onPrint, onDone }) {
   const { lang } = useOwnerText();
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [finish, setFinish] = useState(null); // null = closed; else { [itemIndex]: qty ran out }
+  const [cashOffer, setCashOffer] = useState(0); // Cashfree couldn't refund: offer "gave cash back"
+  const canRefund = order.status === "paid" && order.items.some((i) => i.qty > 0);
   const ready = !!order.ready_at;
   const cash = order.payment_mode === "cash";
   const cashDue = cash && !order.cash_received_at;
@@ -37,6 +40,25 @@ export default function KotTicket({ order, shopId, onPrint, onDone }) {
   const cancel = () => {
     const why = onTab ? tr("It comes off the table's bill.") : tr("Only do this if the customer never came to pay.");
     if (window.confirm(tr("Cancel token #{t}? {why}", { t: order.token, why }))) rpc("cancel_cash_order");
+  };
+
+  const refundTotal = finish ? order.items.reduce((n, it, i) => n + (finish[i] || 0) * (Number(it.price) || 0), 0) : 0;
+  const sendRefund = async (cashBack = false) => {
+    const lines = Object.entries(finish || {}).filter(([, q]) => q > 0).map(([i, q]) => ({ i: Number(i), qty: q }));
+    if (!lines.length) return;
+    const what = lines.map((l) => `${l.qty} × ${order.items[l.i].name}`).join(", ");
+    if (!cashBack && !window.confirm(tr("Refund {what} on token #{t}?", { what, t: order.token }))) return;
+    setBusy(true); setMsg("");
+    const { data } = await supabaseBrowser().auth.getSession();
+    const r = await fetch(`/api/shops/${shopId}/orders/${order.id}/refund`, {
+      method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session?.access_token || ""}` },
+      body: JSON.stringify({ lines, cashBack }),
+    }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : { error: tr("No internet. Please try again.") };
+    setBusy(false);
+    if (r?.ok) { setMsg("✓ " + j.message); setFinish(null); setCashOffer(0); onDone(); return; }
+    setMsg(j.error || tr("Something went wrong."));
+    setCashOffer(j.code === "refundFailed" ? j.amount : 0);
   };
 
   const edge = cashDue ? "#f5b301" : ready ? "var(--ok)" : "var(--tur)";
@@ -64,16 +86,39 @@ export default function KotTicket({ order, shopId, onPrint, onDone }) {
       {ready && <span className="okmsg" style={{ fontSize: 14 }}>{tr("Ready · customer notified")}</span>}
       <ul style={{ margin: 0, paddingLeft: 20 }}>
         {order.items.map((i, idx) => (
-          <li key={idx}>
-            <strong>{i.qty}</strong> × {i.name}
+          <li key={idx} style={i.qty <= 0 ? { textDecoration: "line-through", opacity: 0.6 } : undefined}>
+            <strong>{i.qty > 0 ? i.qty : i.refunded}</strong> × {i.name}
+            {i.refunded > 0 && <span className="kot-refunded"> {tr("{n} refunded", { n: i.refunded })}</span>}
             {i.notes?.length > 0 && <div className="notes" style={{ fontSize: 15 }}>{i.notes.join(" · ")}</div>}
           </li>
         ))}
       </ul>
-      {msg && <p className={msg === tr("Cash received. You can hand it over now.") ? "okmsg" : "err"} style={{ margin: 0 }}>{translateServer(lang, msg)}</p>}
+      {finish && (
+        <div className="kot-finish">
+          <b>{tr("Which item ran out?")}</b>
+          {order.items.map((it, i) => it.qty > 0 && (
+            <div key={i} className="row kot-finish-row">
+              <span style={{ flex: 1 }}>{it.name} <span className="muted">₹{it.price}</span></span>
+              <button type="button" className="btn-soft" aria-label={`Less ${it.name}`} onClick={() => setFinish({ ...finish, [i]: Math.max(0, (finish[i] || 0) - 1) })}>−</button>
+              <b style={{ minWidth: 34, textAlign: "center" }}>{finish[i] || 0}/{it.qty}</b>
+              <button type="button" className="btn-soft" aria-label={`More ${it.name}`} onClick={() => setFinish({ ...finish, [i]: Math.min(it.qty, (finish[i] || 0) + 1) })}>+</button>
+            </div>
+          ))}
+          <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+            {order.payment_mode === "cashfree" ? tr("Money goes back to the customer's UPI / card by itself.") : cash && !cashDue ? tr("You'll give this back in cash.") : cashDue || onTab ? tr("The customer will pay less.") : ""}
+          </p>
+          <div className="row" style={{ gap: 8 }}>
+            <button type="button" className="btn-soft" onClick={() => { setFinish(null); setCashOffer(0); }}>{tr("Cancel")}</button>
+            <button type="button" className="btn-red" disabled={busy || refundTotal <= 0} onClick={() => sendRefund(false)}>{tr("Refund {amt}", { amt: rupees(refundTotal) })}</button>
+          </div>
+          {cashOffer > 0 && <button type="button" className="btn-cash" disabled={busy} onClick={() => sendRefund(true)}>💵 {tr("I gave {amt} back in cash", { amt: rupees(cashOffer) })}</button>}
+        </div>
+      )}
+      {msg && <p className={msg.startsWith("✓") || msg === tr("Cash received. You can hand it over now.") ? "okmsg" : "err"} style={{ margin: 0 }}>{translateServer(lang, msg)}</p>}
       <div className="kot-actions">
         {onPrint && <button className="btn-soft" onClick={() => onPrint(order)} aria-label={`Print KOT for token ${order.token}`}>{tr("Print")}</button>}
         {!ready && <button className="btn-tur" disabled={busy} onClick={() => rpc("mark_ready")}>{tr("Ready")}</button>}
+        {canRefund && !finish && <button className="btn-soft" disabled={busy} onClick={() => { setFinish({}); setMsg(""); }}>{tr("😔 Item finished?")}</button>}
         {(cashDue || onTab) && <button className="btn-soft" disabled={busy} onClick={cancel} aria-label={`Cancel unpaid token ${order.token}`}>{tr("Cancel")}</button>}
         {cashDue ? (
           <button className="btn-cash kot-main" disabled={busy} onClick={() => rpc("mark_cash_received", tr("Cash received. You can hand it over now."))}>

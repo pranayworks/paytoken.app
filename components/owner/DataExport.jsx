@@ -46,7 +46,7 @@ export default function DataExport({ shop }) {
       .eq("shop_id", shop.id).gte("created_at", start).lte("created_at", end).order("created_at"));
     downloadCsv(`orders_${tag}.csv`, [
       [(r) => day(r.paid_at || r.created_at), "Date"], [(r) => time(r.paid_at || r.created_at), "Time"], ["token", "Token"], [(r) => r.table_no || "", "Table"],
-      [(r) => (r.items || []).map((i) => `${i.qty} x ${i.name}${i.notes?.length ? ` (${i.notes.join(", ")})` : ""}`).join("; "), "Items"],
+      [(r) => (r.items || []).filter((i) => i.qty > 0).map((i) => `${i.qty} x ${i.name}${i.notes?.length ? ` (${i.notes.join(", ")})` : ""}`).join("; "), "Items"],
       ["amount", "Amount (Rs)"], [(r) => ({ upi: "UPI", cashfree: "UPI", phonepe: "UPI", test: "Test", cash: "Cash", table: "Table bill" })[r.payment_mode] || r.payment_mode, "Paid by"],
       [(r) => STATUS[r.status] || r.status, "Status"], ["payment_ref", "Payment reference"], [(r) => time(r.handed_over_at), "Handed over at"],
     ], rows);

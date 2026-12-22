@@ -913,3 +913,13 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 
 /* Owner menu: item counts */
 .menu-count { background: var(--soft); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; white-space: nowrap; }
+
+/* Customer token page: item ran out after paying */
+.refund-box { display: grid; gap: 4px; text-align: left; margin: 12px 0; padding: 12px 14px; border-radius: 12px; background: #fff7e6; border: 1px solid #f5b301; color: #5a3b00; }
+@media (prefers-color-scheme: dark) { .refund-box { background: #3a2c05; color: #ffe6a6; border-color: #a87a00; } }
+
+/* KOT: an item ran out after paying */
+.kot-finish { display: grid; gap: 8px; padding: 10px; border: 1px dashed var(--line); border-radius: 10px; background: var(--soft); }
+.kot-finish-row { gap: 8px; align-items: center; flex-wrap: nowrap; }
+.kot-finish-row .btn-soft { min-width: 40px; padding: 6px 0; }
+.kot-refunded { font-size: 12px; font-weight: 700; color: #b45309; text-decoration: none; display: inline-block; }
