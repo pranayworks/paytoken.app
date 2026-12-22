@@ -54,7 +54,7 @@ const BUSINESS = {
   bottom: "WhatsApp 80749 35169 · Hyderabad",
 };
 
-export default function TokenPoster({ shopName, area = "", qrSvg, url = "", variant = "shop" }) {
+export default function TokenPoster({ shopName, area = "", qrSvg, url = "", variant = "shop", shopInstagram = "" }) {
   const B = variant === "business" ? BUSINESS : null;
   const steps = B ? B.steps : STEPS;
   const shortUrl = url.replace(/^https?:\/\//, "");
@@ -129,11 +129,14 @@ export default function TokenPoster({ shopName, area = "", qrSvg, url = "", vari
         {B ? B.bottom : "Menu in English · తెలుగు · हिंदी"}
       </div>
 
-      {/* Paytoken's Instagram: text only (a second QR would be scanned by mistake instead of the menu) */}
-      {INSTAGRAM && (
-        <div style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "center", gap: "1.6cqw", background: RED_D, padding: "1.2cqw 6cqw", fontSize: "2.8cqw", fontWeight: 700 }}>
+      {/* Instagram: text only (a second QR would be scanned by mistake instead of the menu).
+          The shop's own handle comes first when it has one; Paytoken's stays as a small "by" line. */}
+      {(shopInstagram || INSTAGRAM) && (
+        <div style={{ position: "relative", display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "center", gap: "0.6cqw 1.6cqw", background: RED_D, padding: "1.2cqw 5cqw", fontSize: "2.8cqw", fontWeight: 700, textAlign: "center" }}>
           <CameraIcon size="3.6cqw" />
-          <span>Follow us on Instagram <b style={{ fontWeight: 800 }}>{INSTAGRAM.handle}</b></span>
+          {shopInstagram
+            ? <><span>Follow us on Instagram <b style={{ fontWeight: 800, fontSize: "3.3cqw", color: "#FFE08A" }}>@{shopInstagram}</b></span>{INSTAGRAM && <span style={{ fontSize: "2.2cqw", opacity: 0.85, flexBasis: "100%" }}>and Paytoken {INSTAGRAM.handle}</span>}</>
+            : <span>Follow us on Instagram <b style={{ fontWeight: 800 }}>{INSTAGRAM.handle}</b></span>}
         </div>
       )}
 

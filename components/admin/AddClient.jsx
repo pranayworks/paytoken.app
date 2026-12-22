@@ -15,7 +15,7 @@ const startPlan = (plans) => {
   return p ? { planKey: p.key, planName: planTitle(p, "monthly"), planAmount: price !== null ? String(price) : "", features: p.unlocks || [] } : { planKey: "", planName: "", planAmount: "" };
 };
 
-const empty = { shopName: "", area: "", businessType: "tea", ownerName: "", ownerEmail: "", ownerPhone: "", planName: "", planAmount: "", billingCycle: "monthly", paidUntil: "", slug: "", note: "", starterMenu: true, geo: { lat: null, lng: null, radius: 100, on: false } };
+const empty = { shopName: "", area: "", businessType: "tea", ownerName: "", ownerEmail: "", ownerPhone: "", planName: "", planAmount: "", billingCycle: "monthly", paidUntil: "", slug: "", note: "", starterMenu: true, instagram: "", geo: { lat: null, lng: null, radius: 100, on: false } };
 
 // Create a shop for a paying client and get their welcome link to send on WhatsApp.
 export default function AddClient({ api, onDone, close, plans = [] }) {
@@ -68,6 +68,7 @@ export default function AddClient({ api, onDone, close, plans = [] }) {
         <label>Owner&apos;s WhatsApp<input type="tel" inputMode="numeric" value={f.ownerPhone} onChange={(e) => setF({ ...f, ownerPhone: e.target.value.replace(/\D/g, "").slice(0, 10) })} placeholder="9876543210" /></label>
         <PlanPicker value={f} plans={plans} onChange={(v) => setF({ ...f, ...v })} />
         <label>Paid until<input type="date" value={f.paidUntil} onChange={set("paidUntil")} /></label>
+        <label>Shop&apos;s Instagram (optional)<input value={f.instagram} onChange={set("instagram")} placeholder="@ravi.tea" autoCapitalize="none" spellCheck={false} /></label>
         <GeoPicker value={f.geo} onChange={(geo) => setF({ ...f, geo })} />
         <label className="full check"><input type="checkbox" checked={f.starterMenu} onChange={set("starterMenu")} /> Start with a sample {BUSINESS_TYPES[f.businessType].label.toLowerCase()} menu</label>
         <label className="full">Private note<textarea rows={2} maxLength={500} value={f.note} onChange={set("note")} /></label>

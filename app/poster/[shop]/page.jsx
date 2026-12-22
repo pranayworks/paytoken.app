@@ -5,6 +5,7 @@ import { validSlug } from "@/lib/slug";
 import { isUuid } from "@/lib/format";
 import TokenPoster from "@/components/poster/TokenPoster";
 import PrintBar from "./PrintBar";
+import { igHandle } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "QR poster · Paytoken", robots: { index: false } };
@@ -28,8 +29,9 @@ export default async function PosterPage({ params }) {
   }
   let shop = null;
   try {
-    const q = supabaseAdmin().from("shops").select("id, name, area, slug");
-    const { data } = await (isUuid(k) ? q.eq("id", k) : validSlug(k) ? q.eq("slug", k) : q.eq("id", "00000000-0000-0000-0000-000000000000")).maybeSingle();
+    const find = (cols) => { const q = supabaseAdmin().from("shops").select(cols); return (isUuid(k) ? q.eq("id", k) : validSlug(k) ? q.eq("slug", k) : q.eq("id", "00000000-0000-0000-0000-000000000000")).maybeSingle(); };
+    let { data, error } = await find("id, name, area, slug, instagram");
+    if (error) ({ data } = await find("id, name, area, slug")); // before database update 039
     shop = data;
   } catch { /* not found */ }
   if (!shop) notFound();
@@ -38,7 +40,7 @@ export default async function PosterPage({ params }) {
   return (
     <main className="poster-page">
       <PrintBar name={shop.name} />
-      <div className="poster-sheet"><TokenPoster shopName={shop.name} area={shop.area} qrSvg={qrSvg} url={url} /></div>
+      <div className="poster-sheet"><TokenPoster shopName={shop.name} area={shop.area} qrSvg={qrSvg} url={url} shopInstagram={igHandle(shop.instagram)} /></div>
     </main>
   );
 }

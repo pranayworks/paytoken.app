@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { selectCompat, writeCompat, missingColumn } from "@/lib/dbCompat";
 import { validPoint, RADIUS_CHOICES } from "@/lib/geo";
+import { igHandle } from "@/lib/site";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isPlatformAdmin } from "@/lib/admin";
 import { cleanText } from "@/lib/secure";
@@ -43,9 +44,9 @@ function geoPatch(g) {
   if (g.on && !has) return { error: "Set the shop's location before turning on the GPS guard." };
   return { patch: { geo_lat: has ? lat : null, geo_lng: has ? lng : null, geo_radius_m: radius, geo_guard: !!g.on && has } };
 }
-const GEO_COLS = ["geo_guard", "geo_lat", "geo_lng", "geo_radius_m"];
+const GEO_COLS = ["geo_guard", "geo_lat", "geo_lng", "geo_radius_m", "instagram"];
 const NEW_SHOP_COLS = [...GEO_COLS, "owner_name", "auto_paused_at", "renewal_reminded_for", "renewal_reminded_at", "renewal_reminded_by", "billing_cycle", "plan_key", "features", ...AUTOPAY_COLS];
-const COLS = "id, name, area, owner_id, business_type, slug, payment_mode, accepting_orders, plan_name, plan_amount, paid_until, suspended, owner_phone, admin_note, cf_vendor_id, cf_vendor_status, payout_last4, split_percent, created_at, renewal_reminded_for, renewal_reminded_at, renewal_reminded_by, billing_cycle, plan_key, features, auto_paused_at, owner_name, geo_guard, geo_lat, geo_lng, geo_radius_m, " + AUTOPAY_COLS.join(", ");
+const COLS = "id, name, area, owner_id, business_type, slug, payment_mode, accepting_orders, plan_name, plan_amount, paid_until, suspended, owner_phone, admin_note, cf_vendor_id, cf_vendor_status, payout_last4, split_percent, created_at, renewal_reminded_for, renewal_reminded_at, renewal_reminded_by, billing_cycle, plan_key, features, auto_paused_at, owner_name, geo_guard, geo_lat, geo_lng, geo_radius_m, instagram, " + AUTOPAY_COLS.join(", ");
 
 // Which plan (from Plans & pricing) and which features a shop gets. planKey "" = custom: features chosen by hand.
 async function planFeatures(planKey, features) {
@@ -173,6 +174,7 @@ export async function POST(req) {
       if (b.ownerPhone !== undefined) { if (b.ownerPhone && !isPhone(b.ownerPhone)) return fail("Invalid phone"); patch.owner_phone = b.ownerPhone || ""; }
       if (b.note !== undefined) patch.admin_note = cleanText(b.note, 500);
       if (b.ownerName !== undefined) patch.owner_name = cleanText(b.ownerName, 80);
+      if (b.instagram !== undefined) { const h = igHandle(b.instagram); if (String(b.instagram).trim() && !h) return fail("Instagram: type the shop's Instagram name, like @ravi.tea"); patch.instagram = h; }
       if (b.geo !== undefined) { const g = geoPatch(b.geo); if (g.error) return fail(g.error); Object.assign(patch, g.patch); }
       if (b.businessType !== undefined) { if (!TYPE_KEYS.includes(b.businessType)) return fail("Invalid type"); patch.business_type = b.businessType; }
       // A blank short link means "leave it as it is" (shops made before short links have none; printed QRs need an existing one kept).
@@ -340,6 +342,7 @@ async function createClient(db, b) {
   if (geo.error) return fail(geo.error);
   const { data: shop, error } = await writeCompat((row) => db.from("shops").insert(row).select("id, slug").single(), {
     ...geo.patch,
+    ...(igHandle(b.instagram) ? { instagram: igHandle(b.instagram) } : {}),
     plan_key: pf.plan_key, features: pf.features,
     owner_id: owner.id, name, area: cleanText(b.area, 100), business_type: type, slug,
     plan_name: cleanText(b.planName, 60), plan_amount: planAmount, paid_until: b.paidUntil || null,

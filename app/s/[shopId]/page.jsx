@@ -1,4 +1,5 @@
 "use client";
+import { igHandle } from "@/lib/site";
 import HelpButton from "@/components/HelpButton";
 import { PoweredBy, ByPaytoken } from "@/components/brand/Logo";
 import { hasFeature } from "@/lib/features";
@@ -250,6 +251,7 @@ export default function CustomerMenu({ params }) {
           <b>{shop.contact?.name || shop.name}</b>
           {shop.contact?.address && <span>{shop.contact.address}</span>}
           {shop.contact?.phone && <a href={`tel:+91${shop.contact.phone}`}>📞 {shop.contact.phone}</a>}
+          {igHandle(shop.instagram) && <a className="shop-ig" href={`https://www.instagram.com/${igHandle(shop.instagram)}/`} target="_blank" rel="noreferrer">📷 Follow us on Instagram @{igHandle(shop.instagram)}</a>}
           <nav aria-label="Policies"><a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/refund-policy">Cancellation &amp; refunds</a> · <a href="/contact">Contact</a></nav>
         </footer>
         <PoweredBy text={t.ownShop} />
