@@ -7,12 +7,13 @@ const upgradeLink = (shop, label) => whatsappSalesLink(`Hi Paytoken, this is ${s
 
 // Shown in place of a feature that isn't in the shop's plan.
 export default function Locked({ shop, feature, compact = false }) {
+  const tr = useTr();
   const label = FEATURES[feature]?.label || "This feature";
   const wa = upgradeLink(shop, label.split(" (")[0]);
   return (
     <div className={`card locked${compact ? " compact" : ""}`} role="note">
-      <div><strong>🔒 {label}</strong>
-        {!compact && <p className="muted" style={{ margin: "4px 0 0" }}>Not in your current plan. Upgrade to turn it on; nothing else changes.</p>}</div>
+      <div><strong>🔒 {tr(label)}</strong>
+        {!compact && <p className="muted" style={{ margin: "4px 0 0" }}>{tr("Not in your current plan. Upgrade to turn it on; nothing else changes.")}</p>}</div>
       {wa && <a className="btn btn-tur" href={wa} target="_blank" rel="noreferrer">{tr("Upgrade")}</a>}
     </div>
   );
