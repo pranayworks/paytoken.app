@@ -1,19 +1,65 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { DEMO_PATH } from "@/lib/site";
+import { emailConfigured } from "@/lib/googleScript";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 20;
 
-// For the site-down alert: 200 when the website AND the database answer, 503 when either is broken.
+const site = () => (process.env.NEXT_PUBLIC_SITE_URL || "https://paytoken-app.vercel.app").replace(/\/+$/, "");
+const within = (ms, p, what) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(`${what}: no answer in ${ms / 1000}s`)), ms))]);
+
+// Checked every minute by Sentry. 200 = everything fine; 503 = something is broken, and the reply says exactly what
+// (Sentry saves the reply on the alert, so the email shows which check failed).
 export async function GET() {
   const started = Date.now();
-  try {
-    const { error } = await Promise.race([
-      supabaseAdmin().from("plans").select("key", { count: "exact", head: true }),
-      new Promise((_, no) => setTimeout(() => no(new Error("database timeout")), 8000)),
-    ]);
-    if (error) throw new Error(error.message);
-    return NextResponse.json({ ok: true, db: "ok", ms: Date.now() - started }, { headers: { "Cache-Control": "no-store" } });
-  } catch (e) {
-    return NextResponse.json({ ok: false, db: "down", error: String(e.message || e).slice(0, 120) }, { status: 503, headers: { "Cache-Control": "no-store" } });
-  }
+  const db = supabaseAdmin();
+  const results = {};
+  const check = async (name, fn) => {
+    const t = Date.now();
+    try { const note = await fn(); results[name] = { ok: true, ms: Date.now() - t, ...(note ? { note } : {}) }; }
+    catch (e) { results[name] = { ok: false, ms: Date.now() - t, error: String(e?.message || e).slice(0, 160) }; }
+  };
+  const table = (name, cols) => check(`table ${name}`, async () => {
+    const { error } = await within(6000, db.from(name).select(cols, { head: true, count: "exact" }).limit(1), name);
+    if (error) throw new Error(/column|does not exist/i.test(error.message || "") ? `${error.message} (run the latest database update in Supabase)` : error.message || error.details || error.code || "database not answering");
+  });
+  const page = (path, mustSay) => check(`page ${path}`, async () => {
+    const r = await within(8000, fetch(site() + path, { cache: "no-store", headers: { "x-paytoken-health": "1" } }), path);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    if (mustSay) { const t = await r.text(); if (!t.includes(mustSay)) throw new Error(`page loaded but "${mustSay}" is missing`); }
+  });
+
+  await Promise.all([
+    // Database answers and every main table (with its newest columns) is there.
+    table("plans", "key"),
+    table("shops", "id, owner_id, payment_mode, geo_guard, instagram, menu_filters"),
+    table("menu_items", "id, shop_id, price, tags"),
+    table("orders", "id, shop_id, status, amount"),
+    table("shop_invites", "code, member_id"),
+    table("shop_members", "id, phone"),
+    table("staff_attendance", "id, left_early"),
+    table("help_requests", "id, status"),
+    // The pages people open most.
+    page("/", "Paytoken"),
+    page("/pricing", "₹"),
+    page("/login", "Sign in"),
+    page(DEMO_PATH),
+    // A shop's menu loads with items (the demo shop).
+    check("demo menu API", async () => {
+      const id = DEMO_PATH.split("/").pop();
+      const r = await within(8000, fetch(`${site()}/api/shops/${id}/menu`, { cache: "no-store" }), "menu");
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const j = await r.json();
+      if (!Array.isArray(j.items) || j.items.length === 0) throw new Error("menu has no items");
+    }),
+  ]);
+  // Warnings: shown in the reply, but they don't count as "down".
+  const warnings = [];
+  if (!emailConfigured()) warnings.push("Emails can't be sent: add GMAIL_USER and GMAIL_APP_PASSWORD in Vercel.");
+  if (!process.env.CASHFREE_CLIENT_ID || !process.env.CASHFREE_CLIENT_SECRET) warnings.push("Paytoken's own Cashfree keys are not set (plan payments).");
+
+  const failed = Object.entries(results).filter(([, v]) => !v.ok).map(([k, v]) => `${k}: ${v.error}`);
+  const body = { ok: failed.length === 0, failed, warnings, ms: Date.now() - started, checks: results };
+  return NextResponse.json(body, { status: failed.length ? 503 : 200, headers: { "Cache-Control": "no-store" } });
 }
