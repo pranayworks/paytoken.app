@@ -1,0 +1,18 @@
+{
+  "id": "013-setup-in-a-day",
+  "title": "3-step hook: Paytoken setup in one day",
+  "scenes": [
+    { "type": "hook", "emoji": "⏱️", "main": "Setup\nఒక్క రోజులో!", "sub": "Shop owners, 3 steps అంతే 👇",
+      "voice": "Shop owners, ఒక్క నిమిషం! Paytoken setup కి ఒక్క రోజు చాలు. 3 steps అంతే!" },
+    { "type": "phone", "screen": "menu-te.png", "main": "Step 1: మీ menu", "sub": "మీ items, మీ prices",
+      "voice": "Step one: మీ menu, మీ prices add చేయండి." },
+    { "type": "card", "image": "kot-ticket.png", "main": "Step 2: QR sticker +\ncounter phone", "sub": "Paid orders ఇక్కడ కనిపిస్తాయి",
+      "voice": "Step two: QR sticker అంటించండి, counter లో ఒక phone పెట్టండి." },
+    { "type": "phone", "screen": "token-te.png", "main": "Step 3: Orders start! 🎉", "sub": "Scan → Pay → Token #", "sfx": "ding",
+      "voice": "Step three: Customer scan చేసి pay చేస్తాడు, token వస్తుంది. అంతే!" },
+    { "type": "cta", "main": "మీకు తెలిసిన shop అన్న కి\nsend చేయండి 👇", "pill": "FREE demo", "sub": "ఒక్క రోజులో setup",
+      "voice": "మీకు తెలిసిన shop అన్న కి ఈ video send చేయండి!" }
+  ],
+  "caption": "Paytoken setup కి ఒక్క రోజు చాలు ⏱️\n1️⃣ మీ menu + prices\n2️⃣ QR sticker + counter లో ఒక phone\n3️⃣ Customer scan → pay → token ✓\n\nమీ shop లో ఇప్పుడు UPI QR ఉందా? Yes / No comment చేయండి 👇\nమీకు తెలిసిన shop అన్న కి share చేయండి 🙏\nFree demo కోసం WhatsApp: 80749 35169",
+  "hashtags": "#Paytoken #TeaStall #ChaiShop #Hyderabad #SmallBusiness #QROrdering #UPI #TeluguReels #Telangana #ShopOwner #EasySetup"
+}
