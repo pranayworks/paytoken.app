@@ -2,7 +2,6 @@
 import { useState } from "react";
 import { useTr } from "@/components/owner/OwnerShell";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
-import { isRestricted } from "@/lib/restricted";
 
 // Add many items at once: one per line, "Name, Price, Category" (category optional). Works with a list copied from Excel/WhatsApp.
 export function parseBulk(text, fallbackCat = "Menu") {
@@ -31,7 +30,7 @@ export default function BulkAdd({ shop, sortFrom = 0, onDone }) {
     if (!out.length) return;
     setBusy(true); setMsg("");
     const { error } = await supabaseBrowser().from("menu_items").insert(out.map((x, i) => ({
-      shop_id: shop.id, name: x.name, price: x.price, category: x.category, sort_order: sortFrom + i, counter_only: isRestricted(x.name, x.category),
+      shop_id: shop.id, name: x.name, price: x.price, category: x.category, sort_order: sortFrom + i,
     })));
     setBusy(false);
     if (error) return setMsg(tr("Could not save. Please try again."));

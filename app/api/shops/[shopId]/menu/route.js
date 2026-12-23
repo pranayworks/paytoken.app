@@ -8,7 +8,6 @@ import { popularItemIds } from "@/lib/order";
 import { isOpenAt, nextOpening, nextOpeningParts, hoursText, indiaClock } from "@/lib/hours";
 import { suggestForHour } from "@/lib/suggest";
 import { onlinePayDown } from "@/lib/shopGateway";
-import { isRestricted } from "@/lib/restricted";
 import { DEMO_SHOP_ID } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
@@ -27,8 +26,6 @@ export async function GET(_req, { params }) {
   const { data: items, error } = await selectCompat((c) => db.from("menu_items").select(c).eq("shop_id", shopId).eq("available", true).order("sort_order").order("name"),
     "id, name, category, price, counter_only, diet, spice, description, stock, photo_url, tags", ["diet", "spice", "description", "stock", "photo_url", "tags"]);
   if (error) return NextResponse.json({ error: "Could not load the menu" }, { status: 500 });
-  // Tobacco, alcohol, medicines: shown, but "buy at counter" only (Indian law; our Terms, section 3).
-  for (const m of items || []) if (isRestricted(m.name, m.category)) m.counter_only = true;
   // Dine-in running bills (pay at the end) work once the database has table bills.
   if (hasFeature(shop, "tables") && Number(shop.table_count || 0) > 0) {
     const { error: tsErr } = await db.from("table_sessions").select("id", { count: "exact", head: true }).eq("shop_id", shopId);

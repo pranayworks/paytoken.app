@@ -12,7 +12,6 @@ import { clientHash } from "@/lib/secure";
 import { isOpenAt, nextOpening, nextOpeningParts } from "@/lib/hours";
 import { checkPickup, checkArrive } from "@/lib/schedule";
 import { loyaltyReward } from "@/lib/order";
-import { isRestricted } from "@/lib/restricted";
 import { DEMO_SHOP_ID } from "@/lib/site";
 import { loyaltyFor } from "@/lib/loyalty";
 
@@ -77,8 +76,6 @@ export async function POST(req) {
 
   const { data: menu } = await selectCompat((c) => db.from("menu_items").select(c).eq("shop_id", shopId),
     "id, name, category, price, available, counter_only, spice, stock", ["spice", "stock"]);
-  // Tobacco, alcohol, medicines: counter only, by law (and by our Terms), whatever the owner ticked.
-  for (const m of menu || []) if (isRestricted(m.name, m.category)) m.counter_only = true;
   // Something sold out while the customer was choosing: tell them, never silently drop it.
   const soldOut = [...new Set(lines.map((l) => (menu || []).find((m) => m.id === l.itemId)).filter((m) => m && !m.available))];
   if (soldOut.length) {

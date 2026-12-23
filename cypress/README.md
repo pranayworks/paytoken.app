@@ -17,5 +17,5 @@ CYPRESS_OWNER_EMAIL=test.owner@example.com CYPRESS_OWNER_PASSWORD=... CYPRESS_SH
 | File | What it checks |
 |---|---|
 | `01-website.cy.js` | Every public page loads on a phone, no broken links, footer, contact page, pricing → demo form, agreement print |
-| `02-customer.cy.js` | Demo shop menu, search, no duplicate categories, one-tap order to token page, embed view, tobacco blocked |
+| `02-customer.cy.js` | Demo shop menu, search, no duplicate categories, one-tap order to token page, embed view |
 | `03-owner.cy.js` | Every owner page opens, menu tools, Co-owner role, money-cut finder |

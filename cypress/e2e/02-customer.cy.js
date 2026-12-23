@@ -36,12 +36,4 @@ describe("Customer ordering", () => {
     cy.get("footer.shop-legal").should("not.exist");
   });
 
-  it("cigarettes / tobacco can't be ordered online", () => {
-    cy.visit(`/s/${DEMO}`);
-    cy.get("body").then(($b) => {
-      const card = [...$b.find(".item-title")].find((t) => /cigarette|gold flake|classic/i.test(t.innerText));
-      if (!card) return; // demo menu has none
-      cy.wrap(card).closest(".card").should("not.contain", "Add");
-    });
-  });
 });
