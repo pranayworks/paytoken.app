@@ -20,11 +20,9 @@ describe("Customer ordering", () => {
     });
   });
 
-  it("one-tap: Add → Pay → token page", () => {
+  it("one-tap: \"Pay ₹\" on an item → token page", () => {
     cy.visit(`/s/${DEMO}`);
-    cy.contains("button", /^Add$/).first().click();
-    cy.get("body").then(($b) => { if ($b.find("button:contains('Add to cart')").length) cy.contains("button", "Add to cart").click(); });
-    cy.contains("button", /Pay ₹/).click();
+    cy.contains("button", /Pay ₹/).first().click();
     cy.url({ timeout: 20000 }).should("match", /\/o\//);
     cy.contains(/Token|టోకెన్|टोकन/).should("be.visible");
     cy.get(".bill-link, .alert-btn, .pay-check").should("exist");

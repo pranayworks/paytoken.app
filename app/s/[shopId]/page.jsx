@@ -16,10 +16,12 @@ import TableBar from "@/components/customer/TableBar";
 import DietMark from "@/components/customer/DietMark";
 import UsualBanner from "@/components/customer/UsualBanner";
 import MyToken from "@/components/customer/MyToken";
+import UpiPicker from "@/components/customer/UpiPicker";
 import { pairFor } from "@/lib/pairing";
 import { openCashfreeCheckout } from "@/lib/cashfreeCheckout";
 import { whatsappMenuLink } from "@/lib/share";
 import { searchItems } from "@/lib/suggest";
+import { rupees } from "@/lib/format";
 import PaytokenLoader from "@/components/brand/PaytokenLoader";
 
 const usualKey = (shopId) => `nk_usual_${shopId}`;
@@ -31,7 +33,8 @@ export default function CustomerMenu({ params }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [cat, setCat] = useState("All");
-  const [autoPay, setAutoPay] = useState(false); // one-tap pay from the cart bar / "Same as last time"
+  const [autoPay, setAutoPay] = useState(false);
+  const [upi, setUpi] = useState(null); // UPI app buttons after "Pay" // one-tap pay from the cart bar / "Same as last time"
   const [cart, setCart] = useState({}); // key -> { itemId, notes, qty }
   const [customizing, setCustomizing] = useState(null);
   const [cartOpen, setCartOpen] = useState(false);
@@ -130,7 +133,15 @@ export default function CustomerMenu({ params }) {
     });
 
   const withOptions = hasFeature(data?.shop, "options");
-  const onAdd = (item) => (withOptions && hasOptions(item.enCat, item.en, !!item.spice) ? setCustomizing(item) : addLine(item.id, [], 1));
+  // Fewer steps: "Add" adds it as it comes (no sugar/strong popup); "Customise" is a small link for those who want it.
+  const onAdd = (item) => addLine(item.id, [], 1);
+  const canCustomise = (item) => withOptions && hasOptions(item.enCat, item.en, !!item.spice);
+  // "₹12 Pay": one tap pays for one of this item (only when the cart is empty, so nothing else gets lost).
+  const quickPay = (item) => {
+    setCart({ [lineKey(item.id, [])]: { itemId: item.id, notes: [], qty: 1 } });
+    setAutoPay(true);
+    setCartOpen(true);
+  };
   // Remove one of this item: the most recently added line (drinks can have several, e.g. "Less sugar" and plain).
   const onMinus = (item) => {
     const keys = Object.keys(cart).filter((k) => cart[k].itemId === item.id);
@@ -150,7 +161,17 @@ export default function CustomerMenu({ params }) {
       localStorage.setItem(usualKey(shopId), JSON.stringify(lines.map((l) => ({ itemId: l.item.id, notes: l.notes, qty: l.qty }))));
     } catch {}
     if (cashfree) {
-      // Cashfree checkout opens in this tab; afterwards Cashfree returns the customer to the token page.
+      // On a phone: straight to the customer's UPI app (GPay/PhonePe/Paytm buttons on our page), no Cashfree page.
+      if (/Android|iPhone|iPad/i.test(navigator.userAgent)) {
+        const r = await fetch(`/api/orders/${order.orderId}/upi`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: order.code, sessionId: cashfree.paymentSessionId }) }).catch(() => null);
+        const j = r?.ok ? await r.json().catch(() => null) : null;
+        if (j?.links) {
+          setCartOpen(false);
+          setUpi({ links: j.links, amount: order.amount, tokenUrl: `/s/${shopId}/o/${order.orderId}?c=${order.code}`, cashfree });
+          return;
+        }
+      }
+      // Otherwise Cashfree's checkout opens in this tab, and returns the customer to the token page.
       const result = await openCashfreeCheckout(cashfree);
       if (result?.error) throw new Error(t.err.payIncomplete);
       return;
@@ -268,7 +289,9 @@ export default function CustomerMenu({ params }) {
             <div className="grid">
               {shown.map((i) => (
                 <ItemCard key={i.id} item={i} qty={qtyOf(i.id)} popular={popular.includes(i.id)} t={t} browse={browse}
-                  onAdd={() => onAdd(i)} onMinus={() => onMinus(i)} />
+                  onAdd={() => onAdd(i)} onMinus={() => onMinus(i)}
+                  onPay={!table && count === 0 ? () => quickPay(i) : null}
+                  onCustomise={canCustomise(i) ? () => setCustomizing(i) : null} />
               ))}
             </div>
           </>
@@ -286,6 +309,12 @@ export default function CustomerMenu({ params }) {
       </div>}
       {!browse && <CartBar count={count} total={total} t={t} onOpen={() => { setAutoPay(false); setCartOpen(true); }}
         onPay={!table ? () => { setAutoPay(true); setCartOpen(true); } : null} />}
+      {upi && (
+        <UpiPicker links={upi.links} amount={rupees(upi.amount)} t={t}
+          onOpened={() => router.push(upi.tokenUrl)}
+          onFallback={async () => { const c = upi.cashfree; setUpi(null); await openCashfreeCheckout(c); }}
+          onClose={() => router.push(upi.tokenUrl)} />
+      )}
       {customizing && (
         <CustomizeSheet item={customizing} t={t} noteLabel={noteLabel} onClose={() => setCustomizing(null)}
           onAdd={(notes, qty) => { addLine(customizing.id, notes, qty); setCustomizing(null); }} />

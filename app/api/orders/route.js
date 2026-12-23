@@ -204,7 +204,7 @@ export async function POST(req) {
       });
       return NextResponse.json({
         orderId: order.id, code: order.access_code, mode: "cashfree",
-        paymentSessionId: cf.paymentSessionId, cashfreeEnv: cashfreeEnv(),
+        paymentSessionId: cf.paymentSessionId, cashfreeEnv: cashfreeEnv(), amount,
       });
     }
     const pay = await createPayment({ orderId: order.id, amountRupees: amount, redirectUrl: returnUrl });

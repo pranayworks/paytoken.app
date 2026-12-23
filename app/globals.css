@@ -1029,3 +1029,7 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .saved-phone { display: flex; align-items: center; gap: 10px; margin-top: 4px; font-size: 18px; letter-spacing: 1px; font-weight: 700; }
 .cartbar-view { background: none; border: 0; color: inherit; font-weight: 600; font-size: 15px; padding: 0; min-height: 0; text-align: left; cursor: pointer; }
 .cartbar-view u { opacity: .8; font-weight: 500; margin-left: 4px; }
+/* Pay in your UPI app directly */
+.upi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.upi-app { min-height: 58px; font-size: 18px; font-weight: 800; border-radius: 14px; border: 2px solid var(--line); background: var(--soft); color: var(--ink); }
+.upi-app:active { transform: scale(.98); }
