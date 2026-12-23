@@ -12,6 +12,8 @@ import { clientHash } from "@/lib/secure";
 import { isOpenAt, nextOpening, nextOpeningParts } from "@/lib/hours";
 import { checkPickup, checkArrive } from "@/lib/schedule";
 import { loyaltyReward } from "@/lib/order";
+import { isRestricted } from "@/lib/restricted";
+import { DEMO_SHOP_ID } from "@/lib/site";
 import { loyaltyFor } from "@/lib/loyalty";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +36,7 @@ export async function POST(req) {
   if (!shop) return fail("Shop not found", 404, "invalid");
   if (shop.suspended) return fail("This shop is not taking QR orders right now. Please order at the counter.", 400, "paused");
   if (!shop.accepting_orders) return fail("This shop is not taking QR orders right now. Please order at the counter.", 400, "paused");
-  if (!isOpenAt(shop)) {
+  if (!isOpenAt(shop) && shopId !== DEMO_SHOP_ID) { // the website's demo shop is always open
     const next = nextOpening(shop);
     return fail(`The shop is closed now.${next ? ` It opens ${next}.` : ""}`, 409, "closed", { next: nextOpeningParts(shop) });
   }
@@ -75,6 +77,8 @@ export async function POST(req) {
 
   const { data: menu } = await selectCompat((c) => db.from("menu_items").select(c).eq("shop_id", shopId),
     "id, name, category, price, available, counter_only, spice, stock", ["spice", "stock"]);
+  // Tobacco, alcohol, medicines: counter only, by law (and by our Terms), whatever the owner ticked.
+  for (const m of menu || []) if (isRestricted(m.name, m.category)) m.counter_only = true;
   // Something sold out while the customer was choosing: tell them, never silently drop it.
   const soldOut = [...new Set(lines.map((l) => (menu || []).find((m) => m.id === l.itemId)).filter((m) => m && !m.available))];
   if (soldOut.length) {

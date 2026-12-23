@@ -6,6 +6,7 @@ import MenuRow from "@/components/owner/MenuRow";
 import DietQuickMark from "@/components/owner/DietQuickMark";
 import MenuFilters from "@/components/owner/MenuFilters";
 import CategoryPick from "@/components/owner/CategoryPick";
+import BulkAdd from "@/components/owner/BulkAdd";
 import { hasFeature } from "@/lib/features";
 import { useTr } from "@/components/owner/OwnerShell";
 
@@ -101,6 +102,7 @@ export default function MenuEditor({ shop, onShopChange }) {
           <button type="button" className="btn-ok" onClick={saveAll} disabled={saved === "saving"}>{tr("💾 Save menu")}</button>
         </div>
       )}
+      <BulkAdd shop={shop} sortFrom={items?.length || 0} onDone={load} />
       <form onSubmit={add} className="card row">
         <input placeholder={tr("Item name")} required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} style={{ flex: "2 1 180px" }} />
         <CategoryPick key={cats.join("|")} cats={cats} value={form.category} onChange={(v) => setForm({ ...form, category: v })} style={{ flex: "1 1 140px" }} />

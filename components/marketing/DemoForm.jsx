@@ -22,6 +22,17 @@ export default function DemoForm({ plans = [] }) {
   };
   const [state, setState] = useState({ busy: false, done: false, error: "" });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  // "Use my location": puts a Google Maps link to where they are into Area, so we can find the shop.
+  const [locating, setLocating] = useState(false);
+  const useMyLocation = () => {
+    if (!navigator.geolocation) return;
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (p) => { setLocating(false); setF((x) => ({ ...x, area: `https://maps.google.com/?q=${p.coords.latitude.toFixed(5)},${p.coords.longitude.toFixed(5)}` })); },
+      () => { setLocating(false); alert("Couldn't get your location. Please allow location, or type your area."); },
+      { enableHighAccuracy: true, timeout: 12000 },
+    );
+  };
   const wa = whatsappSalesLink(`Hi Paytoken! I'd like a demo for my shop${f.shopName ? ` "${f.shopName}"` : ""}${f.area ? ` in ${f.area}` : ""}.`);
 
   const submit = async (e) => {
@@ -51,7 +62,12 @@ export default function DemoForm({ plans = [] }) {
               onChange={(e) => setF({ ...f, phone: e.target.value.replace(/\D/g, "").slice(0, 10) })} placeholder="9876543210" autoComplete="tel-national" /></label>
             <label>Shop name<input required minLength={2} maxLength={100} value={f.shopName} onChange={set("shopName")} /></label>
             <label>Type of shop<select value={f.shopType} onChange={set("shopType")}>{TYPES.map((t) => <option key={t}>{t}</option>)}</select></label>
-            <label>Area / city<input maxLength={100} value={f.area} onChange={set("area")} placeholder="e.g. Gachibowli, Hyderabad" /></label>
+            <label>Area / city
+              <span style={{ display: "flex", gap: 6 }}>
+                <input maxLength={100} value={f.area} onChange={set("area")} placeholder="e.g. Gachibowli, Hyderabad" style={{ flex: 1, minWidth: 0 }} />
+                <button type="button" className="btn-soft" style={{ whiteSpace: "nowrap", padding: "0 10px" }} disabled={locating} onClick={useMyLocation}>{locating ? "…" : "📍 Use my location"}</button>
+              </span>
+            </label>
             {plans.length > 0 && (
               <label>Plan you&apos;re interested in
                 <select value={f.plan ? `${f.plan}|${f.cycle}` : ""} onChange={(e) => { const [plan, cycle] = e.target.value.split("|"); setF({ ...f, plan: plan || "", cycle: cycle || "monthly" }); }}>

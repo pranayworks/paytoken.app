@@ -111,6 +111,10 @@ function MyAttendance({ shop }) {
         ) : (
           <>
             {d.canIn && <button type="button" className="btn btn-red" style={{ minHeight: 56, fontSize: 19 }} disabled={busy} onClick={() => { setRes(null); setScan("in"); }}><ScanLine size={22} /> {tr("Mark entry (scan QR)")}</button>}
+            {d.canOut && (d.onBreak
+              ? <button type="button" className="btn btn-ok" style={{ minHeight: 52, fontSize: 18 }} disabled={busy} onClick={() => post({ action: "back" })}>✅ {tr("Back from break")}</button>
+              : <button type="button" className="btn" style={{ minHeight: 52, fontSize: 18 }} disabled={busy} onClick={() => post({ action: "break" })}>🍱 {tr("Going on break (lunch / tea)")}</button>)}
+            {d.onBreak && <p className="muted" style={{ margin: 0 }}>{tr("On break since {t}", { t: clock(d.today.breaks[d.today.breaks.length - 1].from) })}</p>}
             {d.canOut && <button type="button" className="btn btn-red" style={{ minHeight: 56, fontSize: 19 }} disabled={busy} onClick={() => { setRes(null); setScan("out"); }}><ScanLine size={22} /> {tr("Mark exit (scan QR)")}</button>}
           </>
         )}

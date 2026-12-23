@@ -6,6 +6,18 @@ export const metadata = { title: "Roadmap & what's new · Paytoken", description
 
 // Only real, shipped updates go here, newest first.
 const UPDATES = [
+  { date: "23 Dec 2026", items: [
+    "One-tap ordering: \"Pay ₹24\" straight from the cart bar, and \"Same as last time\" in one tap",
+    "Menu stays visible when the shop is closed (order when it opens)",
+    "Owners: add many menu items at once, co-owner logins, refunds and rewards for regulars",
+    "Staff: lunch breaks on attendance, sold-out list for every staff role",
+  ] },
+  { date: "22 Dec 2026", items: [
+    "\"Alert me when ready\": your phone rings even with the screen locked",
+    "\"Now serving\" TV screen, \"Make now\" rush-hour list, and download your bill",
+    "Cancel within 1 minute, and a clear \"don't pay again\" screen if payment is slow",
+    "Cash safety: alerts when the cash drawer is short, and auto-cancel of unpaid cash orders",
+  ] },
   { date: "14 Dec 2026", items: [
     "Shop hours: outside your hours, customers see \"Closed, opens at 6:00 am\"",
     "One-tap \"Sold out\" from the menu or the KOT screen",
@@ -26,7 +38,7 @@ const UPDATES = [
   ] },
 ];
 
-const NEXT_IDEAS = ["Combo deals (Tea + Samosa ₹25)", "Day-end cash tally", "Monthly report card on WhatsApp", "Free web page for your shop", "Happy-hour prices", "Staff theft alerts"];
+const NEXT_IDEAS = ["Combo deals (Tea + Samosa ₹25)", "Counter orders for walk-in customers", "Monthly report card on WhatsApp", "Free web page for your shop", "Happy-hour prices", "Expense tracking (milk, sugar, gas)"];
 
 export default function RoadmapPage() {
   const wa = whatsappSalesLink("Hi Paytoken! A feature I'd love for my shop: ");

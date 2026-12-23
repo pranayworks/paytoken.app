@@ -18,7 +18,7 @@ const icon = (item) => {
 
 // One menu item. Once in the cart it shows − qty +. For drinks, + opens the
 // customisation sheet; − removes the most recently added cup.
-export default function ItemCard({ item, qty, popular, t, onAdd, onMinus }) {
+export default function ItemCard({ item, qty, popular, t, onAdd, onMinus, browse = false }) {
   const counter = item.counter_only || !(item.price > 0); // free or counter-only items are bought at the counter
   return (
     <div className="card row" style={{ justifyContent: "space-between", flexWrap: "nowrap" }}>
@@ -34,7 +34,7 @@ export default function ItemCard({ item, qty, popular, t, onAdd, onMinus }) {
           {item.stock !== null && item.stock !== undefined && item.stock <= 5 && <div className="item-left">{t.onlyLeft(item.stock)}</div>}
         </div>
       </div>
-      {counter ? (
+      {browse ? null : counter ? (
         <span className="btn-soft" style={{ padding: "8px 12px", borderRadius: 10, fontWeight: 600, fontSize: 14, textAlign: "center" }}>{t.counter}</span>
       ) : qty ? (
         <div className="row" style={{ gap: 8, flexWrap: "nowrap" }}>

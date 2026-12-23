@@ -11,7 +11,7 @@ export default function UsualBanner({ lines, t, noteLabel, onReorder }) {
         <div style={{ fontWeight: 800 }}>⭐ {t.usual}</div>
         <div className="muted" style={{ fontSize: 14 }}>{summary} · {rupees(total)}</div>
       </div>
-      <button className="btn-tur" onClick={onReorder}>{t.orderAgain}</button>
+      <button className="btn-tur" onClick={onReorder}>⚡ {t.sameAgain} {rupees(total)}</button>
     </div>
   );
 }

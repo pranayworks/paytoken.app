@@ -18,7 +18,8 @@ export default function SoldOutPanel({ shopId }) {
 
   const toggle = async (item) => {
     setItems((xs) => xs.map((x) => (x.id === item.id ? { ...x, available: !x.available } : x)));
-    const { error } = await supabaseBrowser().from("menu_items").update({ available: !item.available }).eq("id", item.id);
+    const { data: saved, error: e1 } = await supabaseBrowser().from("menu_items").update({ available: !item.available }).eq("id", item.id).select("id");
+    const error = e1 || (!saved?.length ? { message: "not allowed" } : null); // nothing saved = no permission
     if (error) load();
   };
   const out = (items || []).filter((i) => !i.available).length;

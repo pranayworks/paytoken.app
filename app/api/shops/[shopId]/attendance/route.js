@@ -28,12 +28,13 @@ export async function GET(req, { params }) {
   // Any staff member: their own day and month (no code needed to look).
   if (me && q.get("view") === "mine") {
     const day = indiaDay();
-    const { data: mine, error: mErr } = await selectCompat((c) => db.from("staff_attendance").select(c).eq("shop_id", shopId).eq("user_id", me.user.id).gte("day", `${day.slice(0, 7)}-01`).order("in_at", { ascending: false }).limit(62), "id, day, in_at, out_at, left_early", ["left_early"]);
+    const { data: mine, error: mErr } = await selectCompat((c) => db.from("staff_attendance").select(c).eq("shop_id", shopId).eq("user_id", me.user.id).gte("day", `${day.slice(0, 7)}-01`).order("in_at", { ascending: false }).limit(62), "id, day, in_at, out_at, left_early, breaks", ["left_early", "breaks"]);
     if (mErr) return fail("Please ask Paytoken to run the latest database update (032).", 503);
     const sh = await shiftOf(db, me.shop);
     const today = (mine || []).find((r) => r.day === day) || null;
     const days = (mine || []).filter((r) => r.out_at && !r.left_early).length;
-    return NextResponse.json({ shop: me.shop.name, today, ...attendanceRules(sh, today), shiftStart: sh.startT ? String(sh.startT).slice(0, 5) : "", shiftEnd: sh.endT ? String(sh.endT).slice(0, 5) : "",
+    const tb = Array.isArray(today?.breaks) ? today.breaks : [];
+    return NextResponse.json({ shop: me.shop.name, today, onBreak: tb.length > 0 && !tb[tb.length - 1].to, ...attendanceRules(sh, today), shiftStart: sh.startT ? String(sh.startT).slice(0, 5) : "", shiftEnd: sh.endT ? String(sh.endT).slice(0, 5) : "",
       month: (mine || []).map((r) => ({ ...r, minutes: r.out_at ? Math.round((new Date(r.out_at) - new Date(r.in_at)) / 60000) : null, late: minutesLate(r.in_at, sh.startT, sh.grace) })), daysCounted: days });
   }
   if (!me || !["owner", "manager"].includes(me.role)) return fail("Only the owner or a manager can see this", 403);
@@ -84,18 +85,35 @@ export async function POST(req, { params }) {
   const me = await shopUser(req, db, shopId, SHOP_COLS);
   if (!me) return fail("This login isn't staff at this shop.", 403, "notStaff");
   const b = await req.json().catch(() => ({}));
-  if (!codeOk(shopId, b?.slot, b?.code)) return fail("This QR has expired. Scan the QR on the counter screen again.", 400, "expired");
-  const action = ["in", "out", "status"].includes(b?.action) ? b.action : "status";
+  const action = ["in", "out", "status", "break", "back"].includes(b?.action) ? b.action : "status";
+  // Breaks are marked from the staff's own phone (already at the shop): no QR needed for them.
+  if (!["break", "back"].includes(action) && !codeOk(shopId, b?.slot, b?.code)) return fail("This QR has expired. Scan the QR on the counter screen again.", 400, "expired");
 
   const now = new Date();
   const day = indiaDay(now);
-  const { data: rows, error } = await selectCompat((c) => db.from("staff_attendance").select(c).eq("shop_id", shopId).eq("user_id", me.user.id).eq("day", day).order("in_at", { ascending: false }).limit(1), "id, in_at, out_at, left_early", ["left_early"]);
+  const { data: rows, error } = await selectCompat((c) => db.from("staff_attendance").select(c).eq("shop_id", shopId).eq("user_id", me.user.id).eq("day", day).order("in_at", { ascending: false }).limit(1), "id, in_at, out_at, left_early, breaks", ["left_early", "breaks"]);
   if (error) return fail("Please ask Paytoken to run the latest database update (032).", 503);
   const today = rows?.[0] || null;
   const sh = await shiftOf(db, me.shop);
   const rules = attendanceRules(sh, today, now);
   const state = { shop: me.shop.name, name: me.user.user_metadata?.name || "", today, ...rules };
+  const breaks = Array.isArray(today?.breaks) ? today.breaks : [];
+  const onBreak = breaks.length > 0 && !breaks[breaks.length - 1].to;
+  state.onBreak = onBreak;
   if (action === "status") return NextResponse.json(state);
+
+  // Lunch / tea break: "Going on break" and "Back from break", only between entry and exit.
+  if (action === "break" || action === "back") {
+    if (!today || today.out_at) return fail("Mark your entry first.", 409);
+    if (!("breaks" in today)) return fail("Breaks need the latest database update (044).", 503);
+    if (action === "break" && onBreak) return NextResponse.json({ ...state, onBreak: true });
+    if (action === "back" && !onBreak) return NextResponse.json({ ...state, onBreak: false });
+    if (action === "break" && breaks.length >= 10) return fail("Too many breaks today.", 409);
+    const next = action === "break" ? [...breaks, { from: now.toISOString() }] : breaks.map((x, i) => (i === breaks.length - 1 ? { ...x, to: now.toISOString() } : x));
+    const { error: bErr } = await db.from("staff_attendance").update({ breaks: next }).eq("id", today.id).is("out_at", null);
+    if (bErr) return fail("Could not save. Please try again.", 500);
+    return NextResponse.json({ ...state, onBreak: action === "break", today: { ...today, breaks: next }, done: action });
+  }
 
   if (action === "in") {
     if (!rules.canIn) return NextResponse.json({ ...state, refused: true });
@@ -106,7 +124,7 @@ export async function POST(req, { params }) {
   // out
   if (!rules.canOut) return NextResponse.json({ ...state, refused: true });
   if (rules.early && b?.early !== true) return NextResponse.json({ ...state, confirmEarly: true });
-  const patch = { out_at: now.toISOString(), ...(rules.early ? { left_early: true } : {}) };
+  const patch = { out_at: now.toISOString(), ...(rules.early ? { left_early: true } : {}), ...(onBreak ? { breaks: breaks.map((x, i) => (i === breaks.length - 1 ? { ...x, to: now.toISOString() } : x)) } : {}) };
   let { error: upErr } = await db.from("staff_attendance").update(patch).eq("id", today.id).is("out_at", null);
   if (upErr && rules.early) ({ error: upErr } = await db.from("staff_attendance").update({ out_at: patch.out_at }).eq("id", today.id).is("out_at", null));
   if (upErr) return fail("Could not save. Please try again.", 500);

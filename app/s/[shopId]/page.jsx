@@ -16,6 +16,7 @@ import TableBar from "@/components/customer/TableBar";
 import DietMark from "@/components/customer/DietMark";
 import UsualBanner from "@/components/customer/UsualBanner";
 import MyToken from "@/components/customer/MyToken";
+import { pairFor } from "@/lib/pairing";
 import { openCashfreeCheckout } from "@/lib/cashfreeCheckout";
 import { whatsappMenuLink } from "@/lib/share";
 import { searchItems } from "@/lib/suggest";
@@ -30,6 +31,7 @@ export default function CustomerMenu({ params }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [cat, setCat] = useState("All");
+  const [autoPay, setAutoPay] = useState(false); // one-tap pay from the cart bar / "Same as last time"
   const [cart, setCart] = useState({}); // key -> { itemId, notes, qty }
   const [customizing, setCustomizing] = useState(null);
   const [cartOpen, setCartOpen] = useState(false);
@@ -75,7 +77,15 @@ export default function CustomerMenu({ params }) {
   }, [shopId]);
 
   // Item names and categories in the customer's language (display only; orders keep the shop's names).
-  const items = useMemo(() => (data?.items || []).map((i) => ({ ...i, en: i.name, enCat: i.category, name: tr(i.name), category: tr(i.category) })), [data, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Categories typed slightly differently ("Cigarettes", "cigarettes ", "Teas") show as one section.
+  const items = useMemo(() => {
+    const seen = new Map();
+    const tidy = (c) => { const v = String(c || "").replace(/\s+/g, " ").trim() || "Menu"; const k = v.toLowerCase().replace(/s$/, ""); if (!seen.has(k)) seen.set(k, v.charAt(0).toUpperCase() + v.slice(1)); return seen.get(k); };
+    return (data?.items || []).map((i) => ({ ...i, en: i.name, enCat: i.category, name: tr(i.name), category: tidy(tr(i.category)) }));
+  }, [data, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  // ?embed=1: shown inside the phone on our website, so no footer or help button.
+  const [embed, setEmbed] = useState(false);
+  useEffect(() => { setEmbed(new URLSearchParams(window.location.search).get("embed") === "1"); }, []);
   useEffect(() => { if (data?.shop?.name) document.title = `${data.shop.name} · Order & pay · by Paytoken`; }, [data]);
   useEffect(() => { setCat("All"); }, [lang]); // category names change with the language
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
@@ -131,6 +141,7 @@ export default function CustomerMenu({ params }) {
     const next = {};
     for (const l of usual) next[l.key] = { itemId: l.item.id, notes: l.notes, qty: l.qty };
     setCart(next);
+    setAutoPay(true); // "Same as last time": straight to paying
     setCartOpen(true);
   };
 
@@ -151,6 +162,7 @@ export default function CustomerMenu({ params }) {
   if (error) return <main className="wrap" style={{ padding: 40 }}><p className="err">{error === "notfound" ? t.shopNotFound : t.err.failed}</p></main>;
   if (!data) return <PaytokenLoader label={t.loading} />;
   const { shop, popular = [], suggest, hours } = data;
+  const browse = (hours && !hours.open) || !shop.accepting_orders; // closed: the menu still shows, ordering doesn't
   const suggested = (suggest?.ids || []).map((id) => byId.get(id)).filter(Boolean);
   const dietOk = (i) => !diet || (diet === "veg" ? i.diet === "veg" : i.diet === "nonveg" || i.diet === "egg");
   const tagOk = (i) => !tag || (i.tags || []).includes(tag);
@@ -164,13 +176,13 @@ export default function CustomerMenu({ params }) {
   // Only a table this shop really has (and only on plans with table ordering).
   const table = tableParam && hasFeature(shop, "tables") && tableParam <= Number(shop.table_count || 0) ? tableParam : null;
 
-  // Cart suggestion: the owner's chosen item, or else the cheapest snack not already in the cart.
+  // Cart suggestion: the owner's chosen item, or else something that goes with what's in the cart.
   const inCart = new Set(lines.map((l) => l.item.id));
   const orderable = (i) => i && !i.counter_only && i.price > 0 && !inCart.has(i.id);
   const chosen = byId.get(shop.upsell_item_id);
   const upsellItem = orderable(chosen)
     ? chosen
-    : items.filter((i) => orderable(i) && !(withOptions && hasOptions(i.enCat, i.en, !!i.spice))).sort((a, b) => a.price - b.price)[0] || null;
+    : pairFor(lines.map((l) => l.item), items, (i) => orderable(i) && !(withOptions && hasOptions(i.enCat, i.en, !!i.spice)));
   const shareUrl = whatsappMenuLink(shop, items, t.shareLine, `${(process.env.NEXT_PUBLIC_SITE_URL || window.location.origin).replace(/\/+$/, "")}/s/${shopId}`);
 
   return (
@@ -188,7 +200,7 @@ export default function CustomerMenu({ params }) {
             <a href={shareUrl} target="_blank" rel="noreferrer" className="btn" style={{ minHeight: 36, fontSize: 14, background: "#25d366", color: "#08321a" }}>
               {t.share}
             </a>
-            <HelpButton who="customer" shopId={shopId} lang={lang} />
+            {!embed && <HelpButton who="customer" shopId={shopId} lang={lang} />}
           </div>
         </div>
       </header>
@@ -196,26 +208,26 @@ export default function CustomerMenu({ params }) {
       {table && <TableBar shopId={shopId} table={table} t={t} />}
       <div className="wrap" style={{ maxWidth: 760, paddingTop: 16 }}>
         {!table && <MyToken shopId={shopId} t={t} />}
-        {hours && !hours.open ? (
+        {hours && !hours.open && (
           <div className="card closed-card" role="status">
             <div style={{ fontSize: 40 }} aria-hidden="true">🌙</div>
             <h2 style={{ fontSize: 24 }}>{t.closed}</h2>
             {hours.next && <p style={{ fontSize: 18, margin: "6px 0 0" }}>{t.opensAt(t.when(hours.next, t.days))}</p>}
             <p className="muted" style={{ margin: "10px 0 0", fontSize: 14 }}>{t.hours}: {hours.text}</p>
           </div>
-        ) : !shop.accepting_orders ? (
-          <p className="card" style={{ textAlign: "center", fontSize: 18 }}>{t.paused}</p>
-        ) : items.length === 0 ? (
+        )}
+        {hours?.open !== false && !shop.accepting_orders && <p className="card" style={{ textAlign: "center", fontSize: 18 }}>{t.paused}</p>}
+        {items.length === 0 ? (
           <p className="card" style={{ textAlign: "center", fontSize: 18 }}>{t.noMenu}</p>
         ) : (
           <>
-            <UsualBanner lines={usual} t={t} noteLabel={noteLabel} onReorder={reorder} />
+            {!browse && <UsualBanner lines={usual} t={t} noteLabel={noteLabel} onReorder={reorder} />}
             <div className="search-box">
               <span aria-hidden="true">🔍</span>
               <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.search} aria-label={t.search} enterKeyHint="search" />
               {query && <button type="button" className="search-clear" onClick={() => setQuery("")} aria-label={t.clearSearch}>×</button>}
             </div>
-            {!query && suggested.length > 0 && (
+            {!browse && !query && suggested.length > 0 && (
               <div className="suggest">
                 <div className="suggest-title">{t.slot[suggest.slot]}</div>
                 <div className="suggest-row">
@@ -255,14 +267,14 @@ export default function CustomerMenu({ params }) {
             )}
             <div className="grid">
               {shown.map((i) => (
-                <ItemCard key={i.id} item={i} qty={qtyOf(i.id)} popular={popular.includes(i.id)} t={t}
+                <ItemCard key={i.id} item={i} qty={qtyOf(i.id)} popular={popular.includes(i.id)} t={t} browse={browse}
                   onAdd={() => onAdd(i)} onMinus={() => onMinus(i)} />
               ))}
             </div>
           </>
         )}
       </div>
-      <div className="wrap" style={{ paddingBottom: 96 }}>
+      {!embed && <div className="wrap" style={{ paddingBottom: 96 }}>
         <footer className="shop-legal">
           <b>{shop.contact?.name || shop.name}</b>
           {shop.contact?.address && <span>{shop.contact.address}</span>}
@@ -271,15 +283,16 @@ export default function CustomerMenu({ params }) {
           <nav aria-label="Policies"><a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/refund-policy">Cancellation &amp; refunds</a> · <a href="/contact">Contact</a></nav>
         </footer>
         <PoweredBy text={t.ownShop} />
-      </div>
-      <CartBar count={count} total={total} t={t} onOpen={() => setCartOpen(true)} />
+      </div>}
+      {!browse && <CartBar count={count} total={total} t={t} onOpen={() => { setAutoPay(false); setCartOpen(true); }}
+        onPay={!table ? () => { setAutoPay(true); setCartOpen(true); } : null} />}
       {customizing && (
         <CustomizeSheet item={customizing} t={t} noteLabel={noteLabel} onClose={() => setCustomizing(null)}
           onAdd={(notes, qty) => { addLine(customizing.id, notes, qty); setCustomizing(null); }} />
       )}
       {cartOpen && (
         <CartSheet shop={shop} table={table} lines={lines} t={t} noteLabel={noteLabel} onChange={changeLine}
-          onClose={() => setCartOpen(false)} onPaid={onPaid} onSoldOut={removeSoldOut}
+          autoPay={autoPay} onClose={() => { setCartOpen(false); setAutoPay(false); }} onPaid={onPaid} onSoldOut={removeSoldOut}
           upsellItem={upsellItem} onAddUpsell={() => upsellItem && addLine(upsellItem.id, [], 1)} />
       )}
     </main>

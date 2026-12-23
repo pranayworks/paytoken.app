@@ -4,6 +4,7 @@ import DietMark from "@/components/customer/DietMark";
 import MenuPhoto from "@/components/owner/MenuPhoto";
 import { useTr } from "@/components/owner/OwnerShell";
 import CategoryPick from "@/components/owner/CategoryPick";
+import { isRestricted } from "@/lib/restricted";
 
 const DIETS = [["", "Not set"], ["veg", "Veg"], ["nonveg", "Non-veg"], ["egg", "Egg"]];
 
@@ -88,7 +89,7 @@ export default function MenuRow({ item, cats = [], shopId, stock = false, onSave
         {item.available ? tr("✓ Available") : tr("🚫 Sold out")}
       </button>
       <label className="row" style={{ gap: 6, fontSize: 14 }}>
-        <input type="checkbox" checked={item.counter_only} onChange={(e) => onSave({ counter_only: e.target.checked })} style={check} /> {tr("Counter only")}
+        <input type="checkbox" checked={item.counter_only || isRestricted(item.name, item.category)} disabled={isRestricted(item.name, item.category)} onChange={(e) => onSave({ counter_only: e.target.checked })} style={check} /> {isRestricted(item.name, item.category) ? tr("Counter only (by law)") : tr("Counter only")}
       </label>
       <button className="btn-soft" onClick={startEdit} aria-label={`Edit ${item.name}`}>{tr("✏️ Edit")}</button>
       {confirmDelete ? (

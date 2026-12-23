@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Sheet from "@/components/customer/Sheet";
 import { rupees } from "@/lib/format";
 import Upsell from "@/components/customer/Upsell";
@@ -10,7 +10,7 @@ import { pickupSlots, slotLabel, ARRIVE_CHOICES } from "@/lib/schedule";
 const isMobile = (p) => /^[6-9]\d{9}$/.test(p);
 
 // Cart preview: change quantities, remove items, then pay.
-export default function CartSheet({ shop, table = null, lines, t, noteLabel, onChange, onClose, onPaid, upsellItem, onAddUpsell, onSoldOut }) {
+export default function CartSheet({ shop, table = null, lines, t, noteLabel, onChange, onClose, onPaid, upsellItem, onAddUpsell, onSoldOut, autoPay = false }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [phone, setPhone] = useState("");
@@ -52,8 +52,10 @@ export default function CartSheet({ shop, table = null, lines, t, noteLabel, onC
   }, [canLater, shop, when]);
   const later = canLater && when === "later" && !!slot;
 
+  // The phone number is asked once, then remembered on this phone (shown as "📱 98…10 · Change").
+  const [savedPhone, setSavedPhone] = useState(false);
   useEffect(() => {
-    try { setPhone(localStorage.getItem("nk_phone") || ""); } catch {}
+    try { const p = localStorage.getItem("nk_phone") || ""; setPhone(p); setSavedPhone(isMobile(p)); } catch {}
   }, []);
 
   const [locating, setLocating] = useState(false);
@@ -67,6 +69,15 @@ export default function CartSheet({ shop, table = null, lines, t, noteLabel, onC
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 },
     );
   });
+
+  // One tap: "Pay ₹X" on the cart bar, or "Same as last time", pays straight away when nothing else is needed.
+  const autoDone = useRef(false);
+  useEffect(() => {
+    if (!autoPay || autoDone.current || busy) return;
+    if (needsPhone && !isMobile(phone)) return; // waits until the saved number is read; if none, the customer types it
+    autoDone.current = true;
+    pay();
+  }, [autoPay, phone, needsPhone]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pay = async () => {
     if (needsPhone && !isMobile(phone)) return setError(t.phoneBad);
@@ -207,9 +218,11 @@ export default function CartSheet({ shop, table = null, lines, t, noteLabel, onC
       {(needsPhone || rewardsOn) && (
         <label style={{ display: "block", margin: "6px 0 12px", fontSize: 14, fontWeight: 600 }}>
           {needsPhone ? t.phone : t.rewardPhone}
-          <input type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={10} value={phone} disabled={busy}
+          {savedPhone && isMobile(phone) ? (
+            <span className="saved-phone">📱 {phone.slice(0, 2)}••••••{phone.slice(-2)} <button type="button" className="cup-name-btn" onClick={() => setSavedPhone(false)} disabled={busy}>{t.change}</button></span>
+          ) : <input type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={10} value={phone} disabled={busy}
             onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))} placeholder="9876543210"
-            style={{ width: "100%", marginTop: 4, fontSize: 18, letterSpacing: 1 }} />
+            style={{ width: "100%", marginTop: 4, fontSize: 18, letterSpacing: 1 }} />}
           {rewardsOn && <span className="reward-note">{reward ? (reward.freeNow ? t.rewardNow : t.rewardProgress(reward.count, reward.every)) : t.rewardHow(shop.loyalty_every)}</span>}
         </label>
       )}

@@ -30,7 +30,7 @@ export default async function LiveDemo() {
           </div>
         </div>
         <div className="mk-device" aria-hidden="true">
-          <iframe src={DEMO_PATH} title="Paytoken demo shop" loading="lazy" tabIndex={-1} />
+          <iframe src={`${DEMO_PATH}?embed=1`} title="Paytoken demo shop" loading="lazy" tabIndex={-1} />
         </div>
       </div>
     </section>

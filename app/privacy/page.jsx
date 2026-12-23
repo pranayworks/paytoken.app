@@ -10,7 +10,7 @@ export default function Privacy() {
     <LegalPage title="Privacy policy" updated={LEGAL_UPDATED}>
       <p>
         {COMPANY.name} (&quot;Paytoken&quot;, &quot;we&quot;, &quot;us&quot;) runs QR ordering for tea stalls, tiffin centres and other small
-        shops in India. This policy explains, in plain words, what personal data we collect, why, who we share it with, how long we keep it,
+        shops in India. This Privacy Policy explains what personal data we collect, why, who we share it with, how long we keep it,
         and the rights you have under India&apos;s Digital Personal Data Protection Act, 2023 and its Rules (&quot;DPDP law&quot;).
       </p>
       <p>We collect only what we need to run the service. <strong>We never sell your personal data, and we don&apos;t show ads.</strong></p>
@@ -22,6 +22,9 @@ export default function Privacy() {
         <li><strong>Mobile number:</strong> only when you pay online, because our payment partner needs it to process the payment. It is sent to the payment partner and is not saved in our order records. Your phone may remember it so you don&apos;t have to type it again.</li>
         <li><strong>Name and email:</strong> only if you choose to give them (for example to receive a receipt or a reply from us). We don&apos;t ask for them to place an order.</li>
         <li><strong>Payment details:</strong> the payment reference and status. Your UPI PIN, card number and bank details go only to the payment partner. We never see or store them.</li>
+        <li><strong>Rewards (optional):</strong> if a shop offers rewards and you enter your mobile number, we store only a one-way code derived from it (not the number) to count your orders at that shop.</li>
+        <li><strong>Name on cup (optional):</strong> a first name you type so the shop knows whose item is whose. It is shown to the shop with that order only.</li>
+        <li><strong>Ready alerts (optional):</strong> if you turn on &quot;Alert me when ready&quot;, your browser&apos;s notification address is stored with that order only, to send the alert.</li>
         <li><strong>Feedback:</strong> a 👍/👎 and any short note you choose to write. The shop sees it.</li>
         <li><strong>Fraud protection:</strong> a scrambled one-way code made from your network address and browser, never the address itself. We use it to stop fake or repeated orders.</li>
       </ul>
@@ -39,6 +42,7 @@ export default function Privacy() {
         <li>
           <strong>Payment account:</strong> customer payments go to your shop&apos;s own Cashfree account. You give your Cashfree app ID and secret key in Settings; we store them locked (encrypted) and use them only to create your customers&apos; payments. Your bank details stay with Cashfree.
         </li>
+        <li><strong>Staff:</strong> name, mobile number, role, and attendance times (entry, exit and breaks) recorded when staff mark attendance.</li>
         <li><strong>Messages:</strong> if you turn on the daily WhatsApp summary or we send renewal reminders, we use your WhatsApp number for that.</li>
       </ul>
       <p><strong>Why:</strong> to run your shop&apos;s ordering, show your reports, pay out your money, bill you for your plan, send reminders and give support.</p>
@@ -70,7 +74,8 @@ export default function Privacy() {
         <li><strong>The shop</strong> you order from (your order, token, payment status and feedback).</li>
         <li><strong>Payment partner</strong> (Cashfree Payments): payments, refunds, shop bank verification and payouts.</li>
         <li><strong>Database and hosting:</strong> Supabase (our database, stored in Mumbai, India) and Vercel (website hosting).</li>
-        <li><strong>Messages:</strong> Resend (emails to our team) and WhatsApp by Meta (summaries and reminders to shop owners).</li>
+        <li><strong>Messages:</strong> Google (Gmail) and Resend for emails, and WhatsApp by Meta for summaries and reminders to shop owners.</li>
+        <li><strong>Error monitoring:</strong> Sentry, which receives technical details of errors (page, browser, time) so we can fix problems. We do not send payment details to it.</li>
         <li><strong>Fonts:</strong> our pages load fonts from Google Fonts, which receives your network address like any website visit.</li>
         <li><strong>The law:</strong> government or police, only when the law requires it.</li>
       </ul>

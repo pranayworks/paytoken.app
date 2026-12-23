@@ -9,11 +9,12 @@ export default function Refunds() {
     <LegalPage title="Cancellation & refund policy" updated={LEGAL_UPDATED}>
       <h2>1. Orders at a shop (customers)</h2>
       <ul>
-        <li><strong>Paid but no token shown?</strong> Wait a minute and refresh the order page; confirmations can be slow. If it still doesn&apos;t show, show the payment to the shop counter with the payment reference.</li>
+        <li><strong>Payment made but no token shown:</strong> please do not pay again. The order page keeps checking the payment and shows the token as soon as it is confirmed. If it does not appear, show the order code displayed on the page to the shop staff, who can verify the payment instantly.</li>
         <li><strong>Money deducted but the payment failed:</strong> your bank or UPI app returns it automatically, usually within 5–7 working days.</li>
-        <li><strong>Item not available, wrong or missing:</strong> the shop will replace it or refund you. Refunds of online payments go back to the same UPI account, card or bank, usually within 5–7 working days after the shop starts the refund.</li>
-        <li><strong>Cancelling:</strong> you can ask the counter to cancel before the shop starts preparing. Food and drinks already made or handed over can&apos;t be cancelled.</li>
-        <li><strong>Cash orders:</strong> nothing is charged until you pay at the counter. If you don&apos;t collect and pay, the shop may cancel the order.</li>
+        <li><strong>Item unavailable after payment:</strong> the shop refunds the unavailable item(s), or the whole order if nothing can be served. Online payments are refunded to the original UPI account, card or bank account, normally within 3–5 working days of the refund being initiated (subject to your bank). Cash payments are refunded in cash at the shop.</li>
+        <li><strong>Wrong or missing item:</strong> please inform the shop staff before leaving, with your token number. The shop will replace the item or refund it.</li>
+        <li><strong>Cancellation by the customer:</strong> an order may be cancelled from the order page within 1 minute of payment, provided the shop has not marked it ready. Online payments for such orders are refunded in full automatically. After that, please request cancellation from the shop staff; items already prepared or handed over cannot be cancelled.</li>
+        <li><strong>Cash orders:</strong> nothing is charged until you pay at the shop. An unpaid cash order is cancelled automatically if it is not collected within 30 minutes (or 30 minutes after the chosen pickup time). A device with repeated uncollected cash orders may be asked to pay online.</li>
         <li>The shop decides refunds for its food and drinks. If a shop doesn&apos;t respond, contact us with the shop name, token number, date and payment reference, and we&apos;ll follow it up.</li>
       </ul>
 

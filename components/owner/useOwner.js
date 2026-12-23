@@ -46,7 +46,7 @@ export function useShop(shopId, user) {
       let role = "owner";
       if (data.owner_id !== user.id) {
         const { data: m } = await sb.from("shop_members").select("role").eq("shop_id", shopId).eq("user_id", user.id).maybeSingle();
-        role = m?.role || "none";
+        role = m?.role === "partner" ? "owner" : m?.role || "none"; // co-owner: same screens as the owner
       }
       setShop({ ...data, role });
     });

@@ -8,6 +8,7 @@ import Attendance from "@/components/owner/Attendance";
 import { useTr } from "@/components/owner/OwnerShell";
 
 const ROLES = {
+  partner: ["Co-owner", "Full access like the owner, with their own login (partner, family member)"],
   manager: ["Manager", "Everything except Staff and Settings: orders, tables, bills, menu, sales report"],
   cashier: ["Cashier", "Live orders, tables, reservations; prints bills and takes payments"],
   waiter: ["Waiter", "Live orders, tables, reservations; seats guests and prints bills (no payments)"],

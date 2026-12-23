@@ -3,7 +3,7 @@ import SiteFooter from "@/components/marketing/SiteFooter";
 import FloatingCta from "@/components/marketing/FloatingCta";
 
 // Common frame for every website page: menu bar, optional page title band, footer, help buttons.
-export default function PageShell({ title, sub, children }) {
+export default function PageShell({ title, sub, children, noContact = false }) {
   return (
     <>
       <SiteHeader />
@@ -16,8 +16,8 @@ export default function PageShell({ title, sub, children }) {
         </section>
       )}
       <main>{children}</main>
-      <SiteFooter />
-      <FloatingCta />
+      <SiteFooter noContact={noContact} />
+      {!noContact && <FloatingCta />}
     </>
   );
 }

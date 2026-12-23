@@ -9,7 +9,7 @@ import { cleanPhone, isPhone, phoneEmail, phoneOf } from "@/lib/staffLogin";
 import { logActivity } from "@/lib/activity";
 
 export const dynamic = "force-dynamic";
-const ROLES = ["manager", "cashier", "waiter", "kitchen"];
+const ROLES = ["partner", "manager", "cashier", "waiter", "kitchen"]; // partner = co-owner (full access)
 const fail = (error, status = 400) => NextResponse.json({ error }, { status });
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 

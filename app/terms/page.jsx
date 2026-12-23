@@ -9,9 +9,9 @@ export default function Terms() {
   return (
     <LegalPage title="Terms of service" updated={LEGAL_UPDATED}>
       <p>
-        These terms are an agreement between {COMPANY.name} (&quot;Paytoken&quot;, &quot;we&quot;, &quot;us&quot;) and anyone who uses the
-        Paytoken website, a shop&apos;s ordering page, or the shop dashboard (&quot;you&quot;). By using Paytoken you agree to these terms
-        and to our <a href="/privacy">privacy policy</a>. If you don&apos;t agree, please don&apos;t use the service.
+        These Terms of Service (&quot;Terms&quot;) constitute a binding agreement between {COMPANY.name} (&quot;Paytoken&quot;, &quot;we&quot;, &quot;us&quot;) and anyone who uses the
+        Paytoken website, a shop&apos;s ordering page, or the shop dashboard (&quot;you&quot;). By accessing or using Paytoken you accept these Terms
+        and our <a href="/privacy">Privacy Policy</a>. If you do not accept them, you must not use the service.
       </p>
 
       <h2>1. What Paytoken is</h2>
@@ -28,7 +28,8 @@ export default function Terms() {
         <li><strong>Paying cash at the counter</strong> (where the shop allows it): you get a token straight away, but the shop hands over your order only after you pay at the counter. A shop may cancel a cash order that isn&apos;t paid for, and may limit how many unpaid cash orders one phone can place.</li>
         <li><strong>Your token</strong> is valid only at that shop, on that day, and only once. Show the live token screen at the counter. A screenshot, an old token or someone else&apos;s token isn&apos;t valid.</li>
         <li>Prices shown include what the shop charges. Any taxes are the shop&apos;s responsibility.</li>
-        <li>For a wrong or missing item, speak to the shop counter first. See our <a href="/refund-policy">cancellation &amp; refund policy</a>.</li>
+        <li>For a wrong, missing or unavailable item, please inform the shop staff first. An order may be cancelled from the order page within 1 minute of payment, until it is marked ready. See our <a href="/refund-policy">Cancellation &amp; Refund Policy</a>.</li>
+        <li><strong>Rewards</strong> (where a shop offers them) are counted by mobile number, are offered by the shop, have no cash value and may be changed or withdrawn by the shop.</li>
         <li>Don&apos;t misuse the service: no fake orders, no copying or editing tokens, no trying to change prices or get around payment. We may block devices that do this, and fraud may be reported to the police.</li>
       </ul>
 
@@ -36,7 +37,7 @@ export default function Terms() {
       <ul>
         <li><strong>Who can sign up:</strong> adults (18+) running a genuine business in India. The details you give us must be true and kept up to date.</li>
         <li><strong>Your responsibilities:</strong> your menu, prices, stock, food quality and safety; your licences (including your FSSAI food licence and any local trade licence); taxes on your sales; and serving customers who have paid.</li>
-        <li><strong>Not allowed online:</strong> anything illegal to sell online, including tobacco, cigarettes, alcohol and medicines. These can only be listed as &quot;buy at counter&quot;.</li>
+        <li><strong>Restricted items:</strong> tobacco products, cigarettes, alcohol, medicines and any other item that may not lawfully be sold online may be displayed only as &quot;buy at counter&quot;. Paytoken automatically prevents such items from being ordered or paid for online, and the shop remains responsible for complying with all age and sale restrictions (including the COTPA Act, 2003) at the counter.</li>
         <li><strong>Refunds to your customers</strong> for wrong, missing or unavailable items are your responsibility. Paytoken and the payment partner help you process them.</li>
         <li><strong>Your account:</strong> keep your password safe and don&apos;t share your login outside your shop. Actions taken from your account are treated as yours. Tell us immediately if you think someone else has used it.</li>
         <li><strong>Customer payments and payouts:</strong> online payments go into your shop&apos;s own Cashfree account, which you connect in Settings after Cashfree verifies your business. Cashfree sends the money to your bank on its settlement schedule. Payment partner fees and timelines apply. Paytoken does not hold your customers&apos; money.</li>
@@ -61,7 +62,7 @@ export default function Terms() {
 
       <h2>6. Our service</h2>
       <ul>
-        <li>We work hard to keep Paytoken running, but internet, phone, bank or payment-partner problems can happen. Please keep a way to take orders at the counter.</li>
+        <li>We take reasonable care to keep Paytoken available, but interruptions caused by internet, telecom, bank or payment-partner outages may occur. Shops should keep an alternative means of taking orders at the counter.</li>
         <li>We may improve or change features. If a change removes something important you pay for, we&apos;ll tell you in advance.</li>
         <li>The Paytoken name, logo and software belong to us. Shops get permission to use them only to run their shop with Paytoken.</li>
       </ul>
