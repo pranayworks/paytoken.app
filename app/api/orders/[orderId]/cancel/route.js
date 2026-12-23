@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isUuid } from "@/lib/format";
 import { safeEqual } from "@/lib/secure";
 import { cashfreeRefundFor } from "@/lib/shopGateway";
+import { returnStock } from "@/lib/stock";
 
 export const dynamic = "force-dynamic";
 const fail = (error, status = 400, code = "") => NextResponse.json({ error, ...(code ? { code } : {}) }, { status });
@@ -41,5 +42,6 @@ export async function POST(req, { params }) {
     status: "cancelled", refunded_amount: (o.refunded_amount || 0) + o.amount, refunds: [...(Array.isArray(o.refunds) ? o.refunds : []), entry],
   }).eq("id", o.id).eq("status", "paid").is("ready_at", null);
   if (upErr) return fail(how === "online" ? "Your money is being refunded, but the order didn't update. Please show this screen at the counter." : "Couldn't cancel. Please try again.", 500);
+  await returnStock(db, o, "customer cancelled").catch(() => {});
   return NextResponse.json({ ok: true, how, amount: o.amount });
 }

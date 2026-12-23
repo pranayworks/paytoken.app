@@ -7,6 +7,7 @@ import { indiaToday, rupees } from "@/lib/format";
 import TokenMatch from "@/components/kot/TokenMatch";
 import FindPayment from "@/components/kot/FindPayment";
 import MakeNow from "@/components/kot/MakeNow";
+import StockReminder from "@/components/owner/StockReminder";
 import KotTicket from "@/components/kot/KotTicket";
 import KotSlip from "@/components/kot/KotSlip";
 import NewOrderAlert from "@/components/kot/NewOrderAlert";
@@ -116,6 +117,7 @@ export default function KotBoard({ shop }) {
         <TokenMatch shopId={shop.id} onDone={load} />
         <FindPayment shopId={shop.id} onFound={load} />
         <SoldOutPanel shopId={shop.id} />
+        <StockReminder shop={shop} />
         <MakeNow orders={pending.filter((o) => !o.ready_at)} />
         <div className="row" style={{ gap: 32, margin: "8px 0 18px" }}>
           {stats.map(([label, value]) => (

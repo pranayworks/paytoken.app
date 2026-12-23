@@ -1,6 +1,7 @@
 "use client";
 import CashChecks from "@/components/owner/CashChecks";
 import MoneyToBank from "@/components/owner/MoneyToBank";
+import StockReminder from "@/components/owner/StockReminder";
 import VoiceSummary from "@/components/owner/VoiceSummary";
 import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -75,6 +76,7 @@ function Overview({ shop }) {
           </Panel>
         )}
       </div>
+      <StockReminder shop={shop} />
       <MoneyToBank shop={shop} />
       {shop.role === "owner" && <CashChecks shop={shop} limit={3} compact />}
       {r?.items?.length > 0 && (

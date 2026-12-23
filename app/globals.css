@@ -1051,3 +1051,13 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .a2hs b { font-size: 15px; }
 .upi-lite-tip { font-size: 12.5px; margin: 10px 0 0; }
 @media (prefers-color-scheme: dark) { .a2hs { background: #0e2236; color: #cfe7ff; border-color: #1f4b75; } }
+
+/* Stock book */
+.stock-remind { padding: 12px 14px; border-radius: 14px; background: #fff7d6; border: 2px solid #f5b301; color: #3b2a00; }
+.stock-low { padding: 12px 14px; border-radius: 14px; background: #fde8e8; border: 2px solid #ef4444; color: #7f1d1d; }
+.stock-table { width: 100%; border-collapse: collapse; font-size: 15px; }
+.stock-table th, .stock-table td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.stock-table th { font-size: 13px; color: var(--muted, #666); font-weight: 600; }
+.stock-table tr.low td { background: rgba(239, 68, 68, .07); }
+.stock-zero { color: #b91c1c; }
+@media (prefers-color-scheme: dark) { .stock-remind { background: #3a2c05; color: #ffe6a6; } .stock-low { background: #3b1010; color: #fecaca; } }

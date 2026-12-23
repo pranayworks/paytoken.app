@@ -28,6 +28,7 @@ export default function MenuRow({ item, cats = [], shopId, stock = false, onSave
     if ("diet" in item) Object.assign(patch, { diet: form.diet || null, description: form.description.trim().slice(0, 140), spice: form.spice });
     if (stock && "stock" in item) patch.stock = form.stock === "" ? null : Math.max(0, parseInt(form.stock, 10) || 0);
     if (patch.stock > 0 && !item.available) patch.available = true; // restocked
+    if ("stock" in patch) patch.low_alerted_at = null; // new count: warn again when it runs low
     await onSave(patch);
     setEditing(false);
   };
