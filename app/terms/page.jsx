@@ -54,36 +54,48 @@ export default function Terms() {
         <li>Cancellation and refunds of plan fees are described in our <a href="/refund-policy">refund policy</a>, unless your written agreement with us says otherwise.</li>
       </ul>
 
-      <h2>5. Acceptable use</h2>
+      <h2>5. Age-restricted and regulated products</h2>
+      <p>This section applies to tobacco products (including cigarettes, bidis, gutkha and pan masala containing tobacco), alcohol, medicines and any other product whose sale is restricted by law.</p>
+      <ul>
+        <li><strong>Sale to minors is prohibited.</strong> Under Section 6 of the Cigarettes and Other Tobacco Products Act, 2003 (COTPA), tobacco products must not be sold to any person under 18 years of age, or within 100 yards of any educational institution. Shops must display the statutory board stating that sale of tobacco products to a person under 18 is a punishable offence.</li>
+        <li><strong>Prohibited products.</strong> Electronic cigarettes and similar devices are banned under the Prohibition of Electronic Cigarettes Act, 2019 and must not be listed or sold through Paytoken. Alcohol may be listed only where the shop holds a valid licence under the applicable State excise law and that law permits it; medicines only by a licensed seller under the Drugs and Cosmetics Act, 1940, and never prescription-only medicines.</li>
+        <li><strong>The shop is solely responsible.</strong> Paytoken is only a technology platform for menus, orders and payments. It does not sell these products, does not verify the age or identity of customers, and does not check the shop&apos;s licences. The shop is solely and entirely responsible for checking the customer&apos;s age (asking for proof of age where in doubt), for refusing sale to anyone under the legal age, and for complying with every law, licence condition and local rule that applies. Any sale of such products through or at the shop is made at the shop&apos;s own risk.</li>
+        <li><strong>Hand over in person only.</strong> Age-restricted products must be handed over only in person at the shop, after the age check. A paid order does not oblige the shop to sell to an underage customer; in that case the shop must refuse and refund that item.</li>
+        <li><strong>Customers.</strong> By ordering an age-restricted product, the customer confirms that they are of the legal age for it. The shop may ask for proof of age and may refuse the sale.</li>
+        <li><strong>Indemnity.</strong> The shop agrees to indemnify and hold harmless Paytoken, its owners and staff against any claim, fine, penalty, prosecution, loss or cost arising from the shop&apos;s sale or listing of age-restricted or regulated products, including any sale to a minor.</li>
+        <li><strong>Our rights.</strong> Paytoken may, without notice, hide or remove any such item, report suspected unlawful sales to the authorities where required by law, and suspend or close the account of a shop that breaks these rules.</li>
+      </ul>
+
+      <h2>6. Acceptable use</h2>
       <p>
         Nobody may use Paytoken to break the law, cheat customers, upload false or offensive content, attack or overload our systems, try to
         access other shops&apos; data, or copy our software. We may suspend or close an account that does this, after a warning where possible.
       </p>
 
-      <h2>6. Our service</h2>
+      <h2>7. Our service</h2>
       <ul>
         <li>We take reasonable care to keep Paytoken available, but interruptions caused by internet, telecom, bank or payment-partner outages may occur. Shops should keep an alternative means of taking orders at the counter.</li>
         <li>We may improve or change features. If a change removes something important you pay for, we&apos;ll tell you in advance.</li>
         <li>The Paytoken name, logo and software belong to us. Shops get permission to use them only to run their shop with Paytoken.</li>
       </ul>
 
-      <h2>7. Limits of our responsibility</h2>
+      <h2>8. Limits of our responsibility</h2>
       <ul>
         <li>We are not responsible for the food, drinks or service a shop provides, or for disputes between a shop and its customers, though we will try to help.</li>
         <li>We are not responsible for losses caused by things outside our control, such as internet or power cuts, bank or UPI outages, or problems at the payment partner.</li>
         <li>As far as the law allows, our total liability to a shop for any claim is limited to the plan fees that shop paid us in the 3 months before the claim, and to a customer, the amount of the order concerned. Nothing here limits liability that the law doesn&apos;t allow us to limit.</li>
       </ul>
 
-      <h2>8. Ending the service</h2>
+      <h2>9. Ending the service</h2>
       <p>
         A shop owner can stop using Paytoken at any time by telling us. We may suspend or end an account for non-payment, misuse or breaking
         these terms. When an account ends, we keep records only as our <a href="/privacy">privacy policy</a> describes.
       </p>
 
-      <h2>9. Changes to these terms</h2>
+      <h2>10. Changes to these terms</h2>
       <p>We may update these terms. The date at the top shows the latest version. For important changes, shop owners will be told before they apply. Continuing to use Paytoken after that means you accept the new terms.</p>
 
-      <h2>10. Law, disputes and complaints</h2>
+      <h2>11. Law, disputes and complaints</h2>
       <p>
         These terms follow the laws of India. We&apos;ll always try to sort out a problem by talking first. If that doesn&apos;t work, courts in{" "}
         {city}, Telangana have jurisdiction. For any complaint, contact our Grievance Officer. We acknowledge complaints within 48 hours and aim
