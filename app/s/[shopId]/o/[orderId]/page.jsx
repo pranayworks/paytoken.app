@@ -14,6 +14,7 @@ import { slotLabel } from "@/lib/schedule";
 import PaytokenLoader from "@/components/brand/PaytokenLoader";
 import ReadyAlert from "@/components/customer/ReadyAlert";
 import CancelOrder from "@/components/customer/CancelOrder";
+import AddToHome from "@/components/customer/AddToHome";
 
 // Buzz and chime once when the order becomes ready.
 function announceReady() {
@@ -199,6 +200,8 @@ function TokenView({ orderId }) {
         <span>{o.dineIn ? t.onBill : o.cashDue ? t.toPay : cash && o.token ? t.cashPaid : o.token ? t.paid : t.total}</span><span>{rupees(o.amount)}</span>
       </div>
       {o.paymentRef && <p className="muted" style={{ fontSize: 12 }}>{t.ref} {o.paymentRef}</p>}
+      {o.token && ["paid", "handed_over"].includes(o.status) && !o.dineIn && <AddToHome t={t} />}
+      {o.token && o.paymentMode === "cashfree" && ["paid", "handed_over"].includes(o.status) && <p className="muted upi-lite-tip">💡 {t.upiLite}</p>}
       {o.token && ["paid", "handed_over"].includes(o.status) && !o.cashDue && !o.dineIn && (
         <p style={{ margin: "6px 0 0" }}><a className="btn-soft bill-link" href={`/bill/${orderId}?c=${encodeURIComponent(code)}`} target="_blank" rel="noreferrer">🧾 {t.getBill}</a></p>
       )}

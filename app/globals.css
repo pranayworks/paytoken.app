@@ -1033,3 +1033,21 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .upi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .upi-app { min-height: 58px; font-size: 18px; font-weight: 800; border-radius: 14px; border: 2px solid var(--line); background: var(--soft); color: var(--ink); }
 .upi-app:active { transform: scale(.98); }
+
+/* Quick-pay QR cards: one bestseller per card (A4, 2 × 3, cut along the dashed lines) */
+.quick-sheet { width: min(100%, 210mm); margin: 0 auto; background: #fff; display: grid; grid-template-columns: 1fr 1fr; }
+.quick-card { aspect-ratio: 105 / 99; border: 1px dashed #bbb; padding: 4% 6%; display: grid; justify-items: center; align-content: center; gap: 1.5%; text-align: center; color: #22110C; font-family: Figtree, system-ui, sans-serif; container-type: inline-size; }
+.quick-shop { font-size: 5cqw; font-weight: 700; color: #CC1F3C; }
+.quick-name { font-size: 9cqw; font-weight: 800; line-height: 1.05; }
+.quick-price { font-size: 8cqw; font-weight: 800; background: #F5B301; border-radius: 3cqw; padding: 0 4cqw; }
+.quick-qr { width: 48cqw; margin: 2cqw 0; }
+.quick-qr svg { width: 100%; height: auto; display: block; }
+.quick-how { font-size: 4.6cqw; font-weight: 700; }
+.quick-te { font-size: 3.4cqw; opacity: .8; }
+.quick-by { font-size: 3cqw; opacity: .55; }
+@media print { .quick-sheet { width: 210mm; } }
+
+.a2hs { display: grid; gap: 6px; margin: 14px 0 4px; padding: 12px 14px; border-radius: 14px; background: #eef7ff; border: 1px solid #b6dcff; color: #0b3a66; text-align: left; font-size: 14px; }
+.a2hs b { font-size: 15px; }
+.upi-lite-tip { font-size: 12.5px; margin: 10px 0 0; }
+@media (prefers-color-scheme: dark) { .a2hs { background: #0e2236; color: #cfe7ff; border-color: #1f4b75; } }

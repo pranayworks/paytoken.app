@@ -2,6 +2,7 @@
 import { use, useEffect, useState } from "react";
 import QRCode from "qrcode";
 import ShopFrame from "@/components/owner/ShopFrame";
+import QuickCards from "@/components/owner/QuickCards";
 import { hasFeature } from "@/lib/features";
 import { INSTAGRAM, igHandle } from "@/lib/site";
 
@@ -59,6 +60,7 @@ function QrPoster({ shop }) {
             Share on WhatsApp
           </a>
         </div>
+        <QuickCards shop={shop} />
       </div>
     </div>
   );

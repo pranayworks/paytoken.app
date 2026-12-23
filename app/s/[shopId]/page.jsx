@@ -3,7 +3,7 @@ import { igHandle } from "@/lib/site";
 import HelpButton from "@/components/HelpButton";
 import { PoweredBy, ByPaytoken } from "@/components/brand/Logo";
 import { hasFeature } from "@/lib/features";
-import { use, useCallback, useEffect, useMemo, useState } from "react";
+import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLang } from "@/lib/i18n";
 import { lineKey, hasOptions } from "@/lib/options";
@@ -142,6 +142,17 @@ export default function CustomerMenu({ params }) {
     setAutoPay(true);
     setCartOpen(true);
   };
+  // "Tea QR": a quick-pay card's QR opens /s/<shop>?pay=<item> and pays for that item straight away.
+  const quickDone = useRef(false);
+  useEffect(() => {
+    if (!data || quickDone.current) return;
+    const want = new URLSearchParams(window.location.search).get("pay");
+    if (!want) return;
+    quickDone.current = true;
+    const item = items.find((i) => i.id === want);
+    const shut = (data.hours && !data.hours.open) || !data.shop.accepting_orders;
+    if (item && !shut && !table && !item.counter_only && item.available !== false) quickPay(item);
+  }, [data, items]); // eslint-disable-line react-hooks/exhaustive-deps
   // Remove one of this item: the most recently added line (drinks can have several, e.g. "Less sugar" and plain).
   const onMinus = (item) => {
     const keys = Object.keys(cart).filter((k) => cart[k].itemId === item.id);
