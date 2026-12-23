@@ -7,6 +7,8 @@ import DietQuickMark from "@/components/owner/DietQuickMark";
 import MenuFilters from "@/components/owner/MenuFilters";
 import CategoryPick from "@/components/owner/CategoryPick";
 import BulkAdd from "@/components/owner/BulkAdd";
+import SortCategories from "@/components/owner/SortCategories";
+import { guessCategory } from "@/lib/guessCategory";
 import { hasFeature } from "@/lib/features";
 import { useTr } from "@/components/owner/OwnerShell";
 
@@ -14,6 +16,7 @@ export default function MenuEditor({ shop, onShopChange }) {
   const tr = useTr();
   const [items, setItems] = useState(null);
   const [form, setForm] = useState({ name: "", category: "Tea", price: "", diet: "" });
+  const [catPicked, setCatPicked] = useState(false); // the owner chose a category: stop guessing from the name
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(""); // "" | "saving" | "ok"
   const [q, setQ] = useState("");
@@ -57,6 +60,7 @@ export default function MenuEditor({ shop, onShopChange }) {
       ...(form.diet ? { diet: form.diet } : {}),
     }));
     setForm({ ...form, name: "", price: "" });
+    setCatPicked(false);
   };
 
 
@@ -102,10 +106,11 @@ export default function MenuEditor({ shop, onShopChange }) {
           <button type="button" className="btn-ok" onClick={saveAll} disabled={saved === "saving"}>{tr("💾 Save menu")}</button>
         </div>
       )}
-      <BulkAdd shop={shop} sortFrom={items?.length || 0} onDone={load} />
+      <SortCategories items={items} cats={cats} onDone={load} />
+      <BulkAdd shop={shop} sortFrom={items?.length || 0} cats={cats} onDone={load} />
       <form onSubmit={add} className="card row">
-        <input placeholder={tr("Item name")} required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} style={{ flex: "2 1 180px" }} />
-        <CategoryPick key={cats.join("|")} cats={cats} value={form.category} onChange={(v) => setForm({ ...form, category: v })} style={{ flex: "1 1 140px" }} />
+        <input placeholder={tr("Item name")} required value={form.name} onChange={(e) => { const name = e.target.value; const g = catPicked ? "" : guessCategory(name, cats); setForm({ ...form, name, ...(g ? { category: g } : {}) }); }} style={{ flex: "2 1 180px" }} />
+        <CategoryPick key={`${cats.join("|")}|${cats.includes(form.category)}`} cats={cats} value={form.category} onChange={(v) => { setCatPicked(true); setForm({ ...form, category: v }); }} style={{ flex: "1 1 140px" }} />
         <input placeholder={tr("Price ₹")} inputMode="numeric" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} style={{ flex: "1 1 90px" }} />
         <select value={form.diet} onChange={(e) => setForm({ ...form, diet: e.target.value })} aria-label="Veg or non-veg" style={{ flex: "1 1 110px" }}>
           <option value="">{tr("Veg / non-veg?")}</option><option value="veg">{tr("Veg")}</option><option value="nonveg">{tr("Non-veg")}</option><option value="egg">{tr("Egg")}</option>
