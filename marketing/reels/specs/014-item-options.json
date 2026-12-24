@@ -1,0 +1,18 @@
+{
+  "id": "014-item-options",
+  "title": "Item options: before vs after (less sugar, strong, extra hot picked on the phone)",
+  "scenes": [
+    { "type": "hook", "emoji": "😤", "main": "\"Sugar తక్కువ\nఅన్నా!\"", "sub": "Before ❌ Rush లో మర్చిపోయారు",
+      "voice": "Before: అన్నా, sugar తక్కువ! అని చెప్పారు. Rush లో మర్చిపోయారు!" },
+    { "type": "phone", "screen": "options-te.png", "main": "After ✅ Phone లోనే pick", "sub": "Less sugar · Strong · Extra hot",
+      "voice": "After: customer phone లోనే less sugar, strong, extra hot select చేస్తాడు." },
+    { "type": "phone", "screen": "cart-te.png", "main": "Cart లో option clear ✓", "sub": "అరవాల్సిన పని లేదు",
+      "voice": "Cart లో option clear గా ఉంటుంది. అరవాల్సిన పని లేదు." },
+    { "type": "phone", "screen": "token-te.png", "main": "UPI pay → Token #", "sub": "Order correct, customer happy 😊", "sfx": "ding",
+      "voice": "UPI pay చేస్తే token వస్తుంది. Order correct, customer happy!" },
+    { "type": "cta", "main": "మీకు తెలిసిన tea shop\nఅన్న కి send చేయండి 👇", "pill": "FREE demo", "sub": "Hyderabad shops కోసం",
+      "voice": "మీకు తెలిసిన tea shop అన్న కి ఈ video send చేయండి!" }
+  ],
+  "caption": "\"Sugar తక్కువ అన్నా!\" Rush లో మర్చిపోయారా? 😤\nPaytoken తో customer phone లోనే less sugar, strong, extra hot select చేస్తాడు → UPI pay → token.\n\nమీ shop లో ఎక్కువ మంది ఏ option అడుగుతారు? Comment చేయండి 👇\nమీకు తెలిసిన tea shop అన్న కి share చేయండి 🙏\nFree demo కోసం WhatsApp: 80749 35169",
+  "hashtags": "#Paytoken #TeaStall #ChaiShop #Hyderabad #SmallBusiness #QROrdering #UPI #TeluguReels #Telangana #ChaiLovers #LessSugar"
+}
