@@ -30,7 +30,7 @@ export default function ItemCard({ item, qty, popular, t, onAdd, onMinus, browse
           {popular && <span className="badge">★ {t.popular}</span>}
           <div className="item-title"><DietMark diet={item.diet} label={t.diet?.[item.diet]} /><span>{item.name}</span></div>
           {item.description && <div className="item-desc">{item.description}</div>}
-          {!counter && <div style={{ fontWeight: 800 }}>{rupees(item.price)}{item.spice && <span className="item-spice" title={t.spiceLevel}> 🌶</span>}</div>}
+          {!counter && <div style={{ fontWeight: 800 }}>{rupees(item.price)}{item.day_price ? <span className="night-tag" title={t.nightTag}> 🌙</span> : null}{item.spice && <span className="item-spice" title={t.spiceLevel}> 🌶</span>}</div>}
           {onCustomise && !browse && !counter && <button type="button" className="cup-name-btn" onClick={onCustomise}>⚙️ {t.customiseLink}</button>}
           {item.stock !== null && item.stock !== undefined && item.stock <= 5 && <div className="item-left">{t.onlyLeft(item.stock)}</div>}
         </div>

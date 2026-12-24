@@ -1061,3 +1061,7 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .stock-table tr.low td { background: rgba(239, 68, 68, .07); }
 .stock-zero { color: #b91c1c; }
 @media (prefers-color-scheme: dark) { .stock-remind { background: #3a2c05; color: #ffe6a6; } .stock-low { background: #3b1010; color: #fecaca; } }
+
+/* Night prices */
+.night-note { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: #1e1b4b; color: #e0e7ff; font-weight: 600; font-size: 14px; }
+.night-tag { font-size: 13px; }

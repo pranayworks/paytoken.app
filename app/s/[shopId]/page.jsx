@@ -240,6 +240,7 @@ export default function CustomerMenu({ params }) {
       {table && <TableBar shopId={shopId} table={table} t={t} />}
       <div className="wrap" style={{ maxWidth: 760, paddingTop: 16 }}>
         {!table && <MyToken shopId={shopId} t={t} />}
+        {shop.night && !browse && <p className="night-note" role="status">🌙 {t.nightNote(shop.night.extra, shop.night.until, shop.night.some)}</p>}
         {hours && !hours.open && (
           <div className="card closed-card" role="status">
             <div style={{ fontSize: 40 }} aria-hidden="true">🌙</div>

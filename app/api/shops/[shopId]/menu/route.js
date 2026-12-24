@@ -9,6 +9,7 @@ import { isOpenAt, nextOpening, nextOpeningParts, hoursText, indiaClock } from "
 import { suggestForHour } from "@/lib/suggest";
 import { onlinePayDown } from "@/lib/shopGateway";
 import { DEMO_SHOP_ID } from "@/lib/site";
+import { nightPrice, nightNote } from "@/lib/nightPrice";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +19,7 @@ export async function GET(_req, { params }) {
   if (!isUuid(shopId)) return NextResponse.json({ error: "Shop not found" }, { status: 404 });
   const db = supabaseAdmin();
   const { data: shop, error: shopError } = await selectCompat((c) => db.from("shops").select(c).eq("id", shopId).maybeSingle(),
-    "id, name, area, owner_id, payment_mode, accepting_orders, upsell_item_id, opens_at, closes_at, closed_days, suspended, business_type, allow_cash, features, table_count, cf_vendor_id, cf_vendor_status, menu_filters, bill_name, bill_address, bill_phone, owner_phone, geo_guard, geo_lat, geo_lng, instagram, show_diet_filter, show_cat_filter, loyalty_every, loyalty_cap", ["loyalty_every", "loyalty_cap", "show_diet_filter", "show_cat_filter", "allow_cash", "features", "table_count", "menu_filters", "bill_name", "bill_address", "bill_phone", "owner_phone", "geo_guard", "geo_lat", "geo_lng", "instagram"]);
+    "id, name, area, owner_id, payment_mode, accepting_orders, upsell_item_id, opens_at, closes_at, closed_days, suspended, business_type, allow_cash, features, table_count, cf_vendor_id, cf_vendor_status, menu_filters, bill_name, bill_address, bill_phone, owner_phone, geo_guard, geo_lat, geo_lng, instagram, show_diet_filter, show_cat_filter, loyalty_every, loyalty_cap, night_price", ["night_price", "loyalty_every", "loyalty_cap", "show_diet_filter", "show_cat_filter", "allow_cash", "features", "table_count", "menu_filters", "bill_name", "bill_address", "bill_phone", "owner_phone", "geo_guard", "geo_lat", "geo_lng", "instagram"]);
   if (shop) shop.allow_cash = shop.allow_cash === true; // cash option only once the database supports it
   if (shop) shop.menu_filters = Array.isArray(shop.menu_filters) ? shop.menu_filters : [];
   if (shopError) return NextResponse.json({ error: "Could not load the shop" }, { status: 500 });
@@ -53,6 +54,10 @@ export async function GET(_req, { params }) {
   const suggest = suggestForHour(recent || [], items, Math.floor(indiaClock(now).min / 60));
   // The website's demo shop is always open (people try it at any hour).
   const open = shopId === DEMO_SHOP_ID || (isOpenAt(shop, now));
+  // Night prices: every price shown is the price right now; the customer is told why.
+  for (const m of items || []) { const p = nightPrice(m, shop.night_price, now); if (p !== m.price) { m.day_price = m.price; m.price = p; } }
+  shop.night = nightNote(shop.night_price, now);
+  delete shop.night_price;
   const hours = { open, opensNext: open ? "" : nextOpening(shop, now), next: open ? null : nextOpeningParts(shop, now), text: hoursText(shop) };
 
   // Cached at Vercel's edge for 15 s: in a rush, hundreds of phones opening the menu

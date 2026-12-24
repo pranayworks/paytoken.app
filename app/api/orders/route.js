@@ -13,6 +13,7 @@ import { isOpenAt, nextOpening, nextOpeningParts } from "@/lib/hours";
 import { checkPickup, checkArrive } from "@/lib/schedule";
 import { loyaltyReward } from "@/lib/order";
 import { DEMO_SHOP_ID } from "@/lib/site";
+import { nightPrice } from "@/lib/nightPrice";
 import { loyaltyFor } from "@/lib/loyalty";
 
 export const dynamic = "force-dynamic";
@@ -30,7 +31,7 @@ export async function POST(req) {
 
   const db = supabaseAdmin();
   const { data: shop, error: shopError } = await selectCompat((c) => db.from("shops").select(c).eq("id", shopId).maybeSingle(),
-    "id, name, owner_id, payment_mode, accepting_orders, opens_at, closes_at, closed_days, suspended, cf_vendor_id, cf_vendor_status, split_percent, allow_cash, features, table_count, geo_guard, geo_lat, geo_lng, geo_radius_m, loyalty_every, loyalty_cap", ["allow_cash", "features", "table_count", "geo_guard", "geo_lat", "geo_lng", "geo_radius_m", "loyalty_every", "loyalty_cap"]);
+    "id, name, owner_id, payment_mode, accepting_orders, opens_at, closes_at, closed_days, suspended, cf_vendor_id, cf_vendor_status, split_percent, allow_cash, features, table_count, geo_guard, geo_lat, geo_lng, geo_radius_m, loyalty_every, loyalty_cap, night_price", ["allow_cash", "features", "table_count", "geo_guard", "geo_lat", "geo_lng", "geo_radius_m", "loyalty_every", "loyalty_cap", "night_price"]);
   if (shopError) return fail("Could not load the shop", 500, "failed");
   if (!shop) return fail("Shop not found", 404, "invalid");
   if (shop.suspended) return fail("This shop is not taking QR orders right now. Please order at the counter.", 400, "paused");
@@ -84,6 +85,9 @@ export async function POST(req) {
       { status: 409 },
     );
   }
+  // Night prices (if the shop turned them on): the price right now, the same one the menu shows.
+  const nowPrices = new Date();
+  for (const m of menu || []) m.price = nightPrice(m, shop.night_price, nowPrices);
   const priced = priceOrder(lines, menu || [], { options: hasFeature(shop, "options") });
   const { items } = priced;
   let amount = priced.amount;
