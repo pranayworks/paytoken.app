@@ -129,3 +129,13 @@ test("ready alerts: only real push addresses are saved, and only with the order'
   assert.equal((await call(pushSave, "POST", "/x", { code: "c2", sub }, { orderId: "22222222-2222-4333-8444-555555555555" })).status, 200);
   assert.equal(db.orders[0].push_sub.endpoint, sub.endpoint);
 });
+
+test("alerts allowed at Pay: the order keeps the phone's push address; junk addresses are ignored", async () => {
+  const sub = { endpoint: "https://fcm.googleapis.com/fcm/send/xyz", keys: { p256dh: "pk", auth: "au" } };
+  const r = await place({ pay: "cash", pushSub: sub, lines: [{ itemId: "tea", qty: 1 }] });
+  assert.equal(r.status, 200);
+  assert.equal(db.orders[0].push_sub.endpoint, sub.endpoint);
+  const r2 = await place({ pay: "cash", pushSub: { endpoint: "https://evil.example/x", keys: {} }, lines: [{ itemId: "tea", qty: 1 }] });
+  assert.equal(r2.status, 200);
+  assert.equal(db.orders.find((o) => o.id === r2.json.orderId).push_sub, undefined);
+});

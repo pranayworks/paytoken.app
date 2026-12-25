@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 const CANCEL_MS = 60000; // customers can cancel for 1 minute after paying
 
 const COLUMNS =
-  "id, shop_id, day, token, items, amount, status, payment_mode, payment_ref, access_code, ready_at, paid_at, cash_received_at, feedback, table_no, pickup_at, session_id, refunded_amount, refunds, discount, created_at, shops(name, google_review_url, payment_mode)";
+  "id, shop_id, day, token, items, amount, status, payment_mode, payment_ref, access_code, ready_at, paid_at, cash_received_at, feedback, table_no, pickup_at, session_id, refunded_amount, refunds, discount, created_at, push_sub, shops(name, google_review_url, payment_mode)";
 
 // The customer's phone reads its own order with the secret code from its link.
 export async function GET(req, { params }) {
@@ -20,7 +20,7 @@ export async function GET(req, { params }) {
   if (!isUuid(orderId) || !code || code.length > 64) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   const db = supabaseAdmin();
-  const load = () => selectCompat((c) => db.from("orders").select(c).eq("id", orderId).maybeSingle(), COLUMNS, ["cash_received_at", "table_no", "pickup_at", "session_id", "refunded_amount", "refunds", "discount"]);
+  const load = () => selectCompat((c) => db.from("orders").select(c).eq("id", orderId).maybeSingle(), COLUMNS, ["cash_received_at", "table_no", "pickup_at", "session_id", "refunded_amount", "refunds", "discount", "push_sub"]);
   let { data: order } = await load();
   if (!order || !safeEqual(order.access_code, code)) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
@@ -104,6 +104,7 @@ export async function GET(req, { params }) {
     tableBill: tableBill || null,
     pickupAt: order.pickup_at || null,
     discount: order.discount || 0,
+    alertsOn: !!order.push_sub, // this order will buzz the customer's phone when it's ready
     createdAt: order.created_at || null,
     refCode: order.id.slice(0, 6).toUpperCase(), // what the customer reads out at the counter if a payment is stuck
     // "Cancel" for one minute after paying, until the kitchen marks it ready (paid online / test, or cash not yet paid).

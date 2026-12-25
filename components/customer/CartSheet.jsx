@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { getPushSub } from "@/lib/pushClient";
 import Sheet from "@/components/customer/Sheet";
 import { rupees } from "@/lib/format";
 import Upsell from "@/components/customer/Upsell";
@@ -93,6 +94,9 @@ export default function CartSheet({ shop, table = null, lines, t, noteLabel, onC
         if (!loc && !outsideOk) throw new Error(t.err.needLocation);
       }
       if (needsPhone || (rewardsOn && isMobile(phone))) try { localStorage.setItem("nk_phone", phone); } catch {}
+      // Ask for the "ready" alert now (part of the Pay tap), so it arrives even after they switch apps.
+      const pushSub = dineIn ? null : await getPushSub();
+      if (pushSub) try { localStorage.setItem("pt_alert_auto", "1"); } catch {}
       const res = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -105,6 +109,7 @@ export default function CartSheet({ shop, table = null, lines, t, noteLabel, onC
           pickupAt: later ? slot : undefined,
           arriveIn: canLater && when === "way" ? arrive : undefined,
           loc: loc || undefined,
+          ...(pushSub ? { pushSub } : {}),
           lines: lines.map((l) => ({ itemId: l.item.id, qty: l.qty, notes: l.notes, ...(names[l.key]?.trim() ? { who: names[l.key].trim() } : {}) })),
         }),
       });

@@ -14,6 +14,7 @@ import { checkPickup, checkArrive } from "@/lib/schedule";
 import { loyaltyReward } from "@/lib/order";
 import { DEMO_SHOP_ID } from "@/lib/site";
 import { nightPrice } from "@/lib/nightPrice";
+import { cleanSub } from "@/lib/push";
 import { loyaltyFor } from "@/lib/loyalty";
 
 export const dynamic = "force-dynamic";
@@ -110,11 +111,14 @@ export async function POST(req) {
     if (l) reward = { discount: Math.min(amount, loyaltyReward(items, l.every, l.cap, l.count)), key: l.key };
   }
   const rewardCols = reward.key ? { discount: reward.discount, loyalty_key: reward.key } : {};
+  // The phone's "ready" alert address, if the customer allowed alerts when they tapped Pay.
+  const sub = cleanSub(body?.pushSub);
+  if (sub) rewardCols.push_sub = sub;
   amount -= reward.discount;
   // The reward covers the whole order: nothing to pay, the token comes straight away.
   if (amount === 0 && reward.discount > 0) {
     const { data: free, error: freeErr } = await writeCompat((row) => db.from("orders").insert(row).select("id, access_code").single(),
-      { shop_id: shopId, items, amount: 0, payment_mode: "cash", client_hash: client, ...extra, ...rewardCols }, ["table_no", "pickup_at"]);
+      { shop_id: shopId, items, amount: 0, payment_mode: "cash", client_hash: client, ...extra, ...rewardCols }, ["table_no", "pickup_at", "push_sub", "discount", "loyalty_key"]);
     if (freeErr) return fail("Could not create the order", 500, "failed");
     const { error: tokErr } = await db.rpc("mark_order_paid", { p_order_id: free.id, p_mode: "cash", p_ref: "REWARD" });
     if (tokErr) return fail("Could not create the order", 500, "failed");
@@ -168,7 +172,7 @@ export async function POST(req) {
       .eq("client_hash", client).eq("shop_id", shopId).eq("no_show", true).gte("created_at", new Date(Date.now() - 7 * 86400000).toISOString());
     if (!nsErr && (noShows || 0) >= 2) return fail("You didn't come for your earlier cash orders. Please pay by UPI this time.", 429, "noShowBlock");
     const { data: cashOrder, error: cashErr } = await writeCompat((row) => db.from("orders").insert(row).select("id, access_code").single(),
-      { shop_id: shopId, items, amount, payment_mode: "cash", client_hash: client, ...extra, ...rewardCols }, ["table_no", "pickup_at"]);
+      { shop_id: shopId, items, amount, payment_mode: "cash", client_hash: client, ...extra, ...rewardCols }, ["table_no", "pickup_at", "push_sub", "discount", "loyalty_key"]);
     if (cashErr) return fail("Could not create the order", 500, "failed");
     const { error: tokErr } = await db.rpc("mark_order_paid", { p_order_id: cashOrder.id, p_mode: "cash", p_ref: "CASH" });
     if (tokErr) return fail("Could not create the order", 500, "failed");
@@ -191,7 +195,7 @@ export async function POST(req) {
   if ((recent || 0) >= 8) return fail("Too many unpaid orders from this phone. Please wait a few minutes.", 429, "tooMany");
 
   const { data: order, error } = await writeCompat((row) => db.from("orders").insert(row).select("id, access_code").single(),
-    { shop_id: shopId, items, amount, payment_mode: mode, client_hash: client, ...extra, ...rewardCols }, ["table_no", "pickup_at"]);
+    { shop_id: shopId, items, amount, payment_mode: mode, client_hash: client, ...extra, ...rewardCols }, ["table_no", "pickup_at", "push_sub", "discount", "loyalty_key"]);
   if (error) return fail("Could not create the order", 500, "failed");
 
   if (mode === "test") {
