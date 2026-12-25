@@ -1,0 +1,18 @@
+{
+  "id": "015-feedback",
+  "title": "Feedback: the silent customer (pain hook) — 👍/👎 on the customer's phone, seen in the daily report",
+  "scenes": [
+    { "type": "hook", "emoji": "🤐", "main": "Tea నచ్చకపోతే\ncustomer చెప్పడు!", "sub": "మళ్ళీ రాడు… అంతే 😶",
+      "voice": "Shop owners, ఒక్క నిమిషం! Tea నచ్చకపోతే customer చెప్పడు. మళ్ళీ రాడు, అంతే!" },
+    { "type": "phone", "screen": "token-te.png", "main": "Pay → Token # → 👍 / 👎", "sub": "Customer phone లోనే", "sfx": "ding",
+      "voice": "Paytoken లో pay చేసిన customer, తన phone లోనే thumbs up, thumbs down ఇస్తాడు." },
+    { "type": "phone", "screen": "report-phone.png", "main": "రోజూ report లో\n👍 ఎంత · 👎 ఎంత", "sub": "Sales report → Feedback",
+      "voice": "ఎంత మందికి నచ్చింది, ఎంత మందికి నచ్చలేదు, రోజూ report లో చూడండి." },
+    { "type": "list", "main": "👎 వస్తే, వెంటనే fix", "items": ["👎 తో చిన్న note కూడా", "Tea strong తక్కువా?", "Wait ఎక్కువా?"],
+      "voice": "Thumbs down వస్తే ముందే తెలుస్తుంది. వెంటనే fix చేయండి!" },
+    { "type": "cta", "main": "మీకు తెలిసిన tea shop\nఅన్న కి send చేయండి 👇", "pill": "FREE demo", "sub": "Hyderabad shops కోసం",
+      "voice": "మీకు తెలిసిన tea shop అన్న కి ఈ video send చేయండి!" }
+  ],
+  "caption": "Tea నచ్చకపోతే customer చెప్పడు… మళ్ళీ రాడు 🤐\nPaytoken తో pay చేసిన customer phone లోనే 👍 / 👎 ఇస్తాడు. రోజూ sales report లో చూడండి.\n\nమీ shop లో customers ఎక్కువగా ఏం complain చేస్తారు? Comment చేయండి 👇\nమీకు తెలిసిన tea shop అన్న కి share చేయండి 🙏\nFree demo కోసం WhatsApp: 80749 35169",
+  "hashtags": "#Paytoken #TeaStall #ChaiShop #Hyderabad #SmallBusiness #CustomerFeedback #QROrdering #UPI #TeluguReels #Telangana #ChaiLovers"
+}
