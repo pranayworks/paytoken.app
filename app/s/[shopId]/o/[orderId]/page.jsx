@@ -172,7 +172,8 @@ function TokenView({ orderId }) {
           {o.etaMin && <p className="muted" style={{ fontSize: 12, margin: "2px 0 0" }}>{t.etaNote}</p>}
         </div>
       )}
-      {o.status === "paid" && !o.ready && !o.dineIn && <ReadyAlert orderId={orderId} code={code} t={t} alreadyOn={o.alertsOn} />}
+      {o.status === "paid" && !o.ready && !o.dineIn && o.waAlert && !o.alertsOn && <p className="alert-on" role="status">💬 {t.waReady}</p>}
+      {o.status === "paid" && !o.ready && !o.dineIn && !o.waAlert && <ReadyAlert orderId={orderId} code={code} t={t} alreadyOn={o.alertsOn} />}
       {o.cancelUntil && <CancelOrder orderId={orderId} code={code} until={o.cancelUntil} amount={o.amount} online={o.paymentMode === "cashfree"} t={t} onDone={() => setReloadKey((k) => k + 1)} />}
       {o.status === "paid" && o.ready && <div className="ready-box" role="alert">🔔 {t.readyNow}</div>}
       {o.status === "handed_over" && <p style={{ fontWeight: 700 }}>{t.collected}</p>}

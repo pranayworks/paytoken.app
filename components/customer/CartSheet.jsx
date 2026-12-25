@@ -93,7 +93,7 @@ export default function CartSheet({ shop, table = null, lines, t, noteLabel, onC
         const outsideOk = canLater && (later || when === "way") && !payCash && !dineIn;
         if (!loc && !outsideOk) throw new Error(t.err.needLocation);
       }
-      if (needsPhone || (rewardsOn && isMobile(phone))) try { localStorage.setItem("nk_phone", phone); } catch {}
+      if (needsPhone || ((rewardsOn || shop.waReady) && isMobile(phone))) try { localStorage.setItem("nk_phone", phone); } catch {}
       // Ask for the "ready" alert now (part of the Pay tap), so it arrives even after they switch apps.
       const pushSub = dineIn ? null : await getPushSub();
       if (pushSub) try { localStorage.setItem("pt_alert_auto", "1"); } catch {}
@@ -105,6 +105,7 @@ export default function CartSheet({ shop, table = null, lines, t, noteLabel, onC
           pay: dineIn ? "table" : payCash ? "cash" : "upi",
           phone: needsPhone ? phone : undefined,
           rewardPhone: !needsPhone && rewardsOn && isMobile(phone) ? phone : undefined,
+          notifyPhone: !needsPhone && !rewardsOn && shop.waReady && isMobile(phone) ? phone : undefined,
           table: table || undefined,
           pickupAt: later ? slot : undefined,
           arriveIn: canLater && when === "way" ? arrive : undefined,
@@ -220,9 +221,9 @@ export default function CartSheet({ shop, table = null, lines, t, noteLabel, onC
           </label>
         </fieldset>
       )}
-      {(needsPhone || rewardsOn) && (
+      {(needsPhone || rewardsOn || (shop.waReady && !dineIn)) && (
         <label style={{ display: "block", margin: "6px 0 12px", fontSize: 14, fontWeight: 600 }}>
-          {needsPhone ? t.phone : t.rewardPhone}
+          {needsPhone ? t.phone : rewardsOn ? t.rewardPhone : t.waPhone}
           {savedPhone && isMobile(phone) ? (
             <span className="saved-phone">📱 {phone.slice(0, 2)}••••••{phone.slice(-2)} <button type="button" className="cup-name-btn" onClick={() => setSavedPhone(false)} disabled={busy}>{t.change}</button></span>
           ) : <input type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={10} value={phone} disabled={busy}

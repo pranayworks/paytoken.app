@@ -61,7 +61,9 @@ test("rewards: every 3rd order from the same phone gets the cheapest item free; 
   assert.equal(third.discount, 12, "cheapest item (tea) free");
   assert.equal(third.amount, 15);
   assert.equal(third.loyalty_key.length, 64);
-  assert.ok(!JSON.stringify(db.orders).includes(phone), "phone number never saved");
+  // The number is kept only in notify_phone (for the "ready" WhatsApp, wiped after a day); rewards use the one-way code.
+  assert.ok(!JSON.stringify(db.orders.map(({ notify_phone, ...o }) => o)).includes(phone), "no other copy of the number");
+  assert.equal(third.notify_phone, phone);
   await pay(r3.json);
   // A different phone starts from zero; unpaid cash orders don't count.
   const other = await call(loyalty, "GET", `/api/shops/${SHOP}/loyalty?phone=9876500002`, undefined, { shopId: SHOP });
@@ -138,4 +140,20 @@ test("alerts allowed at Pay: the order keeps the phone's push address; junk addr
   const r2 = await place({ pay: "cash", pushSub: { endpoint: "https://evil.example/x", keys: {} }, lines: [{ itemId: "tea", qty: 1 }] });
   assert.equal(r2.status, 200);
   assert.equal(db.orders.find((o) => o.id === r2.json.orderId).push_sub, undefined);
+});
+
+test("ready: push if allowed, otherwise WhatsApp to the number they typed; never sent twice", async () => {
+  process.env.WHATSAPP_TOKEN = "t"; process.env.WHATSAPP_PHONE_NUMBER_ID = "p";
+  const sent = []; const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => { if (String(url).includes("graph.facebook.com")) { sent.push(JSON.parse(init.body)); return Response.json({ messages: [{ id: "m" }] }); } return realFetch(url, init); };
+  try {
+    const { readyAlert } = await import("../../lib/push.js");
+    const { supabaseAdmin } = await import("@/lib/supabaseAdmin");
+    db.orders.push({ id: "33333333-2222-4333-8444-555555555555", shop_id: SHOP, token: 12, status: "paid", notify_phone: "9876543210", push_sub: null, ready_sent: null });
+    db.shops[0].name = "Sai Tea";
+    assert.equal(await readyAlert(supabaseAdmin(), "33333333-2222-4333-8444-555555555555"), "whatsapp");
+    assert.equal(sent.length, 1); assert.equal(sent[0].to, "919876543210"); assert.equal(sent[0].template.name, "order_ready");
+    assert.equal(await readyAlert(supabaseAdmin(), "33333333-2222-4333-8444-555555555555"), "whatsapp");
+    assert.equal(sent.length, 1, "not twice");
+  } finally { globalThis.fetch = realFetch; delete process.env.WHATSAPP_TOKEN; delete process.env.WHATSAPP_PHONE_NUMBER_ID; }
 });

@@ -22,7 +22,8 @@ export default function Privacy() {
         <li><strong>Mobile number:</strong> only when you pay online, because our payment partner needs it to process the payment. It is sent to the payment partner and is not saved in our order records. Your phone may remember it so you don&apos;t have to type it again.</li>
         <li><strong>Name and email:</strong> only if you choose to give them (for example to receive a receipt or a reply from us). We don&apos;t ask for them to place an order.</li>
         <li><strong>Payment details:</strong> the payment reference and status. Your UPI PIN, card number and bank details go only to the payment partner. We never see or store them.</li>
-        <li><strong>Rewards (optional):</strong> if a shop offers rewards and you enter your mobile number, we store only a one-way code derived from it (not the number) to count your orders at that shop.</li>
+        <li><strong>Rewards (optional):</strong> if a shop offers rewards and you enter your mobile number, rewards are counted with a one-way code derived from it, not the number.</li>
+        <li><strong>&quot;Your order is ready&quot; message:</strong> if you give your mobile number when ordering, it is kept with that order only to send you one WhatsApp message when the order is ready, and is deleted automatically within 24 hours.</li>
         <li><strong>Name on cup (optional):</strong> a first name you type so the shop knows whose item is whose. It is shown to the shop with that order only.</li>
         <li><strong>Ready alerts (optional):</strong> if you turn on &quot;Alert me when ready&quot;, your browser&apos;s notification address is stored with that order only, to send the alert.</li>
         <li><strong>Feedback:</strong> a 👍/👎 and any short note you choose to write. The shop sees it.</li>

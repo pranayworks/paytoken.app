@@ -57,6 +57,7 @@ export async function GET(_req, { params }) {
   // Night prices: every price shown is the price right now; the customer is told why.
   for (const m of items || []) { const p = nightPrice(m, shop.night_price, now); if (p !== m.price) { m.day_price = m.price; m.price = p; } }
   shop.night = nightNote(shop.night_price, now);
+  shop.waReady = !!(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID); // "WhatsApp me when it's ready"
   delete shop.night_price;
   const hours = { open, opensNext: open ? "" : nextOpening(shop, now), next: open ? null : nextOpeningParts(shop, now), text: hoursText(shop) };
 

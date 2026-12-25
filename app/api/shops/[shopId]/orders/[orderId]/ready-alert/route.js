@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { shopUser } from "@/lib/accounts";
 import { isUuid } from "@/lib/format";
-import { readyPush } from "@/lib/push";
+import { readyAlert } from "@/lib/push";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +15,6 @@ export async function POST(req, { params }) {
   if (!me) return NextResponse.json({ error: "Please sign in again." }, { status: 401 });
   const { data: o } = await db.from("orders").select("id, shop_id, ready_at, status").eq("id", orderId).eq("shop_id", shopId).maybeSingle();
   if (!o || !o.ready_at || o.status !== "paid") return NextResponse.json({ ok: false });
-  const sent = await readyPush(db, orderId).catch(() => false);
-  return NextResponse.json({ ok: true, sent });
+  const how = await readyAlert(db, orderId).catch(() => "none");
+  return NextResponse.json({ ok: true, sent: how });
 }
