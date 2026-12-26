@@ -1,0 +1,18 @@
+{
+  "id": "017-tiffin-morning-rush",
+  "title": "Tiffin centre morning rush: whose dosa is which? (time-of-day question hook)",
+  "scenes": [
+    { "type": "hook", "emoji": "⏰", "main": "8 AM rush లో\nఎవరి dosa ఏది?", "sub": "Tiffin centre అన్నా, చూడు 👇",
+      "voice": "Tiffin centre అన్నా! ఉదయం 8 గంటల rush లో, ఎవరి dosa ఏదో గుర్తుంటుందా?" },
+    { "type": "phone", "screen": "menu-te.png", "screen2": "cart-te.png", "main": "మీ menu\ncustomer phone లో", "sub": "QR scan → UPI pay",
+      "voice": "Customer QR scan చేసి, phone లోనే order చేసి pay చేస్తాడు." },
+    { "type": "phone", "screen": "token-te.png", "main": "Pay అయితే Token #", "sub": "UPI paid ✓", "sfx": "ding",
+      "voice": "Pay అవ్వగానే token number వస్తుంది." },
+    { "type": "card", "image": "kot-ticket.png", "main": "Kitchen కి order\ntoken తో ✓", "sub": "Token పిలిచి plate ఇవ్వండి",
+      "voice": "Kitchen లో token తో order కనిపిస్తుంది. Token పిలిచి plate ఇవ్వండి!" },
+    { "type": "cta", "main": "మీకు తెలిసిన tiffin\ncentre అన్న కి send 👇", "pill": "FREE demo", "sub": "Hyderabad shops కోసం",
+      "voice": "మీకు తెలిసిన tiffin centre అన్న కి ఈ video send చేయండి!" }
+  ],
+  "caption": "ఉదయం rush లో ఎవరి idli, ఎవరి dosa? ⏰\nPaytoken: customer phone లోనే order + UPI pay → token → kitchen లో token తో order.\n\nమీ tiffin centre లో morning ఎక్కువగా ఏది sell అవుతుంది — idli, dosa, vada? Comment చేయండి 👇\nమీకు తెలిసిన tiffin centre అన్న కి share చేయండి 🙏\nFree demo కోసం WhatsApp: 80749 35169",
+  "hashtags": "#Paytoken #TiffinCentre #Hyderabad #Idli #Dosa #SmallBusiness #QROrdering #UPI #TeluguReels #Telangana #HyderabadFood"
+}
