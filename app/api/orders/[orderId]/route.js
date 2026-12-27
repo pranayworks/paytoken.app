@@ -6,6 +6,8 @@ import { confirmPayment } from "@/lib/payments";
 import { confirmTablePayment, tableDue } from "@/lib/tablePay";
 import { safeEqual } from "@/lib/secure";
 import { minutesPerOrder, estimateMinutes } from "@/lib/waitTime";
+import { hasFeature } from "@/lib/features";
+import { waOrderLink } from "@/lib/waOrder";
 
 export const dynamic = "force-dynamic";
 const CANCEL_MS = 60000; // customers can cancel for 1 minute after paying
@@ -83,7 +85,17 @@ export async function GET(req, { params }) {
       billNo: sess?.bill_no || null, paidOnlineDone: !!sess?.paid_online,
     };
   }
+  // "Next time, order on WhatsApp": only for counter orders that are paid, if the shop's plan has it.
+  let waLink = "";
+  if (paid && order.payment_mode !== "table" && !order.table_no) {
+    const { data: s, error: sErr } = await db.from("shops").select("id, name, features, wa_order_phone").eq("id", order.shop_id).maybeSingle();
+    if (!sErr && s && hasFeature(s, "wa_order")) {
+      const bot = process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID && process.env.WHATSAPP_APP_SECRET ? process.env.WHATSAPP_ORDER_NUMBER : "";
+      waLink = waOrderLink({ shopId: s.id, shopName: s.name, shopPhone: s.wa_order_phone, botNumber: bot });
+    }
+  }
   return NextResponse.json({
+    waLink,
     ready: !!order.ready_at,
     ahead,
     etaMin,

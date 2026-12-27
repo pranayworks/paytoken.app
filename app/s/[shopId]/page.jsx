@@ -44,6 +44,18 @@ export default function CustomerMenu({ params }) {
   const [diet, setDiet] = useState(""); // "" | "veg" | "nonveg"
   const [tag, setTag] = useState(""); // the shop's own filter ("Bestseller", "Jain"…), or ""
 
+  // WhatsApp ordering links open /s/<shop>?via=wa: the customer is away from the shop, so the cart asks
+  // when they'll come. Remembered for 2 hours on this phone, so "Order more" keeps it.
+  const [viaWa, setViaWa] = useState(false);
+  useEffect(() => {
+    const key = `pt_viawa_${shopId}`;
+    const fromLink = new URLSearchParams(window.location.search).get("via") === "wa";
+    try {
+      if (fromLink) { sessionStorage.setItem(key, String(Date.now())); setViaWa(true); }
+      else { const at = Number(sessionStorage.getItem(key) || 0); setViaWa(at > 0 && Date.now() - at < 2 * 3600000); }
+    } catch { setViaWa(fromLink); }
+  }, [shopId]);
+
   // Table QR codes open /s/<shop>?t=5. The number is remembered for 3 hours, so "Order more" keeps the table.
   useEffect(() => {
     const key = `pt_table_${shopId}`;
@@ -207,6 +219,7 @@ export default function CustomerMenu({ params }) {
   const showCats = shop.show_cat_filter !== false && cats.length > 2;
   // Only a table this shop really has (and only on plans with table ordering).
   const table = tableParam && hasFeature(shop, "tables") && tableParam <= Number(shop.table_count || 0) ? tableParam : null;
+  const remote = viaWa && !table && hasFeature(shop, "wa_order");
 
   // Cart suggestion: the owner's chosen item, or else something that goes with what's in the cart.
   const inCart = new Set(lines.map((l) => l.item.id));
@@ -240,6 +253,7 @@ export default function CustomerMenu({ params }) {
       {table && <TableBar shopId={shopId} table={table} t={t} />}
       <div className="wrap" style={{ maxWidth: 760, paddingTop: 16 }}>
         {!table && <MyToken shopId={shopId} t={t} />}
+        {remote && !browse && <p className="night-note" role="status">💬 {t.fromWa}</p>}
         {shop.night && !browse && <p className="night-note" role="status">🌙 {t.nightNote(shop.night.extra, shop.night.until, shop.night.some)}</p>}
         {hours && !hours.open && (
           <div className="card closed-card" role="status">
@@ -332,7 +346,7 @@ export default function CustomerMenu({ params }) {
           onAdd={(notes, qty) => { addLine(customizing.id, notes, qty); setCustomizing(null); }} />
       )}
       {cartOpen && (
-        <CartSheet shop={shop} table={table} lines={lines} t={t} noteLabel={noteLabel} onChange={changeLine}
+        <CartSheet shop={shop} table={table} remote={remote} lines={lines} t={t} noteLabel={noteLabel} onChange={changeLine}
           autoPay={autoPay} onClose={() => { setCartOpen(false); setAutoPay(false); }} onPaid={onPaid} onSoldOut={removeSoldOut}
           upsellItem={upsellItem} onAddUpsell={() => upsellItem && addLine(upsellItem.id, [], 1)} />
       )}

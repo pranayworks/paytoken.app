@@ -201,6 +201,13 @@ function TokenView({ orderId }) {
         <span>{o.dineIn ? t.onBill : o.cashDue ? t.toPay : cash && o.token ? t.cashPaid : o.token ? t.paid : t.total}</span><span>{rupees(o.amount)}</span>
       </div>
       {o.paymentRef && <p className="muted" style={{ fontSize: 12 }}>{t.ref} {o.paymentRef}</p>}
+      {o.token && ["paid", "handed_over"].includes(o.status) && !o.dineIn && o.waLink && (
+        <div className="card wa-next" style={{ marginTop: 12, display: "grid", gap: 8 }}>
+          <strong>💬 {t.waNext}</strong>
+          <span className="muted" style={{ fontSize: 14 }}>{t.waNextNote}</span>
+          <a href={o.waLink} target="_blank" rel="noreferrer" className="btn" style={{ background: "#25d366", color: "#08321a", fontWeight: 700 }}>{t.waOpen}</a>
+        </div>
+      )}
       {o.token && ["paid", "handed_over"].includes(o.status) && !o.dineIn && <AddToHome t={t} />}
       {o.token && o.paymentMode === "cashfree" && ["paid", "handed_over"].includes(o.status) && <p className="muted upi-lite-tip">💡 {t.upiLite}</p>}
       {o.token && ["paid", "handed_over"].includes(o.status) && !o.cashDue && !o.dineIn && (

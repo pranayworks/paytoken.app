@@ -16,6 +16,9 @@ export default async function ShortLink({ params, searchParams }) {
   } catch { /* fall through to not found */ }
   if (!id) notFound();
   // Table QR codes: /ravi-tea?t=5 keeps the table number.
-  const t = Number((await searchParams)?.t);
-  redirect(Number.isInteger(t) && t >= 1 && t <= 100 ? `/s/${id}?t=${t}` : `/s/${id}`);
+  const sp = await searchParams;
+  const t = Number(sp?.t);
+  // WhatsApp ordering links: /ravi-tea?via=wa keeps "ordered from WhatsApp" (the menu asks for a pickup time).
+  const viaWa = sp?.via === "wa";
+  redirect(Number.isInteger(t) && t >= 1 && t <= 100 ? `/s/${id}?t=${t}` : viaWa ? `/s/${id}?via=wa` : `/s/${id}`);
 }

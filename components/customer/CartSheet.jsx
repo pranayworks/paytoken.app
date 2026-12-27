@@ -11,7 +11,7 @@ import { pickupSlots, slotLabel, ARRIVE_CHOICES } from "@/lib/schedule";
 const isMobile = (p) => /^[6-9]\d{9}$/.test(p);
 
 // Cart preview: change quantities, remove items, then pay.
-export default function CartSheet({ shop, table = null, lines, t, noteLabel, onChange, onClose, onPaid, upsellItem, onAddUpsell, onSoldOut, autoPay = false }) {
+export default function CartSheet({ shop, table = null, remote = false, lines, t, noteLabel, onChange, onClose, onPaid, upsellItem, onAddUpsell, onSoldOut, autoPay = false }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [phone, setPhone] = useState("");
@@ -40,8 +40,9 @@ export default function CartSheet({ shop, table = null, lines, t, noteLabel, onC
   const discount = reward?.freeNow && Number.isFinite(cheapest) ? Math.min(subtotal, reward.cap > 0 ? Math.min(cheapest, reward.cap) : cheapest) : 0;
   const total = subtotal - discount;
   // Order for later (some plans): pick a time later today. Not for table orders: those are eaten now.
-  const canLater = !table && hasFeature(shop, "schedule");
-  const [when, setWhen] = useState("now"); // "now" | "way" (on my way) | "later"
+  // Orders from WhatsApp (remote): the customer is away, so "On my way" is picked for them (they can change it).
+  const canLater = !table && (hasFeature(shop, "schedule") || (remote && hasFeature(shop, "wa_order")));
+  const [when, setWhen] = useState(remote && canLater ? "way" : "now"); // "now" | "way" (on my way) | "later"
   const [arrive, setArrive] = useState(10);
   const [slots, setSlots] = useState([]);
   const [slot, setSlot] = useState("");
@@ -74,7 +75,7 @@ export default function CartSheet({ shop, table = null, lines, t, noteLabel, onC
   // One tap: "Pay ₹X" on the cart bar, or "Same as last time", pays straight away when nothing else is needed.
   const autoDone = useRef(false);
   useEffect(() => {
-    if (!autoPay || autoDone.current || busy) return;
+    if (!autoPay || remote || autoDone.current || busy) return; // from WhatsApp: they choose a time first
     if (needsPhone && !isMobile(phone)) return; // waits until the saved number is read; if none, the customer types it
     autoDone.current = true;
     pay();

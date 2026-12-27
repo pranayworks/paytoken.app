@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { hasFeature } from "@/lib/features";
+import { hasFeature, canPickTime } from "@/lib/features";
 import { selectCompat, writeCompat, missingColumn } from "@/lib/dbCompat";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isUuid } from "@/lib/format";
@@ -52,12 +52,12 @@ export async function POST(req) {
   // Order for later: a time later today, on a 15-minute step, while the shop is open.
   let pickupAt = null;
   if (body?.pickupAt) {
-    if (!hasFeature(shop, "schedule")) return fail("This shop doesn't take orders for later. Please order for now.", 400, "noSchedule");
+    if (!canPickTime(shop)) return fail("This shop doesn't take orders for later. Please order for now.", 400, "noSchedule");
     pickupAt = checkPickup(shop, body.pickupAt);
     if (!pickupAt) return fail("That time isn't available any more. Please pick another time.", 400, "badTime");
   } else if (body?.arriveIn !== undefined && body?.arriveIn !== null && !tableNo) {
     // "I'm on my way": ready in 5–30 minutes, when the customer arrives.
-    if (!hasFeature(shop, "schedule")) return fail("This shop doesn't take orders for later. Please order for now.", 400, "noSchedule");
+    if (!canPickTime(shop)) return fail("This shop doesn't take orders for later. Please order for now.", 400, "noSchedule");
     pickupAt = checkArrive(shop, body.arriveIn);
     if (!pickupAt) return fail("That time isn't available any more. Please pick another time.", 400, "badTime");
   }
