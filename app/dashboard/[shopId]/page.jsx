@@ -2,6 +2,7 @@
 import CashChecks from "@/components/owner/CashChecks";
 import MoneyToBank from "@/components/owner/MoneyToBank";
 import StockReminder from "@/components/owner/StockReminder";
+import TodaysSpecial from "@/components/owner/TodaysSpecial";
 import VoiceSummary from "@/components/owner/VoiceSummary";
 import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -77,6 +78,7 @@ function Overview({ shop }) {
         )}
       </div>
       <StockReminder shop={shop} />
+      {hasFeature(shop, "wa_order") && <TodaysSpecial shop={shop} />}
       <MoneyToBank shop={shop} />
       {shop.role === "owner" && <CashChecks shop={shop} limit={3} compact />}
       {r?.items?.length > 0 && (

@@ -47,3 +47,39 @@ test("WhatsApp ordering is a plan feature and lets customers pick a pickup time"
   assert.equal(canPickTime({ features: ["print"] }), false);
   assert.equal(hasFeature({ features: ["print"] }, "wa_order"), false);
 });
+
+import { specialLink, parseSpecials, specialText, quickReplies, mapsLinkFor, MAX_SPECIALS } from "../lib/waOrder.js";
+const I1 = "11111111-2222-4333-8444-555555555555", I2 = "21111111-2222-4333-8444-555555555555", I3 = "31111111-2222-4333-8444-555555555555", I4 = "41111111-2222-4333-8444-555555555555";
+
+test("today's special link carries at most 3 real item ids, and reads back the same", () => {
+  const l = specialLink("https://p.test", { id: ID, slug: "ravi-tea" }, [I1, "x'; drop", I2, I3, I4]);
+  assert.equal(l, `https://p.test/ravi-tea?via=wa&sp=${I1},${I2},${I3}`);
+  assert.deepEqual(parseSpecials(new URL(l).searchParams.get("sp")), [I1, I2, I3]);
+  assert.equal(specialLink("https://p.test", { id: ID }, []), `https://p.test/s/${ID}?via=wa`, "no items: plain menu link");
+  assert.deepEqual(parseSpecials("<script>," + I1), [I1]);
+  assert.deepEqual(parseSpecials(null), []);
+  assert.equal(MAX_SPECIALS, 3);
+});
+
+test("today's special message in each language lists items, note and link", () => {
+  const items = [{ name: "Ginger tea", price: 15 }, { name: "Samosa", price: 12.5 }];
+  const en = specialText({ shopName: "Ravi Tea", items, note: "  Hot from\n4 pm ", link: "L1" });
+  assert.match(en, /Today's special at Ravi Tea/);
+  assert.match(en, /• Ginger tea – ₹15\n• Samosa – ₹12\.50/);
+  assert.match(en, /Hot from 4 pm/);
+  assert.ok(en.endsWith("L1"));
+  assert.match(specialText({ shopName: "R", items, link: "L", lang: "te" }), /ఈరోజు R స్పెషల్/);
+  assert.match(specialText({ shopName: "R", items, link: "L", lang: "hi" }), /आज R का स्पेशल/);
+  assert.match(specialText({ shopName: "R", items, link: "L", lang: "xx" }), /Today's special/, "unknown language falls back to English");
+  assert.ok(!specialText({ shopName: "R", items, link: "L" }).includes("\n\n\n"), "no empty gaps without a note");
+});
+
+test("quick replies: menu, hours, ready, delay; location only when the shop has a map pin", () => {
+  const withPin = quickReplies({ link: "L", hoursLine: "6:00 am – 10:00 pm", mapsLink: mapsLinkFor({ geo_lat: 17.44, geo_lng: 78.38 }) });
+  assert.deepEqual(withPin.map((r) => r.key), ["menu", "hours", "where", "ready", "late"]);
+  assert.match(withPin.find((r) => r.key === "where").text, /maps\.google\.com\/\?q=17\.44,78\.38/);
+  assert.match(withPin.find((r) => r.key === "menu").text, /L/);
+  const noPin = quickReplies({ link: "L", hoursLine: "Open all day", mapsLink: mapsLinkFor({ geo_lat: null, geo_lng: null }) });
+  assert.deepEqual(noPin.map((r) => r.key), ["menu", "hours", "ready", "late"]);
+  assert.equal(mapsLinkFor({}), "");
+});

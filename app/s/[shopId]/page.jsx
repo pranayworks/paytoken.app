@@ -22,6 +22,7 @@ import { openCashfreeCheckout } from "@/lib/cashfreeCheckout";
 import { whatsappMenuLink } from "@/lib/share";
 import { searchItems } from "@/lib/suggest";
 import { rupees } from "@/lib/format";
+import { parseSpecials } from "@/lib/waOrder";
 import PaytokenLoader from "@/components/brand/PaytokenLoader";
 
 const usualKey = (shopId) => `nk_usual_${shopId}`;
@@ -55,6 +56,10 @@ export default function CustomerMenu({ params }) {
       else { const at = Number(sessionStorage.getItem(key) || 0); setViaWa(at > 0 && Date.now() - at < 2 * 3600000); }
     } catch { setViaWa(fromLink); }
   }, [shopId]);
+
+  // "Today's special" links from the owner's WhatsApp message: ?via=wa&sp=<id>,<id> shows those items first.
+  const [specialIds, setSpecialIds] = useState([]);
+  useEffect(() => { setSpecialIds(parseSpecials(new URLSearchParams(window.location.search).get("sp"))); }, []);
 
   // Table QR codes open /s/<shop>?t=5. The number is remembered for 3 hours, so "Order more" keeps the table.
   useEffect(() => {
@@ -220,6 +225,7 @@ export default function CustomerMenu({ params }) {
   // Only a table this shop really has (and only on plans with table ordering).
   const table = tableParam && hasFeature(shop, "tables") && tableParam <= Number(shop.table_count || 0) ? tableParam : null;
   const remote = viaWa && !table && hasFeature(shop, "wa_order");
+  const specials = hasFeature(shop, "wa_order") ? specialIds.map((id) => byId.get(id)).filter((i) => i && !i.counter_only && i.available !== false && i.price > 0) : [];
 
   // Cart suggestion: the owner's chosen item, or else something that goes with what's in the cart.
   const inCart = new Set(lines.map((l) => l.item.id));
@@ -269,6 +275,20 @@ export default function CustomerMenu({ params }) {
         ) : (
           <>
             {!browse && <UsualBanner lines={usual} t={t} noteLabel={noteLabel} onReorder={reorder} />}
+            {!browse && specials.length > 0 && (
+              <div className="card special-row" style={{ marginBottom: 14, borderColor: "var(--sun, #f5b400)", borderWidth: 2, display: "grid", gap: 8 }}>
+                <div style={{ fontWeight: 800 }}>⭐ {t.special}</div>
+                {specials.map((i) => (
+                  <div key={i.id} className="row" style={{ justifyContent: "space-between", gap: 8 }}>
+                    <span style={{ flex: "1 1 140px" }}>{i.name} · <strong>{rupees(i.price)}</strong></span>
+                    <span className="row" style={{ gap: 6 }}>
+                      {qtyOf(i.id) > 0 && <span className="muted" aria-label={`${qtyOf(i.id)} in cart`}>✓ {qtyOf(i.id)}</span>}
+                      <button className="btn-soft" style={{ padding: "0 14px", minHeight: 34, fontSize: 14 }} onClick={() => onAdd(i)}>+ {t.add}</button>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
             <div className="search-box">
               <span aria-hidden="true">🔍</span>
               <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.search} aria-label={t.search} enterKeyHint="search" />

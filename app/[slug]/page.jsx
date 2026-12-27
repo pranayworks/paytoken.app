@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { parseSpecials } from "@/lib/waOrder";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { validSlug } from "@/lib/slug";
 
@@ -20,5 +21,7 @@ export default async function ShortLink({ params, searchParams }) {
   const t = Number(sp?.t);
   // WhatsApp ordering links: /ravi-tea?via=wa keeps "ordered from WhatsApp" (the menu asks for a pickup time).
   const viaWa = sp?.via === "wa";
-  redirect(Number.isInteger(t) && t >= 1 && t <= 100 ? `/s/${id}?t=${t}` : viaWa ? `/s/${id}?via=wa` : `/s/${id}`);
+  const specials = viaWa ? parseSpecials(sp?.sp) : [];
+  const wa = specials.length ? `/s/${id}?via=wa&sp=${specials.join(",")}` : `/s/${id}?via=wa`;
+  redirect(Number.isInteger(t) && t >= 1 && t <= 100 ? `/s/${id}?t=${t}` : viaWa ? wa : `/s/${id}`);
 }
