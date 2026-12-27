@@ -1,0 +1,18 @@
+{
+  "id": "018-juice-shop",
+  "title": "Juice shop: before vs after (shouted options → picked on the phone + token)",
+  "scenes": [
+    { "type": "hook", "emoji": "🍹", "main": "ముందు: అరుపులు 😩\nఇప్పుడు: Token ✓", "sub": "Juice shop అన్నా, Before vs After 👇",
+      "voice": "Juice shop అన్నా! ముందు, sugar వద్దు, ice తక్కువ అని అరుపులు. ఇప్పుడు చూడు!" },
+    { "type": "phone", "screen": "options-te.png", "main": "తక్కువ చక్కెర? లేకుండా?\nPhone లోనే pick", "sub": "Customer QR scan చేసి",
+      "voice": "Customer QR scan చేసి, less sugar, no sugar, phone లోనే select చేస్తాడు." },
+    { "type": "phone", "screen": "cart-te.png", "screen2": "token-te.png", "main": "UPI pay → Token #", "sub": "Paid ✓", "sfx": "ding",
+      "voice": "UPI లో pay చేస్తే, వెంటనే token number వస్తుంది." },
+    { "type": "card", "image": "kot-ticket.png", "main": "Token చూసి\nhand over ✓", "sub": "సరైన juice, సరైన customer కి",
+      "voice": "Counter లో token చూసి ఇవ్వండి. Mix-up లేదు, అరుపులు లేవు." },
+    { "type": "cta", "main": "మీకు తెలిసిన juice shop\nఅన్న కి send చేయండి 👇", "pill": "FREE demo", "sub": "Hyderabad shops కోసం",
+      "voice": "మీకు తెలిసిన juice shop అన్న కి ఈ video send చేయండి!" }
+  ],
+  "caption": "ముందు: \"Sugar వద్దు! Ice తక్కువ!\" అని అరుపులు 😩\nఇప్పుడు: customer phone లోనే options pick చేసి UPI pay → token వస్తుంది 🍹\n\nమీ shop లో ఎక్కువ మంది ఏ juice అడుగుతారు? Comment చేయండి 👇\nమీకు తెలిసిన juice shop అన్న కి share చేయండి 🙏\nFree demo కోసం WhatsApp: 80749 35169",
+  "hashtags": "#Paytoken #JuiceShop #FreshJuice #Hyderabad #SmallBusiness #QROrdering #UPI #TeluguReels #Telangana #ShopOwner"
+}
