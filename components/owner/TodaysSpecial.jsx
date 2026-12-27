@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTr } from "@/components/owner/OwnerShell";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
-import { MAX_SPECIALS, specialLink, specialText } from "@/lib/waOrder";
+import { MAX_SPECIALS, specialLink, specialText, indiaDate } from "@/lib/waOrder";
 
 // Owner home: "Today's special". Pick up to 3 items and a short note; Paytoken writes the WhatsApp message with
 // a menu link that shows those items first. The owner sends it to his WhatsApp Business broadcast list
@@ -38,7 +38,13 @@ export default function TodaysSpecial({ shop }) {
   const text = chosen.length && link ? specialText({ shopName: shop.name, items: chosen, note, link, lang }) : "";
 
   const toggle = (id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= MAX_SPECIALS ? p : [...p, id]));
-  const copy = async () => { try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch {} };
+  // Sending or copying also saves it as today's special, so Paytoken's WhatsApp menu can offer "⭐ Today's special".
+  // (Needs database update 049; without it nothing breaks, the WhatsApp menu just doesn't show the option.)
+  const remember = () => {
+    if (!chosen.length || !("wa_special" in shop)) return;
+    supabaseBrowser().from("shops").update({ wa_special: { ids: chosen.map((i) => i.id), note: note.trim().slice(0, 120), at: indiaDate() } }).eq("id", shop.id).then(() => {});
+  };
+  const copy = async () => { remember(); try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch {} };
 
   if (items && items.length === 0) return null;
   return (
@@ -69,7 +75,7 @@ export default function TodaysSpecial({ shop }) {
             <>
               <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontFamily: "inherit", background: "#f6f6f6", padding: 10, borderRadius: 8, margin: 0, fontSize: 14 }}>{text}</pre>
               <div className="row" style={{ gap: 8 }}>
-                <a className="btn" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer" style={{ background: "#25d366", color: "#08321a", fontWeight: 700 }}>{tr("Send on WhatsApp")}</a>
+                <a className="btn" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer" onClick={remember} style={{ background: "#25d366", color: "#08321a", fontWeight: 700 }}>{tr("Send on WhatsApp")}</a>
                 <button type="button" className="btn btn-soft" onClick={copy}>{copied ? tr("Copied ✓") : tr("Copy message")}</button>
               </div>
               <span className="muted" style={{ fontSize: 13 }}>{tr("In WhatsApp, choose your broadcast list. Only customers who saved your number get broadcasts, so it's not spam.")}</span>

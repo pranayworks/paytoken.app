@@ -110,22 +110,99 @@ test("webhook refuses unsigned or badly signed messages, and is off until set up
   assert.equal(sent.length, 0);
 });
 
-test("first 'Hi' with the shop code gets the menu link; next plain 'Hi' gets the same shop; the number is never stored", async () => {
+const tap = (from, id, msgId) => ({ object: "whatsapp_business_account", entry: [{ changes: [{ value: { metadata: { phone_number_id: "111" }, messages: [{ from, id: msgId, type: "interactive", interactive: { type: "list_reply", list_reply: { id, title: id } } }] } }] }] });
+const rowsOf = (m) => m.body.interactive.action.sections[0].rows.map((r) => r.id);
+const SPECIAL = "5b2dd725-e303-4a23-bedf-8b477f74fdb3";
+const today = () => new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
+
+test("'Hi' with the shop code gets a tap menu; tapping 'Order now' sends the menu link; the number is never stored", async () => {
   Object.assign(process.env, WA_ENV);
   assert.equal(await post(msg("919811111111", "Hi Ravi Tea (PT-ABCD1234)", "m1")), 200);
   assert.equal(sent.length, 1);
   assert.equal(sent[0].body.to, "919811111111");
-  assert.match(sent[0].body.text.body, /Ravi Tea[\s\S]*https:\/\/paytoken\.test\/ravi-tea\?via=wa/);
-  assert.equal(db.wa_customers.length, 1);
+  assert.equal(sent[0].body.type, "interactive");
+  assert.equal(sent[0].body.interactive.type, "list");
+  assert.match(sent[0].body.interactive.header.text, /Ravi Tea/);
+  assert.deepEqual(rowsOf(sent[0]), ["order", "hours", "call"], "no special saved, no location set: those options are hidden");
+  for (const r of sent[0].body.interactive.action.sections[0].rows) assert.ok([...r.title].length <= 24 && r.description.length <= 72, `row ${r.id} fits WhatsApp limits`);
+  assert.ok(sent[0].body.interactive.action.button.length <= 20);
   assert.ok(!JSON.stringify(db.wa_customers).includes("9811111111"), "only a one-way code is kept");
   // Same message delivered twice by Meta: no second reply.
   await post(msg("919811111111", "Hi Ravi Tea (PT-ABCD1234)", "m1"));
   assert.equal(sent.length, 1);
-  // A minute later, a plain "hi".
+  // Taps are answered straight away (no one-minute wait), with text.
+  await post(tap("919811111111", "order", "m2"));
+  assert.equal(sent.length, 2);
+  assert.equal(sent[1].body.type, "text");
+  assert.match(sent[1].body.text.body, /Ravi Tea[\s\S]*https:\/\/paytoken\.test\/ravi-tea\?via=wa/);
+  // Later a plain "hi" (no code) brings the menu back.
   db.wa_customers[0].replied_at = new Date(Date.now() - 2 * 60000).toISOString();
   await post(msg("919811111111", "hi", "m3"));
+  assert.equal(sent.length, 3);
+  assert.equal(sent[2].body.type, "interactive");
+});
+
+test("tap menu answers: timings, talk to the shop, location", async () => {
+  Object.assign(process.env, WA_ENV);
+  Object.assign(db.shops[0], { opens_at: null, closes_at: null, geo_lat: 17.44, geo_lng: 78.38, bill_address: "Ayyappa Society, Madhapur" });
+  await post(msg("919812222222", "Hi (PT-ABCD1234)", "h0"));
+  assert.deepEqual(rowsOf(sent[0]), ["order", "hours", "where", "call"]);
+  await post(tap("919812222222", "hours", "h1"));
+  assert.match(sent[1].body.text.body, /Open all day[\s\S]*Open now[\s\S]*ravi-tea\?via=wa/);
+  await post(tap("919812222222", "call", "h2"));
+  assert.match(sent[2].body.text.body, /\+91 98765 43210[\s\S]*wa\.me\/919876543210/);
+  await post(tap("919812222222", "where", "h3"));
+  assert.match(sent[3].body.text.body, /Ayyappa Society, Madhapur[\s\S]*maps\.google\.com\/\?q=17\.44,78\.38/);
+  db.shops[0].accepting_orders = false;
+  await post(tap("919812222222", "hours", "h4"));
+  assert.match(sent[4].body.text.body, /Closed right now/, "paused shop says closed");
+});
+
+test("today's special shows in the menu only on the day it was saved", async () => {
+  Object.assign(process.env, WA_ENV);
+  db.menu_items.push({ id: SPECIAL, shop_id: SHOP, name: "Badam milk", category: "Milk", price: 30, available: true, counter_only: false });
+  db.shops[0].wa_special = { ids: [SPECIAL], note: "Hot from 4 pm", at: today() };
+  await post(msg("919813333333", "Hi (PT-ABCD1234)", "s0"));
+  assert.deepEqual(rowsOf(sent[0]), ["order", "special", "hours", "call"]);
+  await post(tap("919813333333", "special", "s1"));
+  assert.match(sent[1].body.text.body, /Today's special at Ravi Tea[\s\S]*Badam milk – ₹30[\s\S]*Hot from 4 pm[\s\S]*ravi-tea\?via=wa&sp=5b2dd725/);
+  // Yesterday's special: not offered, and an old button tap gets the full menu instead.
+  db.shops[0].wa_special = { ids: [SPECIAL], note: "", at: "2020-01-01" };
+  db.wa_customers[0].replied_at = new Date(Date.now() - 2 * 60000).toISOString();
+  await post(msg("919813333333", "hi", "s2"));
+  assert.deepEqual(rowsOf(sent[2]), ["order", "hours", "call"]);
+  await post(tap("919813333333", "special", "s3"));
+  assert.match(sent[3].body.text.body, /No special today[\s\S]*ravi-tea\?via=wa/);
+  // Special item sold out: not listed.
+  db.shops[0].wa_special = { ids: [SPECIAL], at: today() };
+  db.menu_items.at(-1).available = false;
+  await post(tap("919813333333", "special", "s4"));
+  assert.match(sent[4].body.text.body, /No special today/);
+});
+
+test("if WhatsApp refuses the tap menu, the customer still gets the plain menu link", async () => {
+  Object.assign(process.env, WA_ENV);
+  const ok = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    const body = JSON.parse(init.body);
+    sent.push({ url: String(url), body });
+    return body.type === "interactive" ? new Response(JSON.stringify({ error: { message: "no" } }), { status: 400 }) : new Response("{}", { status: 200 });
+  };
+  await post(msg("919814444444", "Hi (PT-ABCD1234)", "f1"));
+  globalThis.fetch = ok;
   assert.equal(sent.length, 2);
+  assert.equal(sent[1].body.type, "text");
   assert.match(sent[1].body.text.body, /ravi-tea\?via=wa/);
+});
+
+test("database without update 049: the tap menu still works, just without today's special", async () => {
+  Object.assign(process.env, WA_ENV);
+  missingCols.add("wa_special");
+  await post(msg("919815555555", "Hi (PT-ABCD1234)", "o1"));
+  assert.equal(sent.length, 1);
+  assert.deepEqual(rowsOf(sent[0]), ["order", "hours", "call"]);
+  await post(tap("919815555555", "special", "o2"));
+  assert.match(sent[1].body.text.body, /No special today/);
 });
 
 test("floods are slowed down: at most one reply a minute to the same customer", async () => {
