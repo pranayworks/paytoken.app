@@ -198,7 +198,7 @@ function TokenView({ orderId }) {
       </ul>
       {o.discount > 0 && <div className="row" style={{ justifyContent: "space-between", color: "#0b7a3b", fontWeight: 700 }}><span>🎁 {t.rewardLine}</span><span>−{rupees(o.discount)}</span></div>}
       <div className="row" style={{ justifyContent: "space-between", fontWeight: 800, fontSize: 18 }}>
-        <span>{o.dineIn ? t.onBill : o.cashDue ? t.toPay : cash && o.token ? t.cashPaid : o.token ? t.paid : t.total}</span><span>{rupees(o.amount)}</span>
+        <span>{o.status === "cancelled" ? t.total : o.dineIn ? t.onBill : o.cashDue ? t.toPay : cash && o.token ? t.cashPaid : o.token ? t.paid : t.total}</span><span>{rupees(o.amount)}</span>
       </div>
       {o.paymentRef && <p className="muted" style={{ fontSize: 12 }}>{t.ref} {o.paymentRef}</p>}
       {o.token && ["paid", "handed_over"].includes(o.status) && !o.dineIn && o.waLink && (

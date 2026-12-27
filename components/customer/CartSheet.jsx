@@ -98,10 +98,7 @@ export default function CartSheet({ shop, table = null, remote = false, lines, t
       // Ask for the "ready" alert now (part of the Pay tap), so it arrives even after they switch apps.
       const pushSub = dineIn ? null : await getPushSub();
       if (pushSub) try { localStorage.setItem("pt_alert_auto", "1"); } catch {}
-      const res = await fetch("/api/orders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const body = {
           shopId: shop.id,
           pay: dineIn ? "table" : payCash ? "cash" : "upi",
           phone: needsPhone ? phone : undefined,
@@ -113,9 +110,17 @@ export default function CartSheet({ shop, table = null, remote = false, lines, t
           loc: loc || undefined,
           ...(pushSub ? { pushSub } : {}),
           lines: lines.map((l) => ({ itemId: l.item.id, qty: l.qty, notes: l.notes, ...(names[l.key]?.trim() ? { who: names[l.key].trim() } : {}) })),
-        }),
-      });
-      const order = await res.json();
+      };
+      // A phone switching between Wi-Fi and mobile data can drop the request ("Failed to fetch"). A UPI order is
+      // only paid once, so it's safe to try once more by itself; cash orders aren't retried (no double tokens).
+      const send = () => fetch("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      let res;
+      try { res = await send(); } catch (e) {
+        if (body.pay !== "upi") throw e;
+        await new Promise((r) => setTimeout(r, 1500));
+        res = await send();
+      }
+      const order = await res.json().catch(() => ({ error: t.err.payFailed }));
       if (!res.ok) {
         const gone = Array.isArray(order.soldOut) ? order.soldOut : [];
         if (gone.length && onSoldOut) onSoldOut(gone);
@@ -134,7 +139,8 @@ export default function CartSheet({ shop, table = null, remote = false, lines, t
       if (!r.ok) throw new Error(t.err.payFailed);
       await onPaid(order, {});
     } catch (e) {
-      setError(e.message);
+      // The browser's own words for a dropped connection ("Failed to fetch", "Load failed", "NetworkError…").
+      setError(e instanceof TypeError || /failed to fetch|load failed|networkerror/i.test(e?.message || "") ? t.err.network : e.message);
       setBusy(false);
       setLocating(false);
     }
