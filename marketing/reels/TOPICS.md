@@ -18,6 +18,7 @@ Each needs a real screenshot in `assets/screens/` (file name in brackets). If th
 040. Revenue dashboard + staff performance — see your money trend and how each staff member is doing. [revenue-dashboard.png]
 041. Short WhatsApp menu link — one short link for your shop menu, share it anywhere. [short-link.png]
 042. Cash-short alert — owner gets an alert when counter cash doesn't match. [cash-alert.png]
+043. Prepaid wallet — regular customers add money once (UPI or cash), pay each tea with a PIN; owner can give a bonus %. [wallet-phone.png]
 
 ## Original list
 
