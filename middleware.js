@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 // The demo dashboard's shop (lib/demo.js). Anyone with the /demo link is its owner, so its server actions are
 // locked here, except the ones that are part of the demo: taking orders, refunds and no-shows on test orders, stock.
 const DEMO = "de300000-0000-4000-8000-000000000001";
-const OPEN = [/^counter-order$/, /^stock$/, /^orders\/[0-9a-f-]{36}\/(refund|no-show)$/, /^orders\/find$/, /^waiter$/];
+const OPEN = [/^counter-order$/, /^reserve$/, /^stock$/, /^orders\/[0-9a-f-]{36}\/(refund|no-show)$/, /^orders\/find$/, /^waiter$/];
 
 export function middleware(req) {
   const m = req.nextUrl.pathname.match(/^\/api\/(shops|autopay)\/([0-9a-f-]{36})(?:\/(.*))?$/i);

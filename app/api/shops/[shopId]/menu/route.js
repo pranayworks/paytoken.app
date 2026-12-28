@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { takesBookings } from "@/lib/booking";
 import { guardOn } from "@/lib/geo";
 import { hasFeature } from "@/lib/features";
 import { selectCompat, writeCompat, missingColumn } from "@/lib/dbCompat";
@@ -19,7 +20,7 @@ export async function GET(_req, { params }) {
   if (!isUuid(shopId)) return NextResponse.json({ error: "Shop not found" }, { status: 404 });
   const db = supabaseAdmin();
   const { data: shop, error: shopError } = await selectCompat((c) => db.from("shops").select(c).eq("id", shopId).maybeSingle(),
-    "id, name, area, owner_id, payment_mode, accepting_orders, upsell_item_id, opens_at, closes_at, closed_days, suspended, business_type, allow_cash, features, table_count, cf_vendor_id, cf_vendor_status, menu_filters, bill_name, bill_address, bill_phone, owner_phone, geo_guard, geo_lat, geo_lng, instagram, show_diet_filter, show_cat_filter, loyalty_every, loyalty_cap, night_price", ["night_price", "loyalty_every", "loyalty_cap", "show_diet_filter", "show_cat_filter", "allow_cash", "features", "table_count", "menu_filters", "bill_name", "bill_address", "bill_phone", "owner_phone", "geo_guard", "geo_lat", "geo_lng", "instagram"]);
+    "id, name, area, owner_id, payment_mode, accepting_orders, upsell_item_id, opens_at, closes_at, closed_days, suspended, business_type, allow_cash, features, table_count, cf_vendor_id, cf_vendor_status, menu_filters, bill_name, bill_address, bill_phone, owner_phone, geo_guard, geo_lat, geo_lng, instagram, show_diet_filter, show_cat_filter, loyalty_every, loyalty_cap, night_price, cover_url, bookings_on", ["cover_url", "bookings_on", "night_price", "loyalty_every", "loyalty_cap", "show_diet_filter", "show_cat_filter", "allow_cash", "features", "table_count", "menu_filters", "bill_name", "bill_address", "bill_phone", "owner_phone", "geo_guard", "geo_lat", "geo_lng", "instagram"]);
   if (shop) shop.allow_cash = shop.allow_cash === true; // cash option only once the database supports it
   if (shop) shop.menu_filters = Array.isArray(shop.menu_filters) ? shop.menu_filters : [];
   if (shopError) return NextResponse.json({ error: "Could not load the shop" }, { status: 500 });
@@ -32,6 +33,8 @@ export async function GET(_req, { params }) {
     const { error: tsErr } = await db.from("table_sessions").select("id", { count: "exact", head: true }).eq("shop_id", shopId);
     shop.dine_in = !tsErr;
   } else shop.dine_in = false;
+  // "Reserve a table" on the menu (database update 053; on by default for shops with tables).
+  shop.can_book = shop.dine_in && takesBookings(shop, true) && shop.bookings_on !== undefined;
 
   // "Popular today" badges from today's paid orders.
   const { data: today } = await db

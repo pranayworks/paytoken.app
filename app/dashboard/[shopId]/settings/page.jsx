@@ -2,6 +2,7 @@
 import { use, useEffect, useState } from "react";
 import ShopFrame from "@/components/owner/ShopFrame";
 import ShopHours from "@/components/owner/ShopHours";
+import ShopPhoto from "@/components/owner/ShopPhoto";
 import ShopInstagram from "@/components/owner/ShopInstagram";
 import LoyaltySettings from "@/components/owner/LoyaltySettings";
 import NightPrices from "@/components/owner/NightPrices";
@@ -39,6 +40,7 @@ function Settings({ shop, reload }) {
         </span>
       </div>
       {["owner", "manager"].includes(shop.role || "owner") && <OnlinePayments shop={shop} onChange={reload} />}
+      {["owner", "manager"].includes(shop.role || "owner") && <ShopPhoto shop={shop} onChange={reload} />}
       <ShopHours shop={shop} onChange={reload} />
       {shop.role === "owner" && <ShopInstagram shop={shop} onChange={reload} />}
       {shop.role === "owner" && <LoyaltySettings shop={shop} onChange={reload} />}

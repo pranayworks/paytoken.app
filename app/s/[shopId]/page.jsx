@@ -1,5 +1,6 @@
 "use client";
 import { igHandle } from "@/lib/site";
+import ReserveTable from "@/components/customer/ReserveTable";
 import HelpButton from "@/components/HelpButton";
 import { PoweredBy, ByPaytoken } from "@/components/brand/Logo";
 import { hasFeature } from "@/lib/features";
@@ -239,7 +240,12 @@ export default function CustomerMenu({ params }) {
   return (
     <main style={{ paddingBottom: 110 }}>
       <header className="band">
-        <div className="wrap row" style={{ padding: "22px 16px 18px", maxWidth: 760, justifyContent: "space-between", alignItems: "flex-start" }}>
+        {shop.cover_url && (
+          <div className="wrap shop-cover-wrap" style={{ maxWidth: 760 }}>
+            <img className="shop-cover" src={shop.cover_url} alt={shop.name} loading="eager" decoding="async" onError={(e) => { e.currentTarget.parentElement.style.display = "none"; }} />
+          </div>
+        )}
+        <div className="wrap row" style={{ padding: shop.cover_url ? "14px 16px 18px" : "22px 16px 18px", maxWidth: 760, justifyContent: "space-between", alignItems: "flex-start" }}>
           <div>
             <h1 style={{ fontSize: 30 }}>{shop.name}</h1>
             <ByPaytoken onRed label={t.by} />
@@ -259,6 +265,7 @@ export default function CustomerMenu({ params }) {
       {table && <TableBar shopId={shopId} table={table} t={t} />}
       <div className="wrap" style={{ maxWidth: 760, paddingTop: 16 }}>
         {!table && <MyToken shopId={shopId} t={t} />}
+        {!table && shop.can_book && <ReserveTable shop={shop} t={t} lang={lang} />}
         {remote && !browse && <p className="night-note" role="status">💬 {t.fromWa}</p>}
         {shop.night && !browse && <p className="night-note" role="status">🌙 {t.nightNote(shop.night.extra, shop.night.until, shop.night.some)}</p>}
         {hours && !hours.open && (
