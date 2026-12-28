@@ -1,0 +1,18 @@
+{
+  "id": "033-stock-tracking",
+  "title": "3-step how it works: stock tracking (enter in the morning, sold/left by itself, low-stock alert)",
+  "scenes": [
+    { "type": "hook", "emoji": "🥟", "main": "Samosa ఎన్ని\nమిగిలాయి? 🤔", "sub": "Stock లెక్క, 3 steps లో 👇",
+      "voice": "Shop అన్నా! Samosa ఎన్ని అమ్మారు, ఎన్ని మిగిలాయి? లెక్క తెలుసా?" },
+    { "type": "card", "image": "stock-morning.png", "main": "Step 1: ఉదయం\nstock enter", "sub": "ఎన్ని వచ్చాయో type చేసి +",
+      "voice": "Step one. ఉదయం ఎన్ని వచ్చాయో, app లో type చేయండి." },
+    { "type": "card", "image": "stock-phone.png", "main": "Step 2: Sold, Left\nతానే లెక్క ✓", "sub": "ప్రతి order తో update", "sfx": "ding",
+      "voice": "Step two. ప్రతి order తో sold, left, తానే లెక్క పెడుతుంది." },
+    { "type": "list", "bg": "cream", "main": "Step 3: తక్కువ అయితే alert", "items": ["🔔 Low stock alert", "🙈 అయిపోతే menu లో hide", "📒 Stock book: ప్రతి change"],
+      "voice": "Step three. Stock తక్కువ అయితే alert. అయిపోతే menu లో దాచేస్తుంది." },
+    { "type": "cta", "main": "Stock లెక్కలతో కష్టపడే\nఅన్న కి send చేయండి 👇", "pill": "FREE demo", "sub": "Hyderabad shops కోసం",
+      "voice": "Stock లెక్కలతో కష్టపడే shop అన్న కి ఈ video send చేయండి!" }
+  ],
+  "caption": "Samosa ఎన్ని అమ్మారు, ఎన్ని మిగిలాయి? 🥟 ఇక లెక్క Paytoken చేస్తుంది.\nఉదయం stock enter → ప్రతి order తో sold/left update → తక్కువ అయితే alert, అయిపోతే menu లో hide.\n\nమీ shop లో ఏ item ముందు అయిపోతుంది? Comment చేయండి 👇\nStock లెక్కలతో కష్టపడే అన్న కి share చేయండి 🙏\nFree demo కోసం WhatsApp: 80749 35169",
+  "hashtags": "#Paytoken #StockManagement #TeaStall #Bakery #Hyderabad #SmallBusiness #ShopOwner #TeluguReels #Telangana #QROrdering"
+}
