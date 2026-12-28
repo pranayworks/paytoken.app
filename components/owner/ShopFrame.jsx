@@ -7,6 +7,7 @@ import OwnerShell from "@/components/owner/OwnerShell";
 import { canSee, OWNER_TEXT } from "@/lib/ownerText";
 import PaytokenLoader from "@/components/brand/PaytokenLoader";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
+import { DemoBar, DemoLocked, DEMO_LOCKED_PAGES } from "@/components/owner/DemoBits";
 
 // The signed-in login isn't the owner or staff of this shop: say who is signed in and offer the way out.
 function NoAccess({ user }) {
@@ -41,8 +42,9 @@ export default function ShopFrame({ shopId, page = "kot", actions, children }) {
     <OwnerShell shop={shop} page={page} actions={allowed ? actions : null}>
       {shop.role === "owner" && <PlanNotice shop={shop} reload={reload} />}
       {allowed && <OpenStatus shop={shop} />}
-      {allowed ? children(shop, reload) : <div className="card">{OWNER_TEXT.en.notForRole}</div>}
+      {shop.is_demo && <DemoBar shop={shop} />}
+      {!allowed ? <div className="card">{OWNER_TEXT.en.notForRole}</div> : shop.is_demo && DEMO_LOCKED_PAGES[page] ? <DemoLocked page={page} /> : children(shop, reload)}
     </OwnerShell>
   );
-  return shop.role === "owner" ? <AgreementGate shop={shop}>{body}</AgreementGate> : body;
+  return shop.role === "owner" && !shop.is_demo ? <AgreementGate shop={shop}>{body}</AgreementGate> : body;
 }

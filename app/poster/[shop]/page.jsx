@@ -35,6 +35,7 @@ export default async function PosterPage({ params }) {
     shop = data;
   } catch { /* not found */ }
   if (!shop) notFound();
+  if (shop.id === "de300000-0000-4000-8000-000000000001") notFound(); // the demo shop: posters are locked
   const url = shop.slug ? `${base}/${shop.slug}` : `${base}/s/${shop.id}`;
   const qrSvg = await QRCode.toString(url, { type: "svg", margin: 0, errorCorrectionLevel: "M", color: { dark: "#22110C", light: "#FFFFFF" } });
   return (

@@ -6,6 +6,7 @@ import { indiaToday } from "@/lib/dates";
 import { renewalMessage } from "@/lib/renewal";
 import { revenueSummary } from "@/lib/revenue";
 import { DEMO_SHOP_ID } from "@/lib/site";
+import { DEMO_DASH_SHOP_ID } from "@/lib/demo";
 import { logActivity } from "@/lib/activity";
 
 export const dynamic = "force-dynamic";
@@ -32,7 +33,7 @@ export async function GET(req) {
   // Old payments only count for "first payment"; give them amount 0 outside the charted months.
   const payments = [...recent, ...Object.entries(firstOf).filter(([, d]) => d < since).map(([shop_id, paid_on]) => ({ shop_id, paid_on, amount: 0 }))];
   const set = Object.fromEntries(settings.map((s) => [s.key, s.value]));
-  const sum = revenueSummary({ shops, payments, usage, settings: set, today, skip: [DEMO_SHOP_ID] });
+  const sum = revenueSummary({ shops, payments, usage, settings: set, today, skip: [DEMO_SHOP_ID, DEMO_DASH_SHOP_ID] });
   const contact = process.env.NEXT_PUBLIC_SUPPORT_PHONE || "";
   const byId = Object.fromEntries(shops.map((s) => [s.id, s]));
   sum.dues = sum.dues.map((d) => ({ ...d, message: renewalMessage(byId[d.id], contact) }));

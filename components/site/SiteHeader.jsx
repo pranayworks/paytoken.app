@@ -41,6 +41,7 @@ export default function SiteHeader() {
         <nav aria-label="Main" className="nav-mobile">
           {LINKS.map(([href, label]) => <Link key={href} href={href} aria-current={path === href ? "page" : undefined}>{label}</Link>)}
           <Link href="/#live-demo">Live demo</Link>
+          <Link href="/demo">Owner app demo</Link>
           <Link href="/refer">Refer a shop</Link>
           <Link href="/contact">Contact</Link>
           <Link href="/dashboard">Shop login</Link>

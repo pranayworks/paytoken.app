@@ -16,6 +16,7 @@ export default async function QuickCards({ params, searchParams }) {
   const db = supabaseAdmin();
   const { data: shop } = await db.from("shops").select("id, name").eq("id", id).maybeSingle();
   if (!shop) notFound();
+  if (shop.id === "de300000-0000-4000-8000-000000000001") notFound(); // the demo shop: posters are locked
   const { data: menu } = await db.from("menu_items").select("id, name, price, available, counter_only, sort_order").eq("shop_id", id).order("sort_order");
   const ids = String(pick || "").split(",").filter(isUuid).slice(0, 6);
   const ok = (menu || []).filter((m) => m.available && !m.counter_only && m.price > 0);
