@@ -1192,3 +1192,6 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .quick-sw-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-weight: 600; }
 .quick-sw-row button { min-height: 42px; padding: 0 14px; }
 .kot-night { background: #1e1b4b; color: #e0e7ff; }
+.shop-switch select { margin-top: 4px; width: 100%; max-width: 200px; min-height: 36px; padding: 0 28px 0 10px; font-size: 14px; font-weight: 600;
+  background: rgba(255,255,255,.08); color: #fff; border: 1px solid rgba(255,255,255,.22); border-radius: 10px; cursor: pointer; }
+.shop-switch select option { color: #111; background: #fff; }

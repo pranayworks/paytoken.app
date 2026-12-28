@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LayoutDashboard, ClipboardList, Armchair, CalendarClock, BookOpen, BarChart3, QrCode, Users, Settings, LogOut, Menu, X, ExternalLink, Store, Lock, Languages, UserCheck, Tv, Package, ShoppingBag } from "lucide-react";
 import Logo from "@/components/brand/Logo";
+import ShopSwitcher from "@/components/owner/ShopSwitcher";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import { hasFeature } from "@/lib/features";
 import { OWNER_TEXT, PAGES } from "@/lib/ownerText";
@@ -66,7 +67,7 @@ export default function OwnerShell({ shop, page, actions, children }) {
       <div className="ad-root own">
         <aside className={`ad-side${open ? " open" : ""}`}>
           <div className="ad-brand">
-            <div className="ad-brand-mark"><Logo variant="onDark" height={26} /><small>{shop.name}</small></div>
+            <div className="ad-brand-mark"><Logo variant="onDark" height={26} /><ShopSwitcher shop={shop} page={page} label={translate(lang, "Switch shop")} /></div>
             <button type="button" className="ad-icon-btn ad-only-mobile" aria-label="Close menu" onClick={() => setOpen(false)}><X size={18} /></button>
           </div>
           <nav aria-label="Shop pages">
