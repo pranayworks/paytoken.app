@@ -16,8 +16,12 @@ const call = async (shopId, method, body) => {
 
 // Before the dashboard opens for the first time, the owner reads the shop agreement and taps "I agree".
 // If the check can't run (network, database not updated), the dashboard opens as normal.
+// Shops whose owner already accepted the agreement (kept while the app is open, so tabs open at once).
+const agreed = new Map();
+
 export default function AgreementGate({ shop, children }) {
-  const [state, setState] = useState(null); // null = checking
+  const [state, setStateRaw] = useState(() => agreed.get(shop.id) || null); // null = checking; remembered between tabs
+  const setState = useCallback((v) => { if (v && !v.needed) agreed.set(shop.id, v); setStateRaw(v); }, [shop.id]);
   const [name, setName] = useState("");
   const [agree, setAgree] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -26,7 +30,7 @@ export default function AgreementGate({ shop, children }) {
   const check = useCallback(async () => {
     try { setState(await call(shop.id, "GET")); } catch { setState({ needed: false }); }
   }, [shop.id]);
-  useEffect(() => { check(); }, [check]);
+  useEffect(() => { if (!agreed.get(shop.id)) check(); }, [check, shop.id]); // once accepted, not asked again on every tab
 
   if (!state) return <PaytokenLoader />;
   if (!state.needed) return children;

@@ -1397,3 +1397,10 @@ html.pt-dark .join-token label.on { background: #3a2c05; }
 .token-shopmsg p { margin: 0; font-size: 14px; opacity: .75; } .token-shopmsg p.latest { font-size: 17px; font-weight: 800; opacity: 1; }
 .token-shopmsg small { font-weight: 400; opacity: .7; font-size: 12px; }
 html.pt-dark .token-shopmsg { background: #0d3550; color: #cfeaff; border-color: #1f6fa0; }
+/* Phones: comparison tables shrink to fit instead of pushing the page sideways; long idea chips wrap */
+@media (max-width: 600px) {
+  .mk-table { min-width: 0; font-size: 13px; }
+  .mk-table th, .mk-table td { padding: 8px 6px; }
+  .mk-table-wrap { max-width: 100%; }
+}
+.chip { max-width: 100%; white-space: normal; text-align: left; height: auto; }
