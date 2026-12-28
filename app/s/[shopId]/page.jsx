@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import { useLang } from "@/lib/i18n";
 import { lineKey, hasOptions } from "@/lib/options";
 import LangToggle from "@/components/customer/LangToggle";
+import ThemeToggle from "@/components/customer/ThemeToggle";
 import ItemCard from "@/components/customer/ItemCard";
 import CartBar from "@/components/customer/CartBar";
 import CartSheet from "@/components/customer/CartSheet";
@@ -270,6 +271,7 @@ export default function CustomerMenu({ params }) {
             </div>
             <div className="cust-icons">
               <LangToggle lang={lang} setLang={setLang} label={t.language} />
+              <ThemeToggle label={t.darkMode} />
               <a href={shareUrl} target="_blank" rel="noreferrer" className="cust-icon-btn cust-share" aria-label={t.share}><span aria-hidden="true">↗</span> {t.share}</a>
               {!embed && <HelpButton who="customer" shopId={shopId} lang={lang} />}
             </div>
