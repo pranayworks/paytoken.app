@@ -148,7 +148,11 @@ test("shop's own keys check: 404 means keys work; 401 wrong keys; network down â
   answer = () => json({ message: "order not found" }, 404);
   assert.deepEqual(await cf.checkCashfreeKeys({ id: "a", secret: "b" }), { ok: true });
   answer = () => json({ message: "authentication Failed" }, 401);
-  assert.deepEqual(await cf.checkCashfreeKeys({ id: "a", secret: "b" }), { ok: false, issue: "keys" });
+  assert.deepEqual(await cf.checkCashfreeKeys({ id: "a", secret: "b" }), { ok: false, issue: "keys", detail: "authentication Failed" });
+  answer = () => json({ message: "domain not whitelisted for this merchant" }, 403);
+  assert.deepEqual(await cf.checkCashfreeKeys({ id: "a", secret: "b" }), { ok: false, issue: "whitelist", detail: "domain not whitelisted for this merchant" });
+  answer = () => json({ message: "merchant account is not active" }, 403);
+  assert.equal((await cf.checkCashfreeKeys({ id: "a", secret: "b" })).issue, "account");
   globalThis.fetch = async () => { throw new Error("offline"); };
   assert.deepEqual(await cf.checkCashfreeKeys({ id: "a", secret: "b" }), { ok: false, issue: "cashfree" });
 });

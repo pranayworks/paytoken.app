@@ -1175,3 +1175,10 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .cropper-tools { display: flex; align-items: center; gap: 8px; }
 .cropper-tools input[type="range"] { flex: 1; }
 .cropper-tools button { min-width: 44px; min-height: 44px; font-size: 18px; padding: 0; }
+.join-token { display: grid; gap: 6px; margin: 10px 0 4px; border: 2px solid #f5b301; border-radius: 12px; padding: 10px 12px; background: #fffbeb; }
+.join-token legend { font-weight: 800; font-size: 15px; padding: 0 4px; }
+.join-token label { display: flex; align-items: center; gap: 8px; font-size: 15px; min-height: 40px; padding: 0 8px; border-radius: 10px; }
+.join-token label.on { background: #fef3c7; font-weight: 700; }
+.join-token input { width: 20px; height: 20px; }
+.kot-added { display: inline-block; background: #e0f2fe; color: #075985; font-weight: 800; font-size: 13px; padding: 2px 8px; border-radius: 999px; }
+.token-added { display: inline-block; margin: 6px 0 0; background: #e0f2fe; color: #075985; font-weight: 700; padding: 4px 10px; border-radius: 999px; }

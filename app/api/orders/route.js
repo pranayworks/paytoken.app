@@ -9,7 +9,7 @@ import { createPayment, phonepeConfigured } from "@/lib/phonepe";
 import { createCashfreeOrder, cashfreeEnv } from "@/lib/cashfree";
 import { atShop, guardOn } from "@/lib/geo";
 import { payRoute, payStartFailed } from "@/lib/shopGateway";
-import { clientHash } from "@/lib/secure";
+import { clientHash, safeEqual } from "@/lib/secure";
 import { isOpenAt, nextOpening, nextOpeningParts } from "@/lib/hours";
 import { checkPickup, checkArrive } from "@/lib/schedule";
 import { loyaltyReward } from "@/lib/order";
@@ -69,6 +69,14 @@ export async function POST(req) {
   const requestNote = tableNo ? "" : cleanRequestNote(body?.requestNote);
   if (requests.length) extra.requests = requests;
   if (requestNote) extra.request_note = requestNote;
+  // "Add to my token #42": the customer's earlier order today, still waiting to be collected. The new order keeps
+  // that token number (database update 055). If it was collected meanwhile, this order simply gets a new token.
+  if (!tableNo && body?.addTo && isUuid(body.addTo.orderId) && typeof body.addTo.code === "string" && body.addTo.code.length <= 64) {
+    const { data: parent } = await db.from("orders").select("id, shop_id, status, token, access_code, day, table_no, session_id").eq("id", body.addTo.orderId).maybeSingle();
+    const todayIndia = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+    if (parent && parent.shop_id === shopId && parent.status === "paid" && parent.token && !parent.table_no && !parent.session_id
+      && parent.day === todayIndia && safeEqual(parent.access_code || "", body.addTo.code)) extra.parent_id = parent.id;
+  }
 
   // GPS guard: the phone must be at the shop. "On my way" and "for later" orders may come from outside,
   // but only paid online first (never cash), so nobody can place unpaid orders from home.
@@ -128,7 +136,7 @@ export async function POST(req) {
   // The reward covers the whole order: nothing to pay, the token comes straight away.
   if (amount === 0 && reward.discount > 0) {
     const { data: free, error: freeErr } = await writeCompat((row) => db.from("orders").insert(row).select("id, access_code").single(),
-      { shop_id: shopId, items, amount: 0, payment_mode: "cash", client_hash: client, ...extra, ...rewardCols }, ["table_no", "pickup_at", "push_sub", "discount", "loyalty_key", "notify_phone", "requests", "request_note"]);
+      { shop_id: shopId, items, amount: 0, payment_mode: "cash", client_hash: client, ...extra, ...rewardCols }, ["table_no", "pickup_at", "push_sub", "discount", "loyalty_key", "notify_phone", "requests", "request_note", "parent_id"]);
     if (freeErr) return fail("Could not create the order", 500, "failed");
     const { error: tokErr } = await db.rpc("mark_order_paid", { p_order_id: free.id, p_mode: "cash", p_ref: "REWARD" });
     if (tokErr) return fail("Could not create the order", 500, "failed");
@@ -184,7 +192,7 @@ export async function POST(req) {
       .eq("client_hash", client).eq("shop_id", shopId).eq("no_show", true).gte("created_at", new Date(Date.now() - 7 * 86400000).toISOString());
     if (!nsErr && (noShows || 0) >= 2) return fail("You didn't come for your earlier cash orders. Please pay by UPI this time.", 429, "noShowBlock");
     const { data: cashOrder, error: cashErr } = await writeCompat((row) => db.from("orders").insert(row).select("id, access_code").single(),
-      { shop_id: shopId, items, amount, payment_mode: "cash", client_hash: client, ...extra, ...rewardCols }, ["table_no", "pickup_at", "push_sub", "discount", "loyalty_key", "notify_phone", "requests", "request_note"]);
+      { shop_id: shopId, items, amount, payment_mode: "cash", client_hash: client, ...extra, ...rewardCols }, ["table_no", "pickup_at", "push_sub", "discount", "loyalty_key", "notify_phone", "requests", "request_note", "parent_id"]);
     if (cashErr) return fail("Could not create the order", 500, "failed");
     const { error: tokErr } = await db.rpc("mark_order_paid", { p_order_id: cashOrder.id, p_mode: "cash", p_ref: "CASH" });
     if (tokErr) return fail("Could not create the order", 500, "failed");
@@ -208,7 +216,7 @@ export async function POST(req) {
   if ((recent || 0) >= 8) return fail("Too many unpaid orders from this phone. Please wait a few minutes.", 429, "tooMany");
 
   const { data: order, error } = await writeCompat((row) => db.from("orders").insert(row).select("id, access_code").single(),
-    { shop_id: shopId, items, amount, payment_mode: mode, client_hash: client, ...extra, ...rewardCols }, ["table_no", "pickup_at", "push_sub", "discount", "loyalty_key", "notify_phone", "requests", "request_note"]);
+    { shop_id: shopId, items, amount, payment_mode: mode, client_hash: client, ...extra, ...rewardCols }, ["table_no", "pickup_at", "push_sub", "discount", "loyalty_key", "notify_phone", "requests", "request_note", "parent_id"]);
   if (error) return fail("Could not create the order", 500, "failed");
 
   if (mode === "test") {

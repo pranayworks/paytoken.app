@@ -46,6 +46,21 @@ export default function CartSheet({ shop, table = null, remote = false, lines, t
   const [when, setWhen] = useState(remote && canLater ? "way" : "now"); // "now" | "way" (on my way) | "later"
   // "Need anything?" (spoon, tissue…): only for WhatsApp orders, optional, one tap each; a short note behind ✏️.
   const askNeeds = remote && !table;
+  // "Add to my token #42": this phone already has a token today that isn't collected yet, so the new items can
+  // join it (same token, collected together). On by default; the customer can choose a new token instead.
+  const [myTok, setMyTok] = useState(null); // { id, c, token }
+  const [joinTok, setJoinTok] = useState(true);
+  useEffect(() => {
+    if (table) return;
+    let saved;
+    try { saved = JSON.parse(localStorage.getItem(`pt_tok_${shop.id}`) || "null"); } catch {}
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+    if (!saved?.id || saved.day !== today) return;
+    let live = true;
+    fetch(`/api/orders/${saved.id}?c=${encodeURIComponent(saved.c)}`, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (live && d?.status === "paid" && d.token && !d.dineIn && !d.table) setMyTok({ id: saved.id, c: saved.c, token: d.token }); }).catch(() => {});
+    return () => { live = false; };
+  }, [shop.id, table]);
   const [needs, setNeeds] = useState([]);
   const [needNote, setNeedNote] = useState("");
   const [noteOpen, setNoteOpen] = useState(false);
@@ -115,6 +130,7 @@ export default function CartSheet({ shop, table = null, remote = false, lines, t
           pickupAt: later ? slot : undefined,
           arriveIn: canLater && when === "way" ? arrive : undefined,
           loc: loc || undefined,
+          ...(myTok && joinTok ? { addTo: { orderId: myTok.id, code: myTok.c } } : {}),
           ...(askNeeds && needs.length ? { requests: cleanRequests(needs) } : {}),
           ...(askNeeds && cleanRequestNote(needNote) ? { requestNote: cleanRequestNote(needNote) } : {}),
           ...(pushSub ? { pushSub } : {}),
@@ -221,6 +237,13 @@ export default function CartSheet({ shop, table = null, remote = false, lines, t
             </label>
           )}
           {!slots.length && <p className="muted" style={{ margin: 0, fontSize: 13 }}>{t.noSlots}</p>}
+        </fieldset>
+      )}
+      {myTok && (
+        <fieldset className="join-token" disabled={busy}>
+          <legend>🎟️ {t.joinTitle(myTok.token)}</legend>
+          <label className={joinTok ? "on" : ""}><input type="radio" name="jointok" checked={joinTok} onChange={() => setJoinTok(true)} /> {t.joinSame(myTok.token)}</label>
+          <label className={!joinTok ? "on" : ""}><input type="radio" name="jointok" checked={!joinTok} onChange={() => setJoinTok(false)} /> {t.joinNew}</label>
         </fieldset>
       )}
       {askNeeds && (

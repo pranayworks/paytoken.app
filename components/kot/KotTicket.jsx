@@ -89,8 +89,9 @@ export default function KotTicket({ order, shopId, onPrint, onDone }) {
           {indiaTime(order.paid_at)} · {tr(onTab ? "On table bill {amt}" : order.payment_mode === "table" ? "Table paid {amt}" : cashDue ? "Cash {amt}" : cash ? "Cash paid {amt}" : "Paid {amt}", { amt: rupees(order.amount) })}
         </span>
       </div>
-      {(order.table_no || order.pickup_at) && (
+      {(order.table_no || order.pickup_at || order.parent_id) && (
         <div className="row" style={{ gap: 8 }}>
+          {order.parent_id && <span className="kot-added">➕ {tr("Added to token #{t}", { t: order.token })}</span>}
           {order.table_no && <span className="kot-table">🍽️ {tr("Table {n}", { n: order.table_no })}</span>}
           {order.pickup_at && <span className="kot-later">{isOnTheWay(order) ? `🛵 ${tr("On the way · arriving {time}", { time: slotLabel(order.pickup_at) })}` : `⏰ ${tr("Ready by {time}", { time: slotLabel(order.pickup_at) })}`}</span>}
         </div>

@@ -27,6 +27,7 @@ function view(row, shop) {
     secretLast4: row?.secret_last4 || "",
     status: row?.status || "",
     issue: row?.issue || "",
+    detail: row?.detail || "", // Cashfree's own words, if it refused
     checkedAt: row?.checked_at || null,
     downSince: row?.down_since || null,
     paymentMode: shop.payment_mode,
@@ -68,6 +69,7 @@ export async function POST(req, { params }) {
       if (res.issue === "db") return fail("Please ask Paytoken to run the latest database update (030).", 503);
       const msg = res.issue === "keys" ? "Cashfree did not accept these keys. Please copy the LIVE App ID and Secret Key again." :
         res.issue === "account" ? "Cashfree accepted the keys, but this account can't take payments yet (KYC or activation pending). Finish it in Cashfree, then try again." :
+        res.issue === "whitelist" ? "Cashfree is blocking the Paytoken website. In Cashfree → Developers → Whitelisting, add paytoken-app.vercel.app, then try again." :
         "Could not reach Cashfree right now. Please try again in a few minutes.";
       return fail(msg, 400, res.issue);
     }

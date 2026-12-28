@@ -7,6 +7,7 @@ import { useTr } from "@/components/owner/OwnerShell";
 export const ISSUE_HELP = {
   keys: "Cashfree did not accept your saved keys. Open Cashfree → Developers → API Keys, copy the LIVE App ID and Secret Key again, and paste them below.",
   account: "Cashfree has stopped payments on your account (KYC update, account not live yet, or a hold). Only Cashfree can fix this: call Cashfree support or use the chat in your Cashfree dashboard and say: \"My payment gateway is not accepting payments. Please tell me what is pending.\"",
+  whitelist: "Cashfree is blocking payments from the Paytoken website. Open your Cashfree dashboard → Developers → Whitelisting, add the website paytoken-app.vercel.app, and save. Payments start again within 10 minutes.",
   cashfree: "Cashfree is not responding right now. Payments will start again on their own when Cashfree is back.",
 };
 
@@ -71,6 +72,7 @@ export default function OnlinePayments({ shop, onChange }) {
           <div>
             <strong>{down ? tr("Online payments are OFF") : tr("Connected and working")}</strong>
             <div>{down ? tr(ISSUE_HELP[g.issue] || ISSUE_HELP.cashfree) : tr("App ID {id} · Secret ••••{last4}", { id: g.clientId, last4: g.secretLast4 })}</div>
+            {down && g.detail && <div className="ad-muted" style={{ fontSize: 13 }}>{tr("Cashfree said:")} “{g.detail}”</div>}
             {down && <div className="own-gw-note">{tr("Meanwhile customers can still order and pay at the counter.")}</div>}
             {!down && !g.live && <div className="own-gw-note">{tr("Paytoken will switch your shop to live payments after a quick check. Until then customers see test payments.")}</div>}
           </div>
