@@ -1087,3 +1087,33 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .need-chips button { min-height: 38px; padding: 0 12px; font-size: 14px; border-radius: 999px; white-space: nowrap; }
 .need-any input { font-size: 15px; }
 .token-requests { margin: 8px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+/* Staff "Take order": big tap targets, sticky total bar, big payment QR */
+.counter { display: grid; gap: 12px; padding-bottom: 210px; }
+.counter input[type="search"] { font-size: 16px; }
+.counter-cat { display: grid; gap: 6px; }
+.counter-cat h3 { margin: 6px 0 0; font-size: 15px; }
+.counter-item { display: flex; align-items: center; gap: 8px; border: 1px solid #eadfd3; border-radius: 12px; background: #fff; padding: 4px 6px 4px 0; }
+.counter-item.on { border-color: #e23744; background: #fff5f5; }
+.counter-name { flex: 1 1 auto; min-width: 0; min-height: 52px; display: flex; justify-content: space-between; align-items: center; gap: 10px; background: none; border: 0; text-align: left; padding: 0 12px; font-size: 16px; color: inherit; }
+.counter-name span { overflow-wrap: anywhere; }
+.counter-name small { font-size: 15px; font-weight: 700; white-space: nowrap; }
+.counter-step { display: flex; align-items: center; gap: 6px; flex: none; }
+.counter-step button { min-width: 44px; min-height: 44px; font-size: 20px; padding: 0; }
+.counter-step b { min-width: 22px; text-align: center; font-size: 17px; }
+.counter-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: #fff; border-top: 1px solid #eadfd3; box-shadow: 0 -6px 18px rgba(0,0,0,.08); padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); display: grid; gap: 8px; }
+@media (min-width: 901px) { .counter-bar { left: 240px; } }
+.counter-sum { display: flex; justify-content: space-between; align-items: baseline; font-size: 15px; }
+.counter-sum strong { font-size: 22px; }
+.counter-bar input { font-size: 16px; }
+.counter-actions { display: flex; gap: 8px; }
+.counter-actions .counter-big { flex: 1 1 auto; }
+.counter-actions .btn-soft { flex: 0 0 auto; min-height: 50px; padding: 0 16px; }
+.counter-big { min-height: 52px; font-size: 17px; font-weight: 800; }
+.counter-pay { display: grid; gap: 12px; justify-items: center; text-align: center; max-width: 460px; margin: 0 auto; padding: 20px 16px; }
+.counter-pay h2 { margin: 0; font-size: 22px; }
+.counter-qr { width: min(300px, 78vw); height: auto; aspect-ratio: 1; image-rendering: pixelated; background: #fff; border: 8px solid #fff; border-radius: 12px; box-shadow: 0 0 0 1px #eadfd3; }
+.counter-wait { font-weight: 700; margin: 0; }
+.counter-done { font-size: 54px; line-height: 1; }
+.counter-token { font-size: 22px; margin: 0; }
+.counter-token strong { display: block; font-size: 64px; line-height: 1.1; color: #e23744; }
+.counter-pay .btn-red.counter-big { width: 100%; }

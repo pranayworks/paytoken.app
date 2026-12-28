@@ -48,3 +48,10 @@ export const upiLinks = async (sessionId) => {
   if (globalThis.upiLinksFail) throw new Error("cashfree down");
   return { gpay: `upi://pay?s=${sessionId}&app=gpay`, phonepe: `phonepe://pay?s=${sessionId}`, paytm: `paytmmp://pay?s=${sessionId}`, any: `upi://pay?s=${sessionId}` };
 };
+
+// Payment QR for a session: globalThis.upiQrFail = true makes Cashfree refuse.
+export const upiQr = async (sessionId) => {
+  if (globalThis.upiQrFail) throw new CashfreeError("cashfree down", 503, "cashfree");
+  globalThis.upiQrSessions = [...(globalThis.upiQrSessions || []), sessionId];
+  return "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+};

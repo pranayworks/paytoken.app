@@ -117,6 +117,21 @@ test("UPI app links: only real UPI app links kept (no web pages), fails cleanly 
   await assert.rejects(cf.upiLinks("sess"), /session expired/);
 });
 
+test("payment QR: asks for the qrcode channel, returns a PNG data URL, refuses junk", async () => {
+  const png = "iVBORw0KGgo" + "A".repeat(200);
+  answer = () => json({ data: { payload: { qrcode: `data:image/png;base64,${png}` } } });
+  assert.equal(await cf.upiQr("sess"), `data:image/png;base64,${png}`);
+  assert.equal(JSON.parse(calls.at(-1).init.body).payment_method.upi.channel, "qrcode");
+  answer = () => json({ data: { payload: { qrcode: png } } }); // without the data: prefix
+  assert.equal(await cf.upiQr("sess"), `data:image/png;base64,${png}`);
+  answer = () => json({ data: { payload: { qrcode: "<script>alert(1)</script>".repeat(10) } } });
+  await assert.rejects(cf.upiQr("sess"), /Bad QR/);
+  answer = () => json({ data: { payload: {} } });
+  await assert.rejects(cf.upiQr("sess"), /No QR/);
+  answer = () => json({ message: "session expired" }, 400);
+  await assert.rejects(cf.upiQr("sess"), /session expired/);
+});
+
 test("webhook signature: right secret passes, anything changed fails", () => {
   const body = '{"data":{"order":{"order_id":"NK1"}}}', ts = "1735380000";
   const sig = createHmac("sha256", "pt-secret").update(ts + body).digest("base64");
