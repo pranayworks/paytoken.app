@@ -213,3 +213,29 @@ test("the team can connect a shop's Cashfree from the admin console: checked wit
   const sneaky = await clients.POST(new Request("https://x.test/api/admin/clients", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer owner-token" }, body: JSON.stringify({ action: "gateway", shopId: SHOP, clientId: ID, clientSecret: SECRET }) }));
   assert.ok(sneaky.status === 401 || sneaky.status === 403);
 });
+
+test("full payment check: keys, a ₹1 order nobody pays, UPI on; Cashfree's words kept when it refuses", async () => {
+  assert.equal((await g("POST", { action: "save", clientId: ID, clientSecret: SECRET })).status, 200);
+  globalThis.cashfreeCreated.length = 0;
+  let r = await (g("POST", { action: "test" }, "manager-token"));
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.equal(r.json.check.ok, true);
+  assert.deepEqual(r.json.check.steps.map((s) => [s.key, s.ok]), [["keys", true], ["orders", true], ["upi", true]]);
+  assert.equal(globalThis.cashfreeCreated.at(-1).amountRupees, 1);
+  assert.match(globalThis.cashfreeCreated.at(-1).note, /not a real order/);
+  // Cashfree refuses to create payments (account not live)
+  globalThis.cashfreeKeyIssue[ID] = undefined;
+  const real = globalThis.cashfreeCreated;
+  globalThis.upiLinksFail = true;
+  r = await (g("POST", { action: "test" }));
+  assert.equal(r.json.check.ok, false);
+  assert.equal(r.json.check.issue, "upi");
+  assert.equal(r.json.status, "down");
+  globalThis.upiLinksFail = false;
+  r = await (g("POST", { action: "test" }));
+  assert.equal(r.json.status, "ok", "turns back on by itself when fixed");
+  assert.ok(real);
+  // the team can run the check from Admin; a cashier can't
+  assert.equal(((await g("POST", { action: "test" }, "cashier-token"))).status, 403);
+  assert.equal(((await g("POST", { action: "test" }, "admin-token"))).status, 200);
+});

@@ -82,6 +82,7 @@ export async function GET() {
     ["053 Shop photo and table requests", "shops", "cover_url"],
     ["054 Staff order alerts", "staff_push_subs", "id"],
     ["055 Add to my token", "orders", "parent_id"],
+    ["056 Cash only switch", "shops", "upi_paused"],
   ];
   const missing = [];
   await Promise.all(UPDATES.map(async ([name, tbl, col]) => {

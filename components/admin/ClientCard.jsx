@@ -59,7 +59,11 @@ const GW_ISSUE = {
   keys: "Cashfree did not accept the shop's saved keys: ask the owner to copy the LIVE keys again and paste them in Settings → Online payments.",
   account: "Cashfree has put the shop's account on hold (KYC, not live yet, or a check): the owner must call Cashfree support. Only Cashfree can fix it.",
   cashfree: "Cashfree is not responding. It comes back on its own.",
+  whitelist: "Cashfree is blocking the Paytoken website: in the shop's Cashfree dashboard → Developers → Whitelisting, add paytoken-app.vercel.app.",
+  upi: "UPI is not switched on in the shop's Cashfree account: the owner must ask Cashfree support to enable UPI.",
 };
+const CHECK_STEP = { keys: "Keys accepted", orders: "Can take payments (live, KYC, website allowed)", upi: "UPI switched on" };
+const checkText = (r) => r?.check?.steps ? Object.keys(CHECK_STEP).map((k) => { const st = r.check.steps.find((x) => x.key === k); return `${st ? (st.ok ? "✅" : "❌") : "⏸️"} ${CHECK_STEP[k]}${st && !st.ok && st.detail ? ` (Cashfree: "${st.detail}")` : ""}`; }).join("  ·  ") : "";
 function moneyTo(c) {
   if (c.gateway) return `Shop's own Cashfree (${c.gateway.client_id}) · ${c.gateway.status === "ok" ? "working ✓" : "NOT WORKING"}`;
   if (c.cf_vendor_id) return `Shop's account ••${c.payout_last4} · ${c.cf_vendor_status || "pending"} · ${Number(c.split_percent)}% (Easy Split)`;
@@ -171,7 +175,7 @@ export default function ClientCard({ c, api, reload, cashfree, cashfreeEnv = "sa
       </dl>
       {c.gateway?.status === "down" && (
         <div className="ad-notice tone-error" role="alert">
-          ⚠ Online payments are OFF since {new Date(c.gateway.down_since || c.gateway.checked_at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}. {GW_ISSUE[c.gateway.issue] || GW_ISSUE.cashfree} Customers are paying at the counter.
+          ⚠ Online payments are OFF since {new Date(c.gateway.down_since || c.gateway.checked_at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}. {GW_ISSUE[c.gateway.issue] || GW_ISSUE.cashfree}{c.gateway.detail ? ` Cashfree said: "${c.gateway.detail}".` : ""} Customers are paying at the counter.
         </div>
       )}
       <Usage u={c.usage} />
@@ -219,7 +223,7 @@ function GatewayPanel({ c, act, busy, close }) {
   const [f, setF] = useState({ clientId: "", clientSecret: "" });
   const save = async (e) => {
     e.preventDefault();
-    const r = await act({ action: "gateway", clientId: f.clientId.trim(), clientSecret: f.clientSecret.trim() }, () => `Cashfree connected for ${c.name} ✓. Now set Payments to Live in Edit.`);
+    const r = await act({ action: "gateway", clientId: f.clientId.trim(), clientSecret: f.clientSecret.trim() }, (res) => res.check && !res.check.ok ? `Keys saved for ${c.name}, but Cashfree can't take UPI yet. ${checkText(res)}` : `Cashfree connected and checked for ${c.name} ✓ ${checkText(res)}. Now set Payments to Live in Edit.`);
     if (r) { setF({ clientId: "", clientSecret: "" }); close(); }
   };
   return (
@@ -232,7 +236,7 @@ function GatewayPanel({ c, act, busy, close }) {
       <label>Secret Key<input required type="password" value={f.clientSecret} onChange={(e) => setF({ ...f, clientSecret: e.target.value.trim() })} spellCheck={false} autoComplete="new-password" /></label>
       <div className="ad-form-actions">
         <button className="ad-btn primary" disabled={busy}>{busy ? "Checking with Cashfree…" : "Check & save keys"}</button>
-        {c.gateway && <button type="button" className="ad-btn" disabled={busy} onClick={() => act({ action: "gatewayCheck" }, (r) => (r.gateway?.status === "ok" ? "Cashfree is working ✓" : "Cashfree is NOT working. See the red note on the card."))}>Test connection</button>}
+        {c.gateway && <button type="button" className="ad-btn" disabled={busy} onClick={() => act({ action: "gatewayCheck" }, (r) => (r.gateway?.status === "ok" ? `Ready for UPI ✓  ${checkText(r)}` : `NOT ready: ${checkText(r)}`))}>Full payment check</button>}
         <button type="button" className="ad-btn" onClick={close}>Cancel</button>
       </div>
     </form>

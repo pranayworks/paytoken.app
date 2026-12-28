@@ -61,10 +61,11 @@ export default function UpdateWatcher() {
     return () => { window.removeEventListener("error", onErr); window.removeEventListener("unhandledrejection", onErr); };
   }, []);
 
+  // Owner and admin pages: update when the person comes back to the tab, never while it is in the
+  // background (Chrome pauses background tabs, and a reload there could freeze half-way as a blank dark page).
   useEffect(() => {
     if (!ready || !quiet) return;
-    const go = () => { if (document.visibilityState === "hidden") window.location.reload(); };
-    go();
+    const go = () => { if (document.visibilityState === "visible") window.location.reload(); };
     document.addEventListener("visibilitychange", go);
     return () => document.removeEventListener("visibilitychange", go);
   }, [ready, quiet]);

@@ -18,6 +18,7 @@ const fail = (error, status = 400, code = "invalid", extra = {}) => NextResponse
 const ROLES = ["owner", "manager", "cashier", "waiter"];
 const isMobile = (p) => typeof p === "string" && /^[6-9]\d{9}$/.test(p);
 const SHOP_COLS = "id, name, owner_id, payment_mode, suspended, cf_vendor_id, cf_vendor_status, split_percent, features, night_price, owner_phone";
+const upiOffFor = async (db, shopId) => { const { data } = await db.from("shops").select("upi_paused").eq("id", shopId).maybeSingle(); return data?.upi_paused === true; };
 
 // POST { lines, pay: "qr" | "cash", phone? } — staff take an order at the counter for a customer who can't scan
 // the menu QR (an elderly customer, a basic phone). Prices come from the database, like every order.
@@ -74,6 +75,7 @@ export async function POST(req, { params }) {
 
   // QR: only shops with online payment on. Test shops get a sample QR and a "Mark paid (test)" button.
   const mode = shop.payment_mode;
+  if (await upiOffFor(db, shopId).catch(() => false)) return fail("UPI is switched off for now (cash only). Please take cash.", 400, "upiOff");
   if (mode !== "cashfree" && mode !== "test") return fail("The payment QR needs online payments (Cashfree) turned on. Please take cash.", 400, "noOnline");
   const route = mode === "cashfree" ? await payRoute(db, shop) : null;
   if (route?.down) return fail("Online payment is not working right now. Please take cash.", 503, "payDown");

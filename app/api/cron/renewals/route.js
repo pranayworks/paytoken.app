@@ -10,7 +10,7 @@ import { logActivity } from "@/lib/activity";
 import { logoImg } from "@/lib/leadEmail";
 import { usageReport } from "@/lib/usage";
 import { sendTeamEmail } from "@/lib/teamEmail";
-import { recheck, isTeamOwner } from "@/lib/shopGateway";
+import { recheck, deepCheck, isTeamOwner } from "@/lib/shopGateway";
 import { graceDays } from "@/lib/planPay";
 import { isDeletedShop } from "@/lib/deletedShop";
 import { teamEmail } from "@/lib/teamEmail";
@@ -141,11 +141,21 @@ export async function GET(req) {
   try {
     const { data: gws } = await db.from("shop_gateways").select("*").limit(2000);
     if (gws?.length) {
-      const { data: names } = await db.from("shops").select("id, name").in("id", gws.map((g) => g.shop_id));
-      const nameOf = Object.fromEntries((names || []).map((n) => [n.id, n.name]));
-      result.gateways = { checked: 0, down: 0 };
+      const { data: names } = await db.from("shops").select("id, name, owner_phone").in("id", gws.map((g) => g.shop_id));
+      const shopOf = Object.fromEntries((names || []).map((n) => [n.id, n]));
+      // Shops that took a real UPI payment in the last day are clearly working: a quick key check is enough.
+      // The others get the full no-charge check (can this account create a payment, is UPI on) before they open.
+      const { data: recentPaid } = await db.from("orders").select("shop_id").eq("payment_mode", "cashfree").in("status", ["paid", "handed_over"])
+        .gte("paid_at", new Date(Date.now() - 86400000).toISOString()).in("shop_id", gws.map((g) => g.shop_id)).limit(5000);
+      const working = new Set((recentPaid || []).map((o) => o.shop_id));
+      result.gateways = { checked: 0, down: 0, deep: 0 };
       for (let i = 0; i < gws.length; i += 5) {
-        await Promise.all(gws.slice(i, i + 5).map((g) => recheck(db, g, nameOf[g.shop_id] || "").catch(() => null)));
+        await Promise.all(gws.slice(i, i + 5).map((g) => {
+          const shop = shopOf[g.shop_id] || { id: g.shop_id, name: "" };
+          if (working.has(g.shop_id)) return recheck(db, g, shop.name || "").catch(() => null);
+          result.gateways.deep += 1;
+          return deepCheck(db, g, shop).catch(() => null);
+        }));
       }
       result.gateways.checked = gws.length;
       result.gateways.down = gws.filter((g) => g.status === "down").length;

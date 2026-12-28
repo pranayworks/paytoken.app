@@ -9,7 +9,9 @@ export const ISSUE_HELP = {
   account: "Cashfree has stopped payments on your account (KYC update, account not live yet, or a hold). Only Cashfree can fix this: call Cashfree support or use the chat in your Cashfree dashboard and say: \"My payment gateway is not accepting payments. Please tell me what is pending.\"",
   whitelist: "Cashfree is blocking payments from the Paytoken website. Open your Cashfree dashboard → Developers → Whitelisting, add the website paytoken-app.vercel.app, and save. Payments start again within 10 minutes.",
   cashfree: "Cashfree is not responding right now. Payments will start again on their own when Cashfree is back.",
+  upi: "Cashfree accepts payments on your account, but UPI is not switched on. Ask Cashfree support to enable UPI on your account.",
 };
+const STEP = { keys: "Cashfree accepts the keys", orders: "Account can take payments (live, KYC done, website allowed)", upi: "UPI is switched on" };
 
 async function call(shopId, method, body) {
   const { data } = await supabaseBrowser().auth.getSession();
@@ -31,6 +33,7 @@ export default function OnlinePayments({ shop, onChange }) {
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState(null);
+  const [steps, setSteps] = useState(null); // the last full check, step by step
   const host = typeof window !== "undefined" ? window.location.host : "paytoken-app.vercel.app";
 
   const load = useCallback(() => call(shop.id, "GET").then(setG).catch((e) => setMsg({ ok: false, text: e.message })), [shop.id]);
@@ -44,13 +47,17 @@ export default function OnlinePayments({ shop, onChange }) {
   const save = () => run("save", async () => {
     const out = await call(shop.id, "POST", { action: "save", ...form });
     setG(out); setEditing(false); setForm({ clientId: "", clientSecret: "" });
-    setMsg({ ok: true, text: tr("Connected. Cashfree accepted your keys.") });
+    setSteps(out.check?.steps || null);
+    setMsg(out.check && !out.check.ok
+      ? { ok: false, text: tr("Keys saved, but Cashfree can't take UPI payments on this account yet:") + " " + tr(ISSUE_HELP[out.check.issue] || ISSUE_HELP.cashfree) }
+      : { ok: true, text: tr("Connected and checked. Cashfree is ready to take UPI payments.") });
     onChange?.();
   });
   const test = () => run("test", async () => {
     const out = await call(shop.id, "POST", { action: "test" });
     setG(out);
-    setMsg(out.status === "ok" ? { ok: true, text: tr("Working. Cashfree is accepting payments.") } : { ok: false, text: tr(ISSUE_HELP[out.issue] || ISSUE_HELP.cashfree) });
+    setSteps(out.check?.steps || null);
+    setMsg(out.status === "ok" ? { ok: true, text: tr("Working. Cashfree is ready to take UPI payments (checked without charging anyone).") } : { ok: false, text: tr(ISSUE_HELP[out.issue] || ISSUE_HELP.cashfree) });
   });
   const remove = () => {
     if (!confirm(tr("Remove your Cashfree keys? Customers will not be able to pay online until you connect again."))) return;
@@ -108,6 +115,14 @@ export default function OnlinePayments({ shop, onChange }) {
         </div>
       )}
       {msg && <p role="status" style={{ margin: 0, fontWeight: 600, color: msg.ok ? "var(--green, #15803d)" : "var(--red, #b91c1c)" }}>{msg.text}</p>}
+      {steps && (
+        <ul className="gw-steps">
+          {Object.keys(STEP).map((k) => {
+            const st = steps.find((x) => x.key === k);
+            return <li key={k} className={st ? (st.ok ? "ok" : "bad") : "skip"}>{st ? (st.ok ? "✅" : "❌") : "⏸️"} {tr(STEP[k])}{st && !st.ok && st.detail ? <small> · {tr("Cashfree said:")} “{st.detail}”</small> : null}</li>;
+          })}
+        </ul>
+      )}
     </section>
   );
 }

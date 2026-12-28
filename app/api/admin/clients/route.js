@@ -19,7 +19,7 @@ import { niceDate } from "@/lib/renewal";
 import { sendRenewal } from "@/lib/renewalSend";
 import { getPlans } from "@/lib/plansData";
 import { FEATURE_KEYS, FEATURES, cleanFeatures } from "@/lib/features";
-import { getGateway, isTeamOwner, maskId, keysProblem, saveGateway, recheck, SAVE_FAIL } from "@/lib/shopGateway";
+import { getGateway, isTeamOwner, maskId, keysProblem, saveGateway, recheck, deepCheck, SAVE_FAIL } from "@/lib/shopGateway";
 import { canLockSecrets } from "@/lib/secretBox";
 import { isDeletedShop } from "@/lib/deletedShop";
 import { notePayment } from "@/lib/googleScript";
@@ -102,8 +102,9 @@ export async function GET(req) {
   for (const a of agreed || []) if (!agreement[a.shop_id]) agreement[a.shop_id] = a;
   const usage = Object.fromEntries((await usageReq).map((u) => [u.shop_id, u]));
   // Shops' own Cashfree accounts (only status, never keys). Empty until database update 030.
-  const { data: gws } = await db.from("shop_gateways").select("shop_id, client_id, status, issue, checked_at, down_since").limit(5000);
-  const gateway = Object.fromEntries((gws || []).map((g) => [g.shop_id, { status: g.status, issue: g.issue, checked_at: g.checked_at, down_since: g.down_since, client_id: maskId(g.client_id) }]));
+  let { data: gws, error: gwErr } = await db.from("shop_gateways").select("shop_id, client_id, status, issue, detail, checked_at, down_since").limit(5000);
+  if (gwErr) ({ data: gws } = await db.from("shop_gateways").select("shop_id, client_id, status, issue, checked_at, down_since").limit(5000)); // before update 055
+  const gateway = Object.fromEntries((gws || []).map((g) => [g.shop_id, { status: g.status, issue: g.issue, detail: g.detail || "", checked_at: g.checked_at, down_since: g.down_since, client_id: maskId(g.client_id) }]));
   const byShop = {};
   for (const p of pays || []) (byShop[p.shop_id] ||= []).push(p);
   return NextResponse.json({
@@ -262,14 +263,16 @@ export async function POST(req) {
       const res = await saveGateway(db, shop.id, { clientId, clientSecret }, actor.id);
       if (!res.ok) return fail(SAVE_FAIL[res.issue] || SAVE_FAIL.cashfree);
       await log("Connected the shop's own Cashfree", maskId(clientId));
-      return NextResponse.json({ ok: true, gateway: { status: "ok", client_id: maskId(clientId) } });
+      const saved = await getGateway(db, shop.id);
+      const check = saved ? await deepCheck(db, saved, shop).catch(() => null) : null;
+      return NextResponse.json({ ok: true, check, gateway: { status: saved?.status || "ok", issue: saved?.issue || "", detail: saved?.detail || "", client_id: maskId(clientId) } });
     }
     case "gatewayCheck": {
       const row = await getGateway(db, shop.id);
       if (!row) return fail("No Cashfree account connected yet.");
-      await recheck(db, row, shop.name);
+      const check = await deepCheck(db, row, shop); // full no-charge check: keys, can create a payment, UPI on
       const after = await getGateway(db, shop.id);
-      return NextResponse.json({ ok: true, gateway: { status: after.status, issue: after.issue, client_id: maskId(after.client_id) } });
+      return NextResponse.json({ ok: true, check, gateway: { status: after.status, issue: after.issue, detail: after.detail || "", client_id: maskId(after.client_id) } });
     }
 
     case "payout": return payout(db, shop, b, update);
