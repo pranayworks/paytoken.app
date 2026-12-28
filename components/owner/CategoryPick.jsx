@@ -9,7 +9,8 @@ export default function CategoryPick({ value, onChange, cats = [], style }) {
   const tr = useTr();
   const known = cats.includes(value);
   const [typing, setTyping] = useState(!known && !!value && cats.length > 0 ? true : cats.length === 0);
-  if (typing) {
+  // A name the shop typed (or one we suggested) that isn't in the list yet is shown in the text box too.
+  if (typing || (!known && !!value)) {
     return (
       <span className="row" style={{ gap: 6, flexWrap: "nowrap", ...style }}>
         <input placeholder={tr("New category")} value={value} maxLength={40} onChange={(e) => onChange(e.target.value)} autoFocus={cats.length > 0} style={{ flex: 1, minWidth: 0 }} />

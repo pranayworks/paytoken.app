@@ -54,6 +54,9 @@ export default function MenuEditor({ shop, onShopChange }) {
 
   const add = (e) => {
     e.preventDefault();
+    // Same name twice is usually a double tap; ask before adding a second copy.
+    const dup = (items || []).some((i) => i.name.trim().toLowerCase() === form.name.trim().toLowerCase());
+    if (dup && !window.confirm(tr("{name} is already on the menu. Add it again?", { name: form.name.trim() }))) return;
     run(sb.from("menu_items").insert({
       shop_id: shop.id, name: form.name.trim(), category: form.category.trim() || "Other",
       price: Math.max(0, parseInt(form.price, 10) || 0), sort_order: items?.length || 0,
@@ -110,7 +113,7 @@ export default function MenuEditor({ shop, onShopChange }) {
       <BulkAdd shop={shop} sortFrom={items?.length || 0} cats={cats} onDone={load} />
       <form onSubmit={add} className="card row">
         <input placeholder={tr("Item name")} required value={form.name} onChange={(e) => { const name = e.target.value; const g = catPicked ? "" : guessCategory(name, cats); setForm({ ...form, name, ...(g ? { category: g } : {}) }); }} style={{ flex: "2 1 180px" }} />
-        <CategoryPick key={`${cats.join("|")}|${cats.includes(form.category)}`} cats={cats} value={form.category} onChange={(v) => { setCatPicked(true); setForm({ ...form, category: v }); }} style={{ flex: "1 1 140px" }} />
+        <CategoryPick key={cats.join("|")} cats={cats} value={form.category} onChange={(v) => { setCatPicked(true); setForm({ ...form, category: v }); }} style={{ flex: "1 1 140px" }} />
         <input placeholder={tr("Price ₹")} inputMode="numeric" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} style={{ flex: "1 1 90px" }} />
         <select value={form.diet} onChange={(e) => setForm({ ...form, diet: e.target.value })} aria-label="Veg or non-veg" style={{ flex: "1 1 110px" }}>
           <option value="">{tr("Veg / non-veg?")}</option><option value="veg">{tr("Veg")}</option><option value="nonveg">{tr("Non-veg")}</option><option value="egg">{tr("Egg")}</option>
