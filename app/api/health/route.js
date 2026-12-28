@@ -80,6 +80,7 @@ export async function GET() {
     ["051 WhatsApp extras (spoon, tissue)", "orders", "request_note"],
     ["052 Demo dashboard", "shops", "is_demo"],
     ["053 Shop photo and table requests", "shops", "cover_url"],
+    ["054 Staff order alerts", "staff_push_subs", "id"],
   ];
   const missing = [];
   await Promise.all(UPDATES.map(async ([name, tbl, col]) => {

@@ -1157,3 +1157,8 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .res-req { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid #f6e3a8; }
 .res-status.requested { background: #fef3c7; color: #92400e; }
 .table-req-bar { display: block; background: #fef3c7; color: #92400e; border: 2px solid #f5b301; border-radius: 12px; padding: 12px 14px; font-weight: 700; margin-bottom: 12px; text-decoration: none; }
+.order-alerts { display: grid; gap: 8px; margin-bottom: 12px; font-size: 15px; }
+.order-alerts.off { border: 2px solid #e23744; background: #fff5f5; }
+.order-alerts.on { border: 2px solid #16a34a; background: #f0fdf4; }
+.order-alerts.blocked, .order-alerts.ios, .order-alerts.inapp { border: 2px solid #f5b301; background: #fffbeb; }
+.order-alerts-btn { min-height: 50px; font-size: 16px; font-weight: 800; }

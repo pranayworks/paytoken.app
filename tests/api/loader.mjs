@@ -7,6 +7,7 @@ const fakes = {
   "@/lib/supabaseAdmin": pathToFileURL(path.join(root, "tests/api/fakeDb.mjs")).href,
   "@/lib/cashfree": pathToFileURL(path.join(root, "tests/api/fakeCashfree.mjs")).href,
   "@/lib/phonepe": pathToFileURL(path.join(root, "tests/api/fakePhonepe.mjs")).href,
+  "web-push": pathToFileURL(path.join(root, "tests/api/fakeWebPush.mjs")).href,
 };
 export async function resolve(specifier, context, next) {
   if (fakes[specifier]) return { url: fakes[specifier], shortCircuit: true };

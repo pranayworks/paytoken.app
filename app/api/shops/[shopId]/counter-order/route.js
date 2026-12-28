@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
+import { alertStaffLater } from "@/lib/orderAlert";
 import QRCode from "qrcode";
 import { selectCompat, writeCompat } from "@/lib/dbCompat";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
@@ -65,6 +66,7 @@ export async function POST(req, { params }) {
     if (error) return fail("Could not create the order. Please try again.", 500, "failed");
     const { error: tokErr } = await db.rpc("mark_order_paid", { p_order_id: o.id, p_mode: "cash", p_ref: "COUNTER" });
     if (tokErr) return fail("Could not create the order. Please try again.", 500, "failed");
+    alertStaffLater(db, o.id, after);
     await db.from("orders").update({ cash_received_at: new Date().toISOString() }).eq("id", o.id);
     const { data: t } = await db.from("orders").select("token").eq("id", o.id).maybeSingle();
     return NextResponse.json({ orderId: o.id, code: o.access_code, mode: "cash", amount, items, token: t?.token ?? null });

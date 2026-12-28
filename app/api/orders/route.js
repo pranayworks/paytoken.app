@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
+import { alertStaffLater } from "@/lib/orderAlert";
 import { hasFeature, canPickTime } from "@/lib/features";
 import { selectCompat, writeCompat, missingColumn } from "@/lib/dbCompat";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
@@ -131,6 +132,7 @@ export async function POST(req) {
     if (freeErr) return fail("Could not create the order", 500, "failed");
     const { error: tokErr } = await db.rpc("mark_order_paid", { p_order_id: free.id, p_mode: "cash", p_ref: "REWARD" });
     if (tokErr) return fail("Could not create the order", 500, "failed");
+    alertStaffLater(db, free.id, after);
     await db.from("orders").update({ cash_received_at: new Date().toISOString() }).eq("id", free.id);
     return NextResponse.json({ orderId: free.id, code: free.access_code, mode: "cash", amount: 0, discount: reward.discount, items });
   }
@@ -155,6 +157,7 @@ export async function POST(req) {
       if (tabErr) return fail("Could not create the order", 500, "failed");
       const { error: tokErr } = await db.rpc("mark_order_paid", { p_order_id: tabOrder.id, p_mode: "table", p_ref: "TABLE" });
       if (tokErr) return fail("Could not create the order", 500, "failed");
+    alertStaffLater(db, tabOrder.id, after);
       if (session.status === "billed") await db.from("table_sessions").update({ status: "open" }).eq("id", session.id); // bill must be printed again
       return NextResponse.json({ orderId: tabOrder.id, code: tabOrder.access_code, mode: "table", amount, items });
     }
@@ -185,6 +188,7 @@ export async function POST(req) {
     if (cashErr) return fail("Could not create the order", 500, "failed");
     const { error: tokErr } = await db.rpc("mark_order_paid", { p_order_id: cashOrder.id, p_mode: "cash", p_ref: "CASH" });
     if (tokErr) return fail("Could not create the order", 500, "failed");
+    alertStaffLater(db, cashOrder.id, after);
     return NextResponse.json({ orderId: cashOrder.id, code: cashOrder.access_code, mode: "cash", amount, discount: reward.discount, items });
   }
 
