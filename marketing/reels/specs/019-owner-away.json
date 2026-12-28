@@ -1,0 +1,18 @@
+{
+  "id": "019-owner-away",
+  "title": "POV hook: owner is at home, sees today's sales on the phone",
+  "scenes": [
+    { "type": "hook", "emoji": "🏠", "main": "మీరు ఇంట్లో…\nShop లో ఎంత sale?", "sub": "POV: Owner అన్నా, phone చూడు 👇",
+      "voice": "Shop owner అన్నా! మీరు ఇంట్లో ఉన్నారు. ఈరోజు shop లో ఎంత sale అయిందో తెలుసా?" },
+    { "type": "phone", "screen": "report-phone.png", "main": "Sales report\nమీ phone లోనే 📱", "sub": "Money · Orders · Cash vs UPI",
+      "voice": "ఇది చూడు. ఎంత money వచ్చింది, ఎన్ని orders, అన్నీ మీ phone లోనే." },
+    { "type": "phone", "screen": "insights-phone.png", "main": "ఏది ఎక్కువ అమ్ముడైంది?\nBusy hour ఏది?", "sub": "What sold · Busiest hours",
+      "voice": "ఏ item ఎక్కువ అమ్ముడైంది, busy hour ఏది, అది కూడా కనిపిస్తుంది." },
+    { "type": "phone", "screen": "token-te.png", "main": "Paid orders మాత్రమే\ncount అవుతాయి ✓", "sub": "Pay → Token → Report", "sfx": "ding",
+      "voice": "Pay చేసి token వచ్చిన orders మాత్రమే report లో count అవుతాయి." },
+    { "type": "cta", "main": "మీకు తెలిసిన shop owner\nఅన్న కి send చేయండి 👇", "pill": "FREE demo", "sub": "Hyderabad shops కోసం",
+      "voice": "మీకు తెలిసిన shop owner అన్న కి ఈ video send చేయండి!" }
+  ],
+  "caption": "మీరు ఇంట్లో ఉన్నా, shop లో ఈరోజు ఎంత sale అయిందో phone లోనే చూడండి 🏠📱\nPaytoken sales report: money, orders, cash vs UPI, ఏది ఎక్కువ అమ్ముడైంది, busy hour.\n\nమీరు shop లో లేనప్పుడు ఎవరు చూసుకుంటారు? Comment చేయండి 👇\nమీకు తెలిసిన shop owner అన్న కి share చేయండి 🙏\nFree demo కోసం WhatsApp: 80749 35169",
+  "hashtags": "#Paytoken #ShopOwner #SalesReport #TeaStall #Hyderabad #SmallBusiness #UPI #TeluguReels #Telangana #DigitalIndia"
+}
