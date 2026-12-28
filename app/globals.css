@@ -1065,3 +1065,17 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 /* Night prices */
 .night-note { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: #1e1b4b; color: #e0e7ff; font-weight: 600; font-size: 14px; }
 .night-tag { font-size: 13px; }
+
+/* Menu item card: details on top, buttons underneath (never squeezes the name). */
+.item-card { display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
+.item-main { display: flex; gap: 12px; align-items: flex-start; min-width: 0; }
+.item-text { min-width: 0; flex: 1; display: grid; gap: 3px; align-content: start; }
+.item-text .item-title { overflow-wrap: anywhere; }
+.item-icon { font-size: 30px; line-height: 1; flex: none; }
+.item-badge { justify-self: start; white-space: nowrap; }
+.item-actions { display: flex; gap: 8px; align-items: center; }
+.item-actions .item-pay { flex: 1 1 auto; min-height: 44px; padding: 0 12px; font-weight: 800; white-space: nowrap; }
+.item-actions .item-add { flex: 0 0 auto; min-height: 44px; padding: 0 14px; font-size: 14px; white-space: nowrap; }
+.item-stepper { justify-content: flex-end; }
+.item-counter { padding: 8px 12px; border-radius: 10px; font-weight: 600; font-size: 14px; text-align: center; flex: 1; }
+.item-text .cup-name-btn { justify-self: start; text-align: left; padding-left: 0; }

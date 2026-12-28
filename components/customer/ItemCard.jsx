@@ -20,14 +20,16 @@ const icon = (item) => {
 // customisation sheet; − removes the most recently added cup.
 export default function ItemCard({ item, qty, popular, t, onAdd, onMinus, browse = false, onPay = null, onCustomise = null }) {
   const counter = item.counter_only || !(item.price > 0); // free or counter-only items are bought at the counter
+  // Name and price on top, buttons in a full-width row underneath: fits any phone width (and the 2-column grid),
+  // so long names and the "Popular today" badge never get squeezed by the buttons.
   return (
-    <div className="card row" style={{ justifyContent: "space-between", flexWrap: "nowrap" }}>
-      <div className="row" style={{ gap: 12, flexWrap: "nowrap" }}>
+    <div className="card item-card">
+      <div className="item-main">
         {item.photo_url ? <img className="item-photo" src={thumbOf(item.photo_url)} alt={item.name} loading="lazy" decoding="async" width={84} height={84}
             onError={(e) => { if (e.currentTarget.src !== item.photo_url) e.currentTarget.src = item.photo_url; }} />
-          : icon(item) && <span aria-hidden="true" style={{ fontSize: 30 }}>{icon(item)}</span>}
-        <div>
-          {popular && <span className="badge">★ {t.popular}</span>}
+          : icon(item) && <span className="item-icon" aria-hidden="true">{icon(item)}</span>}
+        <div className="item-text">
+          {popular && <span className="badge item-badge">★ {t.popular}</span>}
           <div className="item-title"><DietMark diet={item.diet} label={t.diet?.[item.diet]} /><span>{item.name}</span></div>
           {item.description && <div className="item-desc">{item.description}</div>}
           {!counter && <div style={{ fontWeight: 800 }}>{rupees(item.price)}{item.day_price ? <span className="night-tag" title={t.nightTag}> 🌙</span> : null}{item.spice && <span className="item-spice" title={t.spiceLevel}> 🌶</span>}</div>}
@@ -36,20 +38,20 @@ export default function ItemCard({ item, qty, popular, t, onAdd, onMinus, browse
         </div>
       </div>
       {browse ? null : counter ? (
-        <span className="btn-soft" style={{ padding: "8px 12px", borderRadius: 10, fontWeight: 600, fontSize: 14, textAlign: "center" }}>{t.counter}</span>
+        <div className="item-actions"><span className="btn-soft item-counter">{t.counter}</span></div>
       ) : qty ? (
-        <div className="row" style={{ gap: 8, flexWrap: "nowrap" }}>
+        <div className="item-actions item-stepper">
           <button className="btn-soft" style={{ width: 44, padding: 0, fontSize: 22 }} onClick={onMinus} aria-label={t.oneLess(item.name)}>−</button>
           <span key={qty} className="bump" style={{ minWidth: 22, textAlign: "center", fontWeight: 800, fontSize: 18 }}>{qty}</span>
           <button className="btn-soft" style={{ width: 44, padding: 0, fontSize: 22 }} onClick={onAdd} aria-label={t.oneMore(item.name)}>+</button>
         </div>
       ) : onPay ? (
-        <div style={{ display: "grid", gap: 6, flex: "none" }}>
-          <button className="btn-red" style={{ padding: "0 14px", minHeight: 44, fontWeight: 800 }} onClick={onPay} aria-label={t.payFor(item.name)}>⚡ {t.payNow(rupees(item.price))}</button>
-          <button className="btn-soft" style={{ padding: "0 14px", minHeight: 34, fontSize: 14 }} onClick={onAdd}>+ {t.add}</button>
+        <div className="item-actions">
+          <button className="btn-red item-pay" onClick={onPay} aria-label={t.payFor(item.name)}>⚡ {t.payNow(rupees(item.price))}</button>
+          <button className="btn-soft item-add" onClick={onAdd}>+ {t.add}</button>
         </div>
       ) : (
-        <button className="btn-red" style={{ padding: "0 18px", flex: "none" }} onClick={onAdd}>{t.add}</button>
+        <div className="item-actions"><button className="btn-red item-pay" onClick={onAdd}>{t.add}</button></div>
       )}
     </div>
   );

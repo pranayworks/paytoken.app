@@ -71,6 +71,21 @@ export async function GET() {
   ]);
   // Warnings: shown in the reply, but they don't count as "down".
   const warnings = [];
+  // Database updates the owner runs by hand: the app works without them (older features only), so they're warnings.
+  const UPDATES = [
+    ["041 item refunds", "orders", "refunded_amount"], ["042 customer extras", "orders", "loyalty_key"], ["043 counter clean-up", "orders", "no_show"],
+    ["044 staff breaks", "staff_attendance", "breaks"], ["045 stock", "stock_moves", "id"], ["046 night prices", "shops", "night_price"],
+    ["047 WhatsApp ready alert", "orders", "notify_phone"], ["048 WhatsApp orders", "shops", "wa_order_phone"], ["049 today's special", "shops", "wa_special"],
+    ["050 staff performance", "orders", "ready_by"],
+  ];
+  const missing = [];
+  await Promise.all(UPDATES.map(async ([name, tbl, col]) => {
+    try {
+      const { error } = await within(6000, db.from(tbl).select(col, { head: true, count: "exact" }).limit(1), name);
+      if (error && /column|does not exist|relation|schema cache/i.test(error.message || "")) missing.push(name);
+    } catch { /* slow answer: not a missing update */ }
+  }));
+  if (missing.length) warnings.push(`Database updates not run yet: ${missing.sort().join(", ")}. Run them in Supabase → SQL Editor.`);
   if (!emailConfigured()) warnings.push("Emails can't be sent: add GMAIL_USER and GMAIL_APP_PASSWORD in Vercel.");
   if (!process.env.CASHFREE_CLIENT_ID || !process.env.CASHFREE_CLIENT_SECRET) warnings.push("Paytoken's own Cashfree keys are not set (plan payments).");
 
