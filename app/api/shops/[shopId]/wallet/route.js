@@ -11,7 +11,7 @@ const NOT_READY = "The wallet isn't ready at this shop yet.";
 
 // Slows down guessing from one network (on top of the 5-tries lock on each wallet).
 const hits = new Map();
-const tooFast = (key, max = 40) => {
+const tooFast = (key, max = 400) => { // many customers share the shop Wi-Fi; PIN guessing is stopped per wallet (5 tries)
   const now = Date.now();
   const list = (hits.get(key) || []).filter((t) => now - t < 10 * 60000);
   list.push(now); hits.set(key, list);

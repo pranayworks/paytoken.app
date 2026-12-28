@@ -22,37 +22,39 @@ export default function ItemCard({ item, qty, popular, t, onAdd, onMinus, browse
   const counter = item.counter_only || !(item.price > 0); // free or counter-only items are bought at the counter
   // Name and price on top, buttons in a full-width row underneath: fits any phone width (and the 2-column grid),
   // so long names and the "Popular today" badge never get squeezed by the buttons.
+  const ph = item.photo_url, ic = icon(item);
+  const actions = browse ? null : counter ? (
+    <div className="item-actions"><span className="btn-soft item-counter">{t.counter}</span></div>
+  ) : qty ? (
+    <div className="item-actions item-stepper">
+      <button className="btn-soft" onClick={onMinus} aria-label={t.oneLess(item.name)}>−</button>
+      <span key={qty} className="bump">{qty}</span>
+      <button className="btn-soft" onClick={onAdd} aria-label={t.oneMore(item.name)}>+</button>
+    </div>
+  ) : (
+    <div className="item-actions"><button className="btn-soft item-add" onClick={onAdd}>{t.add} <b aria-hidden="true">+</b></button></div>
+  );
+  // Name, price and details on the left; a big photo on the right with the ADD button sitting on it
+  // (the layout people know from food apps). "⚡ Pay" stays one tap under the price.
   return (
-    <div className="card item-card">
+    <div className={`card item-card${ph ? " has-photo" : ""}`}>
       <div className="item-main">
-        {item.photo_url ? <img className="item-photo" src={thumbOf(item.photo_url)} alt={item.name} loading="lazy" decoding="async" width={84} height={84}
-            onError={(e) => { if (e.currentTarget.src !== item.photo_url) e.currentTarget.src = item.photo_url; }} />
-          : icon(item) && <span className="item-icon" aria-hidden="true">{icon(item)}</span>}
         <div className="item-text">
           {popular && <span className="badge item-badge">★ {t.popular}</span>}
           <div className="item-title"><DietMark diet={item.diet} label={t.diet?.[item.diet]} /><span>{item.name}</span></div>
+          {!counter && <div className="item-price">{rupees(item.price)}{item.day_price ? <span className="night-tag" title={t.nightTag}> 🌙</span> : null}{item.spice && <span className="item-spice" title={t.spiceLevel}> 🌶</span>}</div>}
           {item.description && <div className="item-desc">{item.description}</div>}
-          {!counter && <div style={{ fontWeight: 800 }}>{rupees(item.price)}{item.day_price ? <span className="night-tag" title={t.nightTag}> 🌙</span> : null}{item.spice && <span className="item-spice" title={t.spiceLevel}> 🌶</span>}</div>}
           {onCustomise && !browse && !counter && <button type="button" className="cup-name-btn" onClick={onCustomise}>⚙️ {t.customiseLink}</button>}
           {item.stock !== null && item.stock !== undefined && item.stock <= 5 && <div className="item-left">{t.onlyLeft(item.stock)}</div>}
+          {!browse && !counter && !qty && onPay && <button className="item-pay" onClick={onPay} aria-label={t.payFor(item.name)}>⚡ {t.payNow(rupees(item.price))}</button>}
+        </div>
+        <div className={`item-media${ph ? "" : " no-photo"}`}>
+          {ph ? <img className="item-photo" src={thumbOf(ph)} alt={item.name} loading="lazy" decoding="async" width={112} height={112}
+              onError={(e) => { if (e.currentTarget.src !== ph) e.currentTarget.src = ph; }} />
+            : <span className="item-icon" aria-hidden="true">{ic || "🍽️"}</span>}
+          {actions}
         </div>
       </div>
-      {browse ? null : counter ? (
-        <div className="item-actions"><span className="btn-soft item-counter">{t.counter}</span></div>
-      ) : qty ? (
-        <div className="item-actions item-stepper">
-          <button className="btn-soft" style={{ width: 44, padding: 0, fontSize: 22 }} onClick={onMinus} aria-label={t.oneLess(item.name)}>−</button>
-          <span key={qty} className="bump" style={{ minWidth: 22, textAlign: "center", fontWeight: 800, fontSize: 18 }}>{qty}</span>
-          <button className="btn-soft" style={{ width: 44, padding: 0, fontSize: 22 }} onClick={onAdd} aria-label={t.oneMore(item.name)}>+</button>
-        </div>
-      ) : onPay ? (
-        <div className="item-actions">
-          <button className="btn-red item-pay" onClick={onPay} aria-label={t.payFor(item.name)}>⚡ {t.payNow(rupees(item.price))}</button>
-          <button className="btn-soft item-add" onClick={onAdd}>+ {t.add}</button>
-        </div>
-      ) : (
-        <div className="item-actions"><button className="btn-red item-pay" onClick={onAdd}>{t.add}</button></div>
-      )}
     </div>
   );
 }

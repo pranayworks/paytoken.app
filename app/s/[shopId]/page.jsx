@@ -245,26 +245,34 @@ export default function CustomerMenu({ params }) {
   const shareUrl = whatsappMenuLink(shop, items, t.shareLine, `${(process.env.NEXT_PUBLIC_SITE_URL || window.location.origin).replace(/\/+$/, "")}/s/${shopId}`);
 
   return (
-    <main style={{ paddingBottom: 110 }}>
-      <header className="band">
+    <main className="cust" style={{ paddingBottom: 110 }}>
+      <header className="cust-hero">
         {shop.cover_url && (
-          <div className="wrap shop-cover-wrap" style={{ maxWidth: 760 }}>
+          <div className="cust-cover shop-cover-wrap">
             <img className="shop-cover" src={shop.cover_url} alt={shop.name} loading="eager" decoding="async" onError={(e) => { e.currentTarget.parentElement.style.display = "none"; }} />
           </div>
         )}
-        <div className="wrap row" style={{ padding: shop.cover_url ? "14px 16px 18px" : "22px 16px 18px", maxWidth: 760, justifyContent: "space-between", alignItems: "flex-start" }}>
-          <div>
-            <h1 style={{ fontSize: 30 }}>{shop.name}</h1>
-            <ByPaytoken onRed label={t.by} />
-            <span className="verified-chip" title={t.verifyPay(shop.name)}>✓ {t.verified}</span>
-            <p style={{ margin: "4px 0 0", opacity: 0.85 }}>{shop.area ? `${shop.area} · ` : ""}{t.tagline}</p>
-          </div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-            <LangToggle lang={lang} setLang={setLang} label={t.language} />
-            <a href={shareUrl} target="_blank" rel="noreferrer" className="btn" style={{ minHeight: 36, fontSize: 14, background: "#25d366", color: "#08321a" }}>
-              {t.share}
-            </a>
-            {!embed && <HelpButton who="customer" shopId={shopId} lang={lang} />}
+        <div className={`wrap cust-card-wrap${shop.cover_url ? " has-cover" : ""}`}>
+          <div className="cust-shopcard">
+            <div className="cust-shop-top">
+              <span className="cust-avatar" aria-hidden="true">{(shop.name || "?").trim().charAt(0).toUpperCase()}</span>
+              <div className="cust-shop-id">
+                <h1>{shop.name}</h1>
+                <p className="cust-sub">{shop.area ? `${shop.area} · ` : ""}{t.tagline}</p>
+              </div>
+            </div>
+            <div className="cust-badges">
+              <span className={`cust-open ${hours && !hours.open ? "is-closed" : shop.accepting_orders ? "is-open" : "is-paused"}`}>
+                <i aria-hidden="true" />{hours && !hours.open ? t.closed : shop.accepting_orders ? t.openNow : t.pausedShort}
+              </span>
+              <span className="verified-chip" title={t.verifyPay(shop.name)}>✓ {t.verified}</span>
+              <ByPaytoken label={t.by} />
+            </div>
+            <div className="cust-icons">
+              <LangToggle lang={lang} setLang={setLang} label={t.language} />
+              <a href={shareUrl} target="_blank" rel="noreferrer" className="cust-icon-btn cust-share" aria-label={t.share}><span aria-hidden="true">↗</span> {t.share}</a>
+              {!embed && <HelpButton who="customer" shopId={shopId} lang={lang} />}
+            </div>
           </div>
         </div>
       </header>
@@ -272,8 +280,12 @@ export default function CustomerMenu({ params }) {
       {table && <TableBar shopId={shopId} table={table} t={t} />}
       <div className="wrap" style={{ maxWidth: 760, paddingTop: 16 }}>
         {!table && <MyToken shopId={shopId} t={t} />}
-        {!table && shop.can_book && <ReserveTable shop={shop} t={t} lang={lang} />}
-        {!table && (shop.wallet_on || shop.wallet_closed) && <WalletButton shop={shop} t={t} returnTopup={walletReturn} />}
+        {!table && (shop.can_book || shop.wallet_on || shop.wallet_closed) && (
+          <div className="cust-tiles">
+            {(shop.wallet_on || shop.wallet_closed) && <WalletButton shop={shop} t={t} returnTopup={walletReturn} />}
+            {shop.can_book && <ReserveTable shop={shop} t={t} lang={lang} />}
+          </div>
+        )}
         {remote && !browse && <p className="night-note" role="status">💬 {t.fromWa}</p>}
         {shop.night && !browse && <p className="night-note" role="status">🌙 {t.nightNote(shop.night.extra, shop.night.until, shop.night.some)}</p>}
         {hours && !hours.open && (
@@ -304,11 +316,6 @@ export default function CustomerMenu({ params }) {
                 ))}
               </div>
             )}
-            <div className="search-box">
-              <span aria-hidden="true">🔍</span>
-              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.search} aria-label={t.search} enterKeyHint="search" />
-              {query && <button type="button" className="search-clear" onClick={() => setQuery("")} aria-label={t.clearSearch}>×</button>}
-            </div>
             {!browse && !query && suggested.length > 0 && (
               <div className="suggest">
                 <div className="suggest-title">{t.slot[suggest.slot]}</div>
@@ -321,6 +328,12 @@ export default function CustomerMenu({ params }) {
                 </div>
               </div>
             )}
+            <div className="cust-sticky">
+            <div className="search-box">
+              <span aria-hidden="true">🔍</span>
+              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.search} aria-label={t.search} enterKeyHint="search" />
+              {query && <button type="button" className="search-clear" onClick={() => setQuery("")} aria-label={t.clearSearch}>×</button>}
+            </div>
             <div className="menu-filters">
               {hasDiet && (
                 <div className="diet-toggle" role="group" aria-label={t.vegOnly}>
@@ -343,11 +356,12 @@ export default function CustomerMenu({ params }) {
                 </div>
               )}
             </div>
+            </div>
             {query && shown.length === 0 && <p className="card muted" style={{ textAlign: "center" }}>{t.noMatch(query.trim())}</p>}
             {!query && shown.length === 0 && (tag || diet || cat !== "All") && (
               <p className="card muted" style={{ textAlign: "center" }}>🔍 <button type="button" className="chip" onClick={() => { setTag(""); setDiet(""); setCat("All"); }}>{t.all}</button></p>
             )}
-            <div className="grid">
+            <div className="grid cust-grid">
               {shown.map((i) => (
                 <ItemCard key={i.id} item={i} qty={qtyOf(i.id)} popular={popular.includes(i.id)} t={t} browse={browse}
                   onAdd={() => onAdd(i)} onMinus={() => onMinus(i)}
