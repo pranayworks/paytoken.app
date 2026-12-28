@@ -14,9 +14,11 @@ import HelpButton from "@/components/HelpButton";
 const LangCtx = createContext({ lang: "en", w: OWNER_TEXT.en });
 export const useOwnerText = () => useContext(LangCtx);
 // tr("English text", { values }) → Telugu when the owner picked తెలుగు (see lib/ownerTe.js), else the English.
+// In the demo shop, saving shop settings is locked: "Could not save" becomes a clear "locked in the demo" note.
+const DEMO_LOCKED = "🔒 Locked in the demo. In your own shop this saves.";
 export function useTr() {
-  const { lang } = useContext(LangCtx);
-  return useCallback((s, v) => translate(lang, s, v), [lang]);
+  const { lang, demo } = useContext(LangCtx);
+  return useCallback((s, v) => translate(lang, demo && typeof s === "string" && s.startsWith("Could not save") ? DEMO_LOCKED : s, v), [lang, demo]);
 }
 
 // Red bar on every page while the shop's own Cashfree account is not taking payments.
@@ -60,7 +62,7 @@ export default function OwnerShell({ shop, page, actions, children }) {
   const nav = PAGES.filter(([, , roles, feature]) => roles.includes(role) && (!feature || role === "owner" || hasFeature(shop, feature)));
 
   return (
-    <LangCtx.Provider value={{ lang, w }}>
+    <LangCtx.Provider value={{ lang, w, demo: !!shop.is_demo }}>
       <div className="ad-root own">
         <aside className={`ad-side${open ? " open" : ""}`}>
           <div className="ad-brand">

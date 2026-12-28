@@ -56,7 +56,10 @@ function TableSetup({ shop, reload }) {
     setBusy(true);
     const { error } = await supabaseBrowser().from("shops").update({ table_count: n }).eq("id", shop.id);
     setBusy(false);
-    if (error) return setMsg({ ok: false, text: /table_count/.test(error.message) ? "Ask Paytoken to run the latest database update first." : "Could not save. Please try again." });
+    if (error) {
+      setCount(String(saved)); // keep the box matching the QR codes shown
+      return setMsg({ ok: false, text: shop.is_demo || /Locked in the demo/.test(error.message || "") ? "🔒 Locked in the demo. In your own shop you choose how many tables you have." : /table_count/.test(error.message) ? "Ask Paytoken to run the latest database update first." : "Could not save. Please try again." });
+    }
     setMsg({ ok: true, text: n ? `Saved. ${n} table QR code${n === 1 ? "" : "s"} below.` : "Saved. Table ordering is off." });
     reload();
   };
@@ -74,7 +77,7 @@ function TableSetup({ shop, reload }) {
             <input type="number" min={0} max={100} inputMode="numeric" value={count} onChange={(e) => setCount(e.target.value)} style={{ width: 110 }} />
           </label>
           <button className="btn-red" disabled={busy}>{busy ? "Saving…" : "Save"}</button>
-          {saved > 0 && <button type="button" className="btn-soft" onClick={() => window.print()}>🖨️ Print table QR codes</button>}
+          {saved > 0 && (shop.is_demo ? <button type="button" className="btn-soft" disabled title="Locked in the demo">🔒 Print table QR codes</button> : <button type="button" className="btn-soft" onClick={() => window.print()}>🖨️ Print table QR codes</button>)}
         </div>
         {msg && <p className={msg.ok ? "okmsg" : "err"} style={{ margin: 0 }}>{msg.text}</p>}
         <p className="muted" style={{ margin: 0, fontSize: 13 }}>Tip: stick each QR on its table. The shop&apos;s main QR still works for counter and takeaway orders.</p>
