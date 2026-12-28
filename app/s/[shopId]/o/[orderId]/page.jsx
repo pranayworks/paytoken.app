@@ -50,7 +50,10 @@ function TokenView({ orderId }) {
     // Polling is gentle on the server: it slows down the longer the customer waits,
     // pauses while the phone screen is off or the tab is hidden, and stops once collected.
     const load = async () => {
-      if (document.hidden) { timer = null; return; } // resumes on visibilitychange
+      // Screen off or another app open: keep checking slowly only if alerts are allowed (to ring the phone);
+      // otherwise pause and resume when the customer comes back.
+      const canRing = typeof Notification !== "undefined" && Notification.permission === "granted";
+      if (document.hidden && !canRing) { timer = null; return; }
       let r;
       try { r = await fetch(`/api/orders/${orderId}?c=${encodeURIComponent(code)}`, { cache: "no-store" }); }
       catch { if (!stop) timer = setTimeout(load, 10000); return; } // network blip: try again later
@@ -62,7 +65,7 @@ function TokenView({ orderId }) {
       tries++;
       if (data.status === "awaiting_payment" && tries < 60) timer = setTimeout(load, 3000);
       else if (data.tableBill && (data.tableBill.paying || (billReturn && data.tableBill.status !== "paid")) && tries < 90) timer = setTimeout(load, 3000);
-      else if (data.status === "paid") timer = setTimeout(load, data.ready ? 15000 : tries < 24 ? 5000 : 10000);
+      else if (data.status === "paid") timer = setTimeout(load, data.ready ? (document.hidden ? 60000 : 15000) : document.hidden ? 15000 : tries < 24 ? 5000 : 10000);
       else if (data.dineIn && data.tableBill && !["paid", "closed"].includes(data.tableBill.status)) timer = setTimeout(load, 20000); // bill can still be paid from here
       else timer = null;
     };
@@ -75,7 +78,19 @@ function TokenView({ orderId }) {
   useEffect(() => {
     if (!o) return;
     const ready = o.status === "paid" && o.ready;
-    if (wasReady.current === false && ready) announceReady();
+    if (wasReady.current === false && ready) {
+      announceReady();
+      // Also a phone notification from this page (same tag as the server's alert, so never two on screen).
+      try {
+        if (document.hidden && Notification.permission === "granted") {
+          navigator.serviceWorker?.getRegistration("/").then((reg) => reg?.showNotification(`✅ Token #${o.token} is READY`, {
+            body: `${o.shopName || "Your order"}: please collect it at the counter.`, tag: `ready-${orderId}`, renotify: true,
+            requireInteraction: true, vibrate: [400, 150, 400, 150, 800], icon: "/brand/icon-192.png", data: { url: window.location.href },
+          })).catch(() => {});
+        }
+      } catch {}
+      try { document.title = `✅ READY · Token #${o.token}`; } catch {}
+    }
     wasReady.current = ready;
   }, [o]);
   // Remember this table's bill on the phone, so scanning the table QR again shows "View bill & pay".

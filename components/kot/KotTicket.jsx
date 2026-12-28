@@ -31,9 +31,10 @@ export default function KotTicket({ order, shopId, onPrint, onDone }) {
     setMsg(error || !data?.ok ? error?.message || data?.message : okMsg);
     // Ready: buzz the customer's phone too (if they turned on alerts). Never holds up the counter.
     if (name === "mark_ready" && !error && data?.ok) {
-      supabaseBrowser().auth.getSession().then(({ data: sd }) => fetch(`/api/shops/${shopId}/orders/${order.id}/ready-alert`, {
+      const send = () => supabaseBrowser().auth.getSession().then(({ data: sd }) => fetch(`/api/shops/${shopId}/orders/${order.id}/ready-alert`, {
         method: "POST", headers: { Authorization: `Bearer ${sd.session?.access_token || ""}` },
-      })).catch(() => {});
+      })).then((r) => { if (!r.ok) throw new Error(); });
+      send().catch(() => setTimeout(() => send().catch(() => {}), 4000)); // one retry; the server also re-sends missed alerts
     }
     setBusy(false);
     onDone();

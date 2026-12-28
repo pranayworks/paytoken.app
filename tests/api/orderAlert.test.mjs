@@ -76,3 +76,25 @@ test("a customer's cash order buzzes the staff right away", async () => {
   assert.equal(globalThis.webPushSent.length, 1);
   assert.match(globalThis.webPushSent[0].payload.body, /₹24 · 2× Tea · 💵 collect cash/);
 });
+
+test("customer who allowed alerts gets 'Paid · Token #' right away", async () => {
+  const cust = { endpoint: "https://fcm.googleapis.com/fcm/send/customer", keys: { p256dh: "BK" + "c".repeat(80), auth: "cust" } };
+  db.orders.push({ id: "aaaaaaaa-0000-4000-8000-000000000009", shop_id: SHOP, token: 12, amount: 30, status: "paid", payment_mode: "test", items: [{ name: "Tea", qty: 1, price: 30 }], push_sub: cust, access_code: "abc" });
+  await newOrderAlert((await import("./fakeDb.mjs")).supabaseAdmin(), "aaaaaaaa-0000-4000-8000-000000000009");
+  const p = globalThis.webPushSent.find((s) => s.endpoint === cust.endpoint);
+  assert.ok(p, "customer buzzed");
+  assert.equal(p.payload.title, "✅ Paid ₹30 · Token #12");
+  assert.match(p.payload.url, /\/s\/77777777-5555-4666-8777-888888888888\/o\/aaaaaaaa-0000-4000-8000-000000000009\?c=abc$/);
+});
+
+test("safety net: a ready alert that never went out is sent by the 5-minute sweep, once", async () => {
+  const { counterSweep } = await import("../../lib/counterSweep.js");
+  const cust = { endpoint: "https://fcm.googleapis.com/fcm/send/customer2", keys: { p256dh: "BK" + "d".repeat(80), auth: "cust2" } };
+  const readyAt = new Date(Date.now() - 3 * 60000).toISOString();
+  db.orders.push({ id: "aaaaaaaa-0000-4000-8000-000000000010", shop_id: SHOP, token: 13, amount: 12, status: "paid", payment_mode: "test", items: [], push_sub: cust, access_code: "x", ready_at: readyAt, ready_sent: null, paid_at: new Date().toISOString(), shops: { name: "Ravi Tea" } });
+  const db2 = (await import("./fakeDb.mjs")).supabaseAdmin();
+  const r = await counterSweep(db2);
+  assert.equal(r.readyResent, 1);
+  assert.equal(globalThis.webPushSent.filter((s) => s.endpoint === cust.endpoint).length, 1);
+  assert.equal((await counterSweep(db2)).readyResent, 0, "not twice");
+});
