@@ -3,7 +3,7 @@ import Logo from "@/components/brand/Logo";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Store, Inbox, Footprints, Megaphone, Star, LogOut, Menu, X, ExternalLink, History, Wallet, Tags, LifeBuoy } from "lucide-react";
+import { LayoutDashboard, Store, Inbox, Footprints, Megaphone, Star, LogOut, Menu, X, ExternalLink, History, Wallet, Tags, LifeBuoy, TrendingUp } from "lucide-react";
 import RenewalAlert from "./RenewalAlert";
 import { useOwner } from "@/components/owner/useOwner";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
@@ -12,6 +12,7 @@ import PaytokenLoader from "@/components/brand/PaytokenLoader";
 const NAV = [
   ["/admin", "Overview", LayoutDashboard],
   ["/admin/clients", "Clients", Store],
+  ["/admin/revenue", "Revenue", TrendingUp],
   ["/admin/payments", "Payments", Wallet],
   ["/admin/plans", "Plans & pricing", Tags],
   ["/admin/help", "Help requests", LifeBuoy],

@@ -5,6 +5,7 @@ import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import { downloadCsv } from "@/lib/csv";
 import { indiaToday } from "@/lib/dates";
 import { useTr } from "@/components/owner/OwnerShell";
+import { gstInside } from "@/lib/gst";
 
 const PAGE = 1000, MAX_ROWS = 100000;
 const day = (t) => (t ? new Date(t).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) : "");
@@ -40,6 +41,8 @@ export default function DataExport({ shop }) {
   const sb = () => supabaseBrowser();
   const tag = `${shop.name.replace(/[^\w]+/g, "-").replace(/^-|-$/g, "") || "shop"}_${from}_to_${to}`;
 
+  const gstRate = shop.gstin && Number(shop.gst_percent) > 0 ? Number(shop.gst_percent) : 0;
+  const taxed = (r) => ["paid", "handed_over"].includes(r.status) && r.payment_mode !== "table" && r.payment_mode !== "test" && Number(r.amount) > 0;
   const orders = () => run("orders", async () => {
     const { start, end } = range();
     const rows = await all(() => sb().from("orders").select("created_at, paid_at, token, items, amount, payment_mode, payment_ref, status, table_no, handed_over_at")
@@ -49,6 +52,12 @@ export default function DataExport({ shop }) {
       [(r) => (r.items || []).filter((i) => i.qty > 0).map((i) => `${i.qty} x ${i.name}${i.notes?.length ? ` (${i.notes.join(", ")})` : ""}`).join("; "), "Items"],
       ["amount", "Amount (Rs)"], [(r) => ({ upi: "UPI", cashfree: "UPI", phonepe: "UPI", test: "Test", cash: "Cash", table: "Table bill" })[r.payment_mode] || r.payment_mode, "Paid by"],
       [(r) => STATUS[r.status] || r.status, "Status"], ["payment_ref", "Payment reference"], [(r) => time(r.handed_over_at), "Handed over at"],
+      // GST inside the price for paid QR counter orders (table orders are taxed on the table bill instead).
+      ...(gstRate > 0 ? [
+        [(r) => (taxed(r) ? gstInside(r.amount, gstRate).taxable : ""), "Taxable value (Rs)"],
+        [(r) => (taxed(r) ? gstInside(r.amount, gstRate).cgst : ""), `CGST ${gstRate / 2}% (Rs)`],
+        [(r) => (taxed(r) ? gstInside(r.amount, gstRate).sgst : ""), `SGST ${gstRate / 2}% (Rs)`],
+      ] : []),
     ], rows);
     return rows.length;
   });

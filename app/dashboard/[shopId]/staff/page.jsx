@@ -5,6 +5,7 @@ import Locked from "@/components/owner/Locked";
 import { hasFeature } from "@/lib/features";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import Attendance from "@/components/owner/Attendance";
+import StaffPerformance from "@/components/owner/StaffPerformance";
 import { useTr } from "@/components/owner/OwnerShell";
 
 const ROLES = {
@@ -89,6 +90,7 @@ function Staff({ shop }) {
         ))}
       </div>
       <Attendance shop={shop} />
+      {["owner", "manager"].includes(shop.role || "owner") && <StaffPerformance shop={shop} />}
     </div>
   );
 }

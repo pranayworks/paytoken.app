@@ -50,6 +50,7 @@ export default function BillSettings({ shop, onChange }) {
         <input type="checkbox" checked={f.prices_include_gst} onChange={(e) => setF({ ...f, prices_include_gst: e.target.checked })} style={{ width: 18, minHeight: 18 }} />
         {tr("Menu prices already include GST (the bill shows the GST inside the price)")}
       </label>
+      <p className="wide ad-muted" style={{ margin: 0, fontSize: 12 }}>{tr("QR counter orders: the price the customer pays always includes GST, and their bill shows the CGST and SGST inside it. The setting above is for dine-in table bills.")}</p>
       <label className="wide">{tr("Message at the bottom")}<input maxLength={120} value={f.bill_footer} onChange={(e) => setF({ ...f, bill_footer: e.target.value })} placeholder="Thank you! Visit again." /></label>
       {msg && <p className={`wide ${msg.ok ? "okmsg" : "err"}`} style={{ margin: 0 }}>{msg.text}</p>}
       <div className="res-actions"><button className="ad-btn primary" disabled={busy}>{busy ? tr("Saving…") : tr("Save bill details")}</button></div>
