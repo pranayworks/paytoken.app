@@ -1,5 +1,6 @@
 "use client";
 import HelpButton from "@/components/HelpButton";
+import { msgText } from "@/lib/shopMsgs";
 import { cleanRequests, REQUEST_ICONS } from "@/lib/requests";
 import { PoweredBy, ByPaytoken } from "@/components/brand/Logo";
 import { use, useEffect, useRef, useState, Suspense } from "react";
@@ -213,6 +214,14 @@ function TokenView({ orderId }) {
           </li>
         ))}
       </ul>
+      {o.shopMsgs?.length > 0 && (
+        <div className="token-shopmsg" role="status" aria-live="polite">
+          <b>💬 {t.fromShop}</b>
+          {[...o.shopMsgs].reverse().map((m, k) => (
+            <p key={m.at} className={k === 0 ? "latest" : ""}>{msgText(m, lang)} <small>{new Date(m.at).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" })}</small></p>
+          ))}
+        </div>
+      )}
       {(o.requests?.length > 0 || o.requestNote) && (
         <p className="token-requests" style={{ textAlign: "left" }}>🛍️ {t.needAsked} {[...cleanRequests(o.requests).map((c) => `${REQUEST_ICONS[c]} ${t.need?.[c] || c}`), ...(o.requestNote ? [`✏️ ${o.requestNote}`] : [])].join(" · ")}</p>
       )}

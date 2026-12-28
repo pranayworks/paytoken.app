@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { SHOP_MSGS } from "@/lib/shopMsgs";
 import { cleanRequests, REQUEST_ICONS, REQUEST_EN } from "@/lib/requests";
 import { indiaTime, rupees, isNight } from "@/lib/format";
 import { handOver } from "@/components/kot/TokenMatch";
@@ -21,6 +22,23 @@ export default function KotTicket({ order, shopId, onPrint, onDone }) {
   const [soldOut, setSoldOut] = useState(true); // also take the item off the menu // Cashfree couldn't refund: offer "gave cash back"
   const canRefund = order.status === "paid" && order.items.some((i) => i.qty > 0);
   const ready = !!order.ready_at;
+  // On-my-way orders: minutes until the customer arrives (negative = late), refreshed every 30 s.
+  const onWay = isOnTheWay(order) && order.status === "paid";
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { if (!onWay) return; const iv = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(iv); }, [onWay]);
+  const mins = onWay ? Math.round((new Date(order.pickup_at).getTime() - now) / 60000) : 0;
+  // Follow-up message to the customer ("ready, come collect", "5 more minutes").
+  const [msgOpen, setMsgOpen] = useState(false);
+  const [sent, setSent] = useState(Array.isArray(order.shop_msgs) ? order.shop_msgs : []);
+  const sendMsg = async (key) => {
+    setBusy(true); setMsg("");
+    const { data } = await supabaseBrowser().auth.getSession();
+    const r = await fetch(`/api/shops/${shopId}/orders/${order.id}/message`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session?.access_token || ""}` }, body: JSON.stringify({ key }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    setBusy(false);
+    if (r?.ok) { setSent((x) => [...x, { key, at: new Date().toISOString() }]); setMsgOpen(false); setMsg(j.pushed ? tr("✓ Sent to the customer's phone and token page.") : tr("✓ Shown on the customer's token page (their phone alerts are off).")); }
+    else setMsg(tr(j.error || "Something went wrong."));
+  };
   const cash = order.payment_mode === "cash";
   const cashDue = cash && !order.cash_received_at;
   const onTab = order.payment_mode === "table" && !order.cash_received_at; // dine-in: on the table's bill, paid at the end
@@ -97,6 +115,12 @@ export default function KotTicket({ order, shopId, onPrint, onDone }) {
           {order.pickup_at && <span className="kot-later">{isOnTheWay(order) ? `🛵 ${tr("On the way · arriving {time}", { time: slotLabel(order.pickup_at) })}` : `⏰ ${tr("Ready by {time}", { time: slotLabel(order.pickup_at) })}`}</span>}
         </div>
       )}
+      {onWay && (
+        <div className={`kot-onway${mins < 0 ? " late" : mins <= 3 ? " soon" : ""}`} role="note">
+          <strong>🛵 {tr("ON MY WAY order")}</strong>
+          <span>{mins > 0 ? tr("Arrives in about {n} min ({time}). Start making it so it's ready.", { n: mins, time: slotLabel(order.pickup_at) }) : mins === 0 ? tr("Arriving now. Keep it ready.") : tr("{n} min late. Send a message?", { n: -mins })}</span>
+        </div>
+      )}
       {(order.requests?.length > 0 || order.request_note) && (
         <div className="kot-requests" role="note">
           <strong>🛍️ {tr("Customer asks for:")}</strong>
@@ -144,10 +168,17 @@ export default function KotTicket({ order, shopId, onPrint, onDone }) {
           {cashOffer > 0 && <button type="button" className="btn-cash" disabled={busy} onClick={() => sendRefund(true)}>💵 {tr("I gave {amt} back in cash", { amt: rupees(cashOffer) })}</button>}
         </div>
       )}
+      {msgOpen && (
+        <div className="kot-msgs" role="group" aria-label={tr("Message customer")}>
+          {SHOP_MSGS.map((m) => <button key={m.key} type="button" className="btn-soft" disabled={busy} onClick={() => sendMsg(m.key)}>{tr(m.en)}</button>)}
+        </div>
+      )}
+      {sent.length > 0 && <small className="muted">💬 {tr("{n} message(s) sent to the customer", { n: sent.length })}</small>}
       {msg && <p className={msg.startsWith("✓") || msg === tr("Cash received. You can hand it over now.") ? "okmsg" : "err"} style={{ margin: 0 }}>{translateServer(lang, msg)}</p>}
       <div className="kot-actions">
         {onPrint && <button className="btn-soft" onClick={() => onPrint(order)} aria-label={`Print KOT for token ${order.token}`}>{tr("Print")}</button>}
         {!ready && <button className="btn-tur" disabled={busy} onClick={() => rpc("mark_ready")}>{tr("Ready")}</button>}
+        {order.status === "paid" && <button className={onWay ? "btn-tur" : "btn-soft"} disabled={busy} onClick={() => setMsgOpen((v) => !v)}>💬 {tr("Message customer")}</button>}
         {canRefund && !finish && <button className="btn-soft" disabled={busy} onClick={() => { setFinish({}); setMsg(""); }}>{tr("😔 Item finished?")}</button>}
         {onTab && <button className="btn-soft" disabled={busy} onClick={cancel} aria-label={`Cancel unpaid token ${order.token}`}>{tr("Cancel")}</button>}
         {cashDue && <button className="btn-soft" disabled={busy} onClick={noShow} aria-label={`Customer didn't come for token ${order.token}`}>🚶 {tr("Didn't come")}</button>}

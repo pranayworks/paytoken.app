@@ -1387,3 +1387,13 @@ html.pt-dark .cust .item-media.no-photo .item-icon { background: radial-gradient
 html.pt-dark .join-token { background: #2a2006; border-color: #a87a00; color: #ffe6a6; }
 html.pt-dark .join-token legend, html.pt-dark .join-token label { color: #ffe6a6; }
 html.pt-dark .join-token label.on { background: #3a2c05; }
+.kot-onway { display: grid; gap: 2px; padding: 10px 12px; border-radius: 12px; background: #e0f2fe; color: #0b3a5c; border: 2px solid #38bdf8; }
+.kot-onway strong { font-size: 16px; letter-spacing: .3px; }
+.kot-onway.soon { background: #fef3c7; color: #5a3a00; border-color: #f59e0b; }
+.kot-onway.late { background: #fee2e2; color: #7f1d1d; border-color: #ef4444; animation: kot-blink 1.6s ease-in-out infinite; }
+@keyframes kot-blink { 50% { box-shadow: 0 0 0 4px rgba(239,68,68,.25); } }
+.kot-msgs { display: grid; gap: 6px; } .kot-msgs button { text-align: left; min-height: 42px; font-size: 14px; }
+.token-shopmsg { display: grid; gap: 4px; text-align: left; padding: 12px 14px; border-radius: 14px; background: #e0f2fe; color: #0b3a5c; border: 2px solid #38bdf8; margin: 10px 0; }
+.token-shopmsg p { margin: 0; font-size: 14px; opacity: .75; } .token-shopmsg p.latest { font-size: 17px; font-weight: 800; opacity: 1; }
+.token-shopmsg small { font-weight: 400; opacity: .7; font-size: 12px; }
+html.pt-dark .token-shopmsg { background: #0d3550; color: #cfeaff; border-color: #1f6fa0; }
