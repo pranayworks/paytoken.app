@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { selectCompat } from "@/lib/dbCompat";
-import { isUuid, indiaToday } from "@/lib/format";
+import { isUuid, indiaToday, todayOrNight } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +12,7 @@ export async function GET(req, { params }) {
   const db = supabaseAdmin();
   const { data: shop } = await db.from("shops").select("id, name").eq("id", shopId).maybeSingle();
   if (!shop) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  const { data: rows } = await selectCompat((c) => db.from("orders").select(c).eq("shop_id", shopId).eq("day", indiaToday()).eq("status", "paid").order("token").limit(300),
+  const { data: rows } = await selectCompat((c) => db.from("orders").select(c).eq("shop_id", shopId).or(todayOrNight()).eq("status", "paid").order("token").limit(300),
     "token, ready_at, pickup_at, table_no", ["pickup_at", "table_no"]);
   const soon = Date.now() + 20 * 60000;
   const live = (rows || []).filter((o) => o.token && !o.table_no && !(o.pickup_at && new Date(o.pickup_at).getTime() > soon));

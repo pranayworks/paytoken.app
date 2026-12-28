@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { shopUser } from "@/lib/accounts";
-import { isUuid, indiaToday } from "@/lib/format";
+import { isUuid, indiaToday, todayOrNight } from "@/lib/format";
 import { confirmPayment } from "@/lib/payments";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +18,7 @@ export async function GET(req, { params }) {
   const db = supabaseAdmin();
   const me = await shopUser(req, db, shopId, "id, name, owner_id");
   if (!me) return NextResponse.json({ error: "Please sign in again." }, { status: 401 });
-  const { data: all } = await db.from("orders").select(COLS).eq("shop_id", shopId).eq("day", indiaToday()).order("created_at", { ascending: false }).limit(600);
+  const { data: all } = await db.from("orders").select(COLS).eq("shop_id", shopId).or(todayOrNight()).order("created_at", { ascending: false }).limit(600);
   // Orders still waiting for payment have no "day" yet in older databases: also look at the last 3 hours.
   const { data: waiting } = await db.from("orders").select(COLS).eq("shop_id", shopId).eq("status", "awaiting_payment").gte("created_at", new Date(Date.now() - 3 * 3600000).toISOString()).limit(200);
   const seen = new Set();

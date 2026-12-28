@@ -13,7 +13,7 @@ import WaiterCalls from "@/components/kot/WaiterCalls";
 import { Stat, Panel } from "@/components/admin/ui";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import { hasFeature } from "@/lib/features";
-import { rupees, indiaTime } from "@/lib/format";
+import { rupees, indiaTime, todayOrNight } from "@/lib/format";
 
 const todayIndia = () => new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
 
@@ -26,7 +26,7 @@ function Overview({ shop }) {
     const sb = supabaseBrowser();
     const [rep, pend, tabs, books] = await Promise.all([
       sb.rpc("sales_report", { p_shop_id: shop.id, p_day: todayIndia() }),
-      sb.from("orders").select("id", { count: "exact", head: true }).eq("shop_id", shop.id).eq("day", todayIndia()).eq("status", "paid"),
+      sb.from("orders").select("id", { count: "exact", head: true }).eq("shop_id", shop.id).or(todayOrNight()).eq("status", "paid"), // waiting, incl. last night's
       sb.from("table_sessions").select("id").eq("shop_id", shop.id).in("status", ["open", "billed", "paid"]),
       sb.from("table_reservations").select("id, name, guests, reserve_at, table_no").eq("shop_id", shop.id).eq("status", "booked").gte("reserve_at", new Date().toISOString()).order("reserve_at").limit(5),
     ]);

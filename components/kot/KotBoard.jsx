@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { hasFeature } from "@/lib/features";
 import { selectCompat } from "@/lib/dbCompat";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
-import { indiaToday, rupees } from "@/lib/format";
+import { indiaToday, rupees, todayOrNight, isNight } from "@/lib/format";
 import TokenMatch from "@/components/kot/TokenMatch";
 import FindPayment from "@/components/kot/FindPayment";
 import MakeNow from "@/components/kot/MakeNow";
@@ -48,8 +48,8 @@ export default function KotBoard({ shop }) {
       // Gives up after 8 s: without internet the request can keep retrying for a long time.
       const r = await Promise.race([
         selectCompat((c) => supabaseBrowser().from("orders").select(c)
-          .eq("shop_id", shop.id).eq("day", indiaToday()).in("status", ["paid", "handed_over"]).order("token"),
-          "id, token, items, amount, status, paid_at, payment_ref, ready_at, payment_mode, cash_received_at, table_no, pickup_at, requests, request_note, parent_id", ["cash_received_at", "table_no", "pickup_at", "requests", "request_note", "parent_id"]),
+          .eq("shop_id", shop.id).or(todayOrNight()).in("status", ["paid", "handed_over"]).order("token"),
+          "id, day, token, items, amount, status, paid_at, payment_ref, ready_at, payment_mode, cash_received_at, table_no, pickup_at, requests, request_note, parent_id", ["cash_received_at", "table_no", "pickup_at", "requests", "request_note", "parent_id"]),
         new Promise((resolve) => setTimeout(() => resolve({ error: { message: "timeout" } }), 8000)),
       ]);
       if (r.error) failed = true; else data = r.data;
@@ -65,7 +65,8 @@ export default function KotBoard({ shop }) {
     }
     setOffline(null);
     try { localStorage.setItem(cacheKey, JSON.stringify({ day: indiaToday(), at: Date.now(), orders: data || [] })); } catch {}
-    const list = data || [];
+    // Last night's waiting orders first (they are the oldest), then today's by token.
+    const list = [...(data || [])].sort((a, b) => (isNight(b) - isNight(a)) || (a.token - b.token));
     // Orders already on screen when the KOT opens don't ring; only ones that arrive after.
     const fresh = seen.current ? list.filter((o) => o.status === "paid" && !seen.current.has(o.id)) : [];
     seen.current = new Set(list.map((o) => o.id));
@@ -100,7 +101,7 @@ export default function KotBoard({ shop }) {
   const pending = orders.filter((o) => o.status === "paid" && !isUpcoming(o));
   const upcoming = orders.filter((o) => o.status === "paid" && isUpcoming(o)).sort((a, b) => new Date(a.pickup_at) - new Date(b.pickup_at));
   const done = orders.filter((o) => o.status === "handed_over");
-  const stats = [[tr("Pending"), pending.length], ...(upcoming.length ? [[tr("For later today"), upcoming.length]] : []), [tr("Handed over today"), done.length], [tr("Paid today"), rupees(orders.reduce((s, o) => s + o.amount, 0))]];
+  const stats = [[tr("Pending"), pending.length], ...(upcoming.length ? [[tr("For later today"), upcoming.length]] : []), [tr("Handed over today"), done.length], [tr("Paid today"), rupees(orders.filter((o) => !isNight(o)).reduce((s, o) => s + o.amount, 0))]];
 
   return (
     <>

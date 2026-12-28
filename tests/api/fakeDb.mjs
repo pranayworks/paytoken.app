@@ -12,6 +12,17 @@ export const fakeStorage = {}; // path -> { bytes, contentType } // name -> (arg
 export const resetDb = () => { for (const k of Object.keys(db)) db[k] = []; authUsers.length = 0; resetMails.length = 0; missingCols.clear(); };
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 
+const splitTop = (s) => { const out = []; let depth = 0, cur = ""; for (const ch of s) { if (ch === "(") depth++; if (ch === ")") depth--; if (ch === "," && depth === 0) { out.push(cur); cur = ""; } else cur += ch; } if (cur) out.push(cur); return out; };
+const cond = (part) => {
+  const m = part.match(/^(and|or)\((.*)\)$/);
+  if (m) { const subs = splitTop(m[2]).map(cond); return m[1] === "and" ? (r) => subs.every((f) => f(r)) : (r) => subs.some((f) => f(r)); }
+  const [k, op, ...rest] = part.split("."); const v = rest.join(".");
+  const val = (x) => (x == null ? x : typeof x === "number" ? x : String(x));
+  const ops = { eq: (a) => String(val(a)) === v, neq: (a) => String(val(a)) !== v, gt: (a) => a != null && String(a) > v, gte: (a) => a != null && String(a) >= v, lt: (a) => a != null && String(a) < v, lte: (a) => a != null && String(a) <= v, is: (a) => (v === "null" ? a == null : String(a) === v) };
+  return (r) => (ops[op] || (() => true))(r[k]);
+};
+const orFilter = (expr) => { const subs = splitTop(expr).map(cond); return (r) => subs.some((f) => f(r)); };
+
 class Query {
   constructor(table) { this.table = table; this.filters = []; this.op = "select"; this.opts = {}; this.wantRows = true; }
   select(cols = "*", opts = {}) { if (this.op === "select") { this.cols = cols; this.opts = opts; } this.wantRows = true; return this; }
@@ -29,6 +40,8 @@ class Query {
   lte(k, v) { this.filters.push((r) => r[k] <= v); return this; }
   range(a, b) { this.from0 = a; this.lim = b - a + 1; return this; }
   in(k, vs) { this.filters.push((r) => vs.includes(r[k])); return this; }
+  // PostgREST or(): "a.eq.1,and(b.eq.2,c.gt.3)"
+  or(expr) { this.filters.push(orFilter(expr)); return this; }
   order() { return this; }
   limit(n) { this.lim = n; return this; }
   maybeSingle() { this.single1 = "maybe"; return this; }

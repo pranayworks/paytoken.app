@@ -1191,3 +1191,4 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .quick-sw-alert { margin: 0; font-size: 15px; }
 .quick-sw-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-weight: 600; }
 .quick-sw-row button { min-height: 42px; padding: 0 14px; }
+.kot-night { background: #1e1b4b; color: #e0e7ff; }
