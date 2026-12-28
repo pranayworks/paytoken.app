@@ -1353,3 +1353,17 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .cust .menu-filters .diet-toggle button[aria-pressed="true"] { border-color: #0a8a4c; box-shadow: inset 0 0 0 1px #0a8a4c; }
 .cust .menu-filters .tabs { overflow: visible; }
 .cust .menu-filters .chip { white-space: nowrap; }
+/* Help chatbot */
+.help-chat { display: grid; gap: 10px; }
+.help-msgs { display: grid; gap: 8px; max-height: min(55vh, 460px); overflow-y: auto; padding: 4px 2px; }
+.help-msg { max-width: 88%; padding: 10px 12px; border-radius: 16px; font-size: 15px; line-height: 1.45; display: grid; gap: 8px; }
+.help-msg.bot { justify-self: start; background: #f3f4f6; color: #111827; border-bottom-left-radius: 4px; }
+.help-msg.me { justify-self: end; background: #e8344f; color: #fff; border-bottom-right-radius: 4px; }
+.help-msg-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.help-msg-acts button, .help-chips button { min-height: 36px; border-radius: 999px; padding: 0 12px; font-size: 13px; font-weight: 700; background: #fff; color: #111827; border: 1px solid #e5e7eb; text-align: left; }
+.help-msg-acts button:first-child { border-color: #0a8a4c; color: #0a7a43; }
+.help-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .help-chips small { width: 100%; color: #6b7280; }
+.help-ask { display: flex; gap: 8px; } .help-ask input { flex: 1; min-height: 46px; border-radius: 999px; padding: 0 16px; background: #fff; color: #111827; border: 1px solid #e5e7eb; }
+.help-ask .btn { min-width: 50px; border-radius: 999px; padding: 0; }
+.help-to-ticket { background: none; border: 0; min-height: 34px; color: #e8344f; font-weight: 800; text-decoration: underline; cursor: pointer; }
+.help-ticket-no { font-weight: 800; font-size: 18px; letter-spacing: 1px; }
