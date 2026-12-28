@@ -11,7 +11,8 @@
   --soft: #fbeee2;
   color-scheme: light;
 }
-@media (prefers-color-scheme: dark) { html:not(.pt-light) { --bg: #160a08; --card: #24130f; --ink: #fbeee4; --mute: #c9a99b; --line: #3b221b; --red: #e8344f; --soft: #2e1914; color-scheme: dark; } }
+html.pt-dark { --bg: #160a08; --card: #24130f; --ink: #fbeee4; --mute: #c9a99b; --line: #3b221b; --red: #e8344f; --soft: #2e1914; color-scheme: dark; }
+
 * { box-sizing: border-box; min-width: 0; }
 html, body { margin: 0; }
 body { background: var(--bg); color: var(--ink); font: 16px/1.5 Figtree, "Noto Sans Telugu", "Noto Sans Devanagari", system-ui, sans-serif; }
@@ -918,7 +919,8 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 
 /* Customer token page: item ran out after paying */
 .refund-box { display: grid; gap: 4px; text-align: left; margin: 12px 0; padding: 12px 14px; border-radius: 12px; background: #fff7e6; border: 1px solid #f5b301; color: #5a3b00; }
-@media (prefers-color-scheme: dark) { html:not(.pt-light) .refund-box { background: #3a2c05; color: #ffe6a6; border-color: #a87a00; } }
+html.pt-dark .refund-box { background: #3a2c05; color: #ffe6a6; border-color: #a87a00; }
+
 
 /* KOT: an item ran out after paying */
 .kot-finish { display: grid; gap: 8px; padding: 10px; border: 1px dashed var(--line); border-radius: 10px; background: var(--soft); }
@@ -932,10 +934,12 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .reward-note { display: block; font-weight: 500; font-size: 13px; margin-top: 4px; color: #7a4b00; }
 .reward-free { margin: 0 0 8px; padding: 8px 10px; border-radius: 10px; background: #e8f8ee; color: #0b5e2e; font-weight: 700; font-size: 14px; }
 .verify-note { margin: 0 0 10px; font-size: 12.5px; color: #555; background: #f4f6fb; border-radius: 10px; padding: 8px 10px; }
-@media (prefers-color-scheme: dark) { html:not(.pt-light) .reward-note { color: #ffd27a; }html:not(.pt-light) .reward-free { background: #0f3a22; color: #9ff0bf; }html:not(.pt-light) .verify-note { background: #1d2230; color: #c9cfdc; } }
+html.pt-dark .reward-note { color: #ffd27a; }html.pt-dark .reward-free { background: #0f3a22; color: #9ff0bf; }html.pt-dark .verify-note { background: #1d2230; color: #c9cfdc; }
+
 
 .kot-who { font-size: 13px; font-weight: 800; background: #eef2ff; color: #3730a3; border-radius: 6px; padding: 1px 6px; margin-left: 4px; }
-@media (prefers-color-scheme: dark) { html:not(.pt-light) .kot-who { background: #262b55; color: #c7d2fe; } }
+html.pt-dark .kot-who { background: #262b55; color: #c7d2fe; }
+
 
 /* Token page: alerts, payment check, cancel, bill */
 .alert-btn { width: 100%; min-height: 52px; font-size: 17px; margin: 12px 0 4px; }
@@ -946,7 +950,8 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .pay-check-code b { font-size: 18px; letter-spacing: 2px; }
 .cancel-box { display: grid; gap: 6px; justify-items: center; margin: 8px 0; }
 .bill-link { display: inline-block; text-decoration: none; padding: 8px 14px; border-radius: 10px; font-weight: 700; }
-@media (prefers-color-scheme: dark) { html:not(.pt-light) .alert-on { background: #0f3a22; color: #9ff0bf; }html:not(.pt-light) .alert-off, html:not(.pt-light) .pay-check { background: #3a2c05; color: #ffe6a6; border-color: #a87a00; }html:not(.pt-light) .pay-check-code { background: #1d1606; } }
+html.pt-dark .alert-on { background: #0f3a22; color: #9ff0bf; }html.pt-dark .alert-off, html.pt-dark .pay-check { background: #3a2c05; color: #ffe6a6; border-color: #a87a00; }html.pt-dark .pay-check-code { background: #1d1606; }
+
 
 /* Customer bill (/bill/<order>) */
 .bill-page { background: #f3ece4; min-height: 100vh; padding: 20px 12px 40px; display: grid; gap: 14px; justify-items: center; color: #1f1720; }
@@ -973,7 +978,8 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .my-token > span:last-child { margin-left: auto; font-size: 26px; }
 @keyframes myTokenPulse { 50% { box-shadow: 0 0 0 6px rgba(19,160,80,.18); } }
 .verified-chip { display: inline-block; margin: 6px 0 0 0; font-size: 12px; font-weight: 800; background: rgba(255,255,255,.92); color: #0b7a3b; border-radius: 999px; padding: 2px 9px; }
-@media (prefers-color-scheme: dark) { html:not(.pt-light) .my-token { background: #3a2c05; color: #ffe6a6; }html:not(.pt-light) .my-token.ready { background: #0f3a22; color: #9ff0bf; } }
+html.pt-dark .my-token { background: #3a2c05; color: #ffe6a6; }html.pt-dark .my-token.ready { background: #0f3a22; color: #9ff0bf; }
+
 
 /* KOT: money cut but no token */
 .find-pay-open { width: 100%; margin: 0 0 12px; text-align: left; }
@@ -1002,7 +1008,8 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .make-now-item { background: #fff; border-radius: 10px; padding: 6px 12px; font-size: 18px; box-shadow: 0 1px 0 rgba(0,0,0,.06); }
 .make-now-item strong { font-size: 24px; color: #c2410c; margin-right: 2px; }
 .make-now-item small { font-size: 13px; color: #6b4b2a; }
-@media (prefers-color-scheme: dark) { html:not(.pt-light) .make-now { background: #3a1f0a; border-color: #c2410c; }html:not(.pt-light) .make-now-item { background: #2a1606; color: #ffe2c6; }html:not(.pt-light) .make-now-item small { color: #f3c89a; } }
+html.pt-dark .make-now { background: #3a1f0a; border-color: #c2410c; }html.pt-dark .make-now-item { background: #2a1606; color: #ffe2c6; }html.pt-dark .make-now-item small { color: #f3c89a; }
+
 .money-bank-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .money-bank-list li { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 10px; border-radius: 10px; background: var(--soft); font-size: 14px; }
 
@@ -1048,7 +1055,8 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .a2hs { display: grid; gap: 6px; margin: 14px 0 4px; padding: 12px 14px; border-radius: 14px; background: #eef7ff; border: 1px solid #b6dcff; color: #0b3a66; text-align: left; font-size: 14px; }
 .a2hs b { font-size: 15px; }
 .upi-lite-tip { font-size: 12.5px; margin: 10px 0 0; }
-@media (prefers-color-scheme: dark) { html:not(.pt-light) .a2hs { background: #0e2236; color: #cfe7ff; border-color: #1f4b75; } }
+html.pt-dark .a2hs { background: #0e2236; color: #cfe7ff; border-color: #1f4b75; }
+
 
 /* Stock book */
 .stock-remind { padding: 12px 14px; border-radius: 14px; background: #fff7d6; border: 2px solid #f5b301; color: #3b2a00; }
@@ -1058,7 +1066,8 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .stock-table th { font-size: 13px; color: var(--muted, #666); font-weight: 600; }
 .stock-table tr.low td { background: rgba(239, 68, 68, .07); }
 .stock-zero { color: #b91c1c; }
-@media (prefers-color-scheme: dark) { html:not(.pt-light) .stock-remind { background: #3a2c05; color: #ffe6a6; }html:not(.pt-light) .stock-low { background: #3b1010; color: #fecaca; } }
+html.pt-dark .stock-remind { background: #3a2c05; color: #ffe6a6; }html.pt-dark .stock-low { background: #3b1010; color: #fecaca; }
+
 
 /* Night prices */
 .night-note { margin: 0 0 12px; padding: 10px 12px; border-radius: 12px; background: #1e1b4b; color: #e0e7ff; font-weight: 600; font-size: 14px; }
@@ -1207,7 +1216,8 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .wallet-bonus { margin: 0; font-weight: 700; color: #8a5a00; }
 .wallet-done { text-align: center; display: grid; gap: 4px; } .wallet-done p { margin: 0; }
 .wallet-wait { text-align: center; padding: 20px 0; font-weight: 600; }
-@media (prefers-color-scheme: dark) { html:not(.pt-light) .wallet-btn { background: #3a2c05; color: #ffe6a6; border-color: #a87a00; }html:not(.pt-light) .wallet-btn small { color: #ffd27a; }html:not(.pt-light) .wallet-chips button[aria-pressed="true"] { background: #0f3a22; color: #9ff0bf; }html:not(.pt-light) .wallet-bonus { color: #ffd27a; } }
+html.pt-dark .wallet-btn { background: #3a2c05; color: #ffe6a6; border-color: #a87a00; }html.pt-dark .wallet-btn small { color: #ffd27a; }html.pt-dark .wallet-chips button[aria-pressed="true"] { background: #0f3a22; color: #9ff0bf; }html.pt-dark .wallet-bonus { color: #ffd27a; }
+
 .wallet-admin { display: grid; gap: 12px; }
 .wallet-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .wallet-stats div { background: var(--soft, #f3f4f6); border-radius: 12px; padding: 10px 12px; display: grid; }
@@ -1241,7 +1251,8 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .wallet-req .wallet-req-row { border-color: #f3c3c3; }
 .wallet-pay-ways { display: grid; gap: 8px; }
 .wallet-counter { display: grid; gap: 6px; padding: 14px; border-radius: 14px; border: 2px dashed #f5c84c; background: #fff7e0; color: #5a3a00; }
-@media (prefers-color-scheme: dark) { html:not(.pt-light) .wallet-counter { background: #3a2c05; color: #ffe6a6; border-color: #a87a00; } }
+html.pt-dark .wallet-counter { background: #3a2c05; color: #ffe6a6; border-color: #a87a00; }
+
 /* Owner app is always light: wallet boxes use the owner colours, never the customer dark-mode ones. */
 .ad-root .wallet-stats div { background: var(--ad-soft); color: var(--ad-ink); }
 .ad-root .wallet-cash { border-color: var(--ad-line); }
@@ -1255,7 +1266,8 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 /* ───────────── Customer menu: new design ───────────── */
 .cust { --c-bg: #fff8f1; --c-card: #ffffff; --c-ink: #1f1410; --c-mute: #7a6a62; --c-line: #f1e4da; --c-red: #e8344f; --c-sun: #f5b301; --c-ok: #0a8a4c;
   --c-shadow: 0 8px 24px rgba(120, 40, 20, .08), 0 1px 3px rgba(120, 40, 20, .06); background: var(--c-bg); color: var(--c-ink); min-height: 100vh; }
-@media (prefers-color-scheme: dark) { html:not(.pt-light) .cust { --c-bg: #140b09; --c-card: #21130f; --c-ink: #fbeee4; --c-mute: #c4a596; --c-line: #3a231c; --c-shadow: 0 8px 24px rgba(0,0,0,.35); } }
+html.pt-dark .cust { --c-bg: #140b09; --c-card: #21130f; --c-ink: #fbeee4; --c-mute: #c4a596; --c-line: #3a231c; --c-shadow: 0 8px 24px rgba(0,0,0,.35); }
+
 .cust-hero { position: relative; background: radial-gradient(120% 90% at 0% 0%, #ff5a6e 0%, #e8344f 45%, #b81d3a 100%); padding-bottom: 8px; }
 .cust-hero::after { content: ""; position: absolute; inset: auto 0 -1px 0; height: 46px; background: var(--c-bg); border-radius: 28px 28px 0 0; }
 .cust-cover { max-width: 760px; margin: 0 auto; padding: 12px 12px 0; }
@@ -1281,7 +1293,8 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .cust-icons .lang-select, .cust-icons .cust-icon-btn, .cust-icons .help-btn, .cust-icons > button { min-height: 38px; border-radius: 999px; font-size: 14px; }
 .cust-icon-btn { display: inline-flex; align-items: center; gap: 6px; padding: 0 14px; text-decoration: none; font-weight: 700; }
 .cust-share { background: #25d366; color: #06331a; }
-@media (prefers-color-scheme: dark) { html:not(.pt-light) .cust-open.is-open { background: #0f3a22; color: #8ff0b8; }html:not(.pt-light) .cust-open.is-closed { background: #3b1016; color: #ffb3bd; }html:not(.pt-light) .cust-open.is-paused { background: #3a2c05; color: #ffd27a; } }
+html.pt-dark .cust-open.is-open { background: #0f3a22; color: #8ff0b8; }html.pt-dark .cust-open.is-closed { background: #3b1016; color: #ffb3bd; }html.pt-dark .cust-open.is-paused { background: #3a2c05; color: #ffd27a; }
+
 
 /* Quick tiles: Wallet, Book a table */
 .cust-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin: 4px 0 14px; }
@@ -1291,7 +1304,8 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .cust-tiles .wallet-btn { background: linear-gradient(135deg, #ffe9a8, #ffc94d); color: #4a2f00; }
 .cust-tiles .wallet-btn small { display: block; font-size: 12px; font-weight: 700; color: #7a4d00; }
 .cust-tiles .reserve-btn { background: linear-gradient(135deg, #d9f2ff, #9fd6ff); color: #0b3550; }
-@media (prefers-color-scheme: dark) { html:not(.pt-light) .cust-tiles .wallet-btn { background: linear-gradient(135deg, #5a4307, #3a2c05); color: #ffe6a6; }html:not(.pt-light) .cust-tiles .wallet-btn small { color: #ffd27a; }html:not(.pt-light) .cust-tiles .reserve-btn { background: linear-gradient(135deg, #0d3550, #0a2537); color: #cfeaff; } }
+html.pt-dark .cust-tiles .wallet-btn { background: linear-gradient(135deg, #5a4307, #3a2c05); color: #ffe6a6; }html.pt-dark .cust-tiles .wallet-btn small { color: #ffd27a; }html.pt-dark .cust-tiles .reserve-btn { background: linear-gradient(135deg, #0d3550, #0a2537); color: #cfeaff; }
+
 
 /* Sticky search + categories */
 .cust-sticky { position: sticky; top: 0; z-index: 4; margin: 0 -12px 12px; padding: 10px 12px 8px; background: color-mix(in srgb, var(--c-bg) 88%, transparent);
@@ -1318,7 +1332,8 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .cust .item-media .item-photo { width: 116px; height: 104px; object-fit: cover; border-radius: 16px; display: block; }
 .cust .item-media.no-photo .item-icon { width: 116px; height: 88px; border-radius: 16px; display: grid; place-items: center; font-size: 42px;
   background: radial-gradient(circle at 30% 25%, #fff3e4, #ffe1c6); }
-@media (prefers-color-scheme: dark) { html:not(.pt-light) .cust .item-media.no-photo .item-icon { background: radial-gradient(circle at 30% 25%, #3a231c, #2a1813); } }
+html.pt-dark .cust .item-media.no-photo .item-icon { background: radial-gradient(circle at 30% 25%, #3a231c, #2a1813); }
+
 .cust .item-media .item-actions { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 96px; display: flex; justify-content: center; }
 .cust .item-media .item-add { width: 100%; min-height: 38px; border-radius: 12px; background: var(--c-card); color: #0a8a4c; border: 1.5px solid #0a8a4c;
   font-weight: 900; font-size: 15px; letter-spacing: .5px; box-shadow: 0 6px 14px rgba(0,0,0,.12); padding: 0 8px; }
@@ -1364,3 +1379,11 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .help-to-ticket { background: none; border: 0; min-height: 34px; color: #e8344f; font-weight: 800; text-decoration: underline; cursor: pointer; }
 .help-ticket-no { font-weight: 800; font-size: 18px; letter-spacing: 1px; }
 .cust-theme { width: 38px; padding: 0; justify-content: center; background: var(--c-card); border: 1px solid var(--c-line); font-size: 17px; }
+/* "You have token #5": readable in light and dark; heading inside the box, not on its border */
+.join-token { color: #3a2500; position: relative; padding-top: 12px; }
+.join-token legend { float: left; width: 100%; padding: 0 0 4px; margin: 0; color: #3a2500; }
+.join-token legend + * { clear: both; }
+.join-token label { color: #3a2500; }
+html.pt-dark .join-token { background: #2a2006; border-color: #a87a00; color: #ffe6a6; }
+html.pt-dark .join-token legend, html.pt-dark .join-token label { color: #ffe6a6; }
+html.pt-dark .join-token label.on { background: #3a2c05; }
