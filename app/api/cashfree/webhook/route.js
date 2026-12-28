@@ -5,6 +5,7 @@ import { confirmPayment } from "@/lib/payments";
 import { confirmTablePayment } from "@/lib/tablePay";
 import { getGateway, credsOf } from "@/lib/shopGateway";
 import { confirmPlanOrder } from "@/lib/planPay";
+import { confirmTopup } from "@/lib/wallet";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,8 @@ export async function POST(req) {
   if (!ok && orderId) {
     const db = supabaseAdmin();
     const { data: o } = await db.from("orders").select("shop_id").eq("id", orderId).maybeSingle();
-    const shopId = o?.shop_id || (await db.from("table_payments").select("shop_id").eq("id", orderId).maybeSingle()).data?.shop_id;
+    const shopId = o?.shop_id || (await db.from("table_payments").select("shop_id").eq("id", orderId).maybeSingle()).data?.shop_id
+      || (await db.from("wallet_topups").select("shop_id").eq("id", orderId).maybeSingle()).data?.shop_id;
     const row = shopId ? await getGateway(db, shopId) : null;
     if (row) { try { ok = verifyCashfreeSignature(raw, ts, sig, credsOf(row).secret); } catch {} }
   }
@@ -40,7 +42,13 @@ export async function POST(req) {
     if (!pay) {
       // Not a table bill either: maybe a shop paying its Paytoken plan ("Pay now").
       const { data: po } = await supabaseAdmin().from("plan_orders").select("id, shop_id, amount, months, status").eq("id", orderId).maybeSingle();
-      if (!po) return NextResponse.json({ ok: true });
+      if (!po) {
+        // A wallet top-up: credit the wallet once the money is confirmed with Cashfree.
+        const { data: wt } = await supabaseAdmin().from("wallet_topups").select("id, shop_id, wallet_id, amount, bonus, mode, status").eq("id", orderId).maybeSingle();
+        if (!wt) return NextResponse.json({ ok: true });
+        try { await confirmTopup(supabaseAdmin(), wt); } catch { return NextResponse.json({ error: "Could not confirm" }, { status: 500 }); }
+        return NextResponse.json({ ok: true });
+      }
       try { await confirmPlanOrder(supabaseAdmin(), po); } catch { return NextResponse.json({ error: "Could not confirm" }, { status: 500 }); }
       return NextResponse.json({ ok: true });
     }

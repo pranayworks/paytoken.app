@@ -1,5 +1,6 @@
 import { NextResponse, after } from "next/server";
 import { alertStaffLater } from "@/lib/orderAlert";
+import { findWallet, checkPin, isPin as isWalletPin } from "@/lib/wallet";
 import { hasFeature, canPickTime } from "@/lib/features";
 import { selectCompat, writeCompat, missingColumn } from "@/lib/dbCompat";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
@@ -34,7 +35,7 @@ export async function POST(req) {
 
   const db = supabaseAdmin();
   const { data: shop, error: shopError } = await selectCompat((c) => db.from("shops").select(c).eq("id", shopId).maybeSingle(),
-    "id, name, owner_id, payment_mode, accepting_orders, opens_at, closes_at, closed_days, suspended, cf_vendor_id, cf_vendor_status, split_percent, allow_cash, features, table_count, geo_guard, geo_lat, geo_lng, geo_radius_m, loyalty_every, loyalty_cap, night_price, upi_paused", ["allow_cash", "features", "table_count", "geo_guard", "geo_lat", "geo_lng", "geo_radius_m", "loyalty_every", "loyalty_cap", "night_price", "upi_paused"]);
+    "id, name, owner_id, payment_mode, accepting_orders, opens_at, closes_at, closed_days, suspended, cf_vendor_id, cf_vendor_status, split_percent, allow_cash, features, table_count, geo_guard, geo_lat, geo_lng, geo_radius_m, loyalty_every, loyalty_cap, night_price, upi_paused, wallet_on", ["allow_cash", "features", "table_count", "geo_guard", "geo_lat", "geo_lng", "geo_radius_m", "loyalty_every", "loyalty_cap", "night_price", "upi_paused", "wallet_on"]);
   if (shopError) return fail("Could not load the shop", 500, "failed");
   if (!shop) return fail("Shop not found", 404, "invalid");
   if (shop.suspended) return fail("This shop is not taking QR orders right now. Please order at the counter.", 400, "paused");
@@ -200,6 +201,31 @@ export async function POST(req) {
     if (tokErr) return fail("Could not create the order", 500, "failed");
     alertStaffLater(db, cashOrder.id, after);
     return NextResponse.json({ orderId: cashOrder.id, code: cashOrder.access_code, mode: "cash", amount, discount: reward.discount, items });
+  }
+
+  // Pay from the shop's prepaid wallet: phone + PIN, balance taken and token given together.
+  if (body?.pay === "wallet") {
+    if (shop.wallet_on !== true) return fail("This shop doesn't have a wallet.", 400, "noWallet");
+    const wp = String(body?.wallet?.phone || "").replace(/\D/g, "").slice(-10);
+    const pin = String(body?.wallet?.pin || "");
+    if (!isMobile(wp)) return fail("Please enter a valid 10-digit mobile number.", 400, "phone");
+    if (!isWalletPin(pin)) return fail("Enter your 4-digit wallet PIN.", 400, "pin");
+    const found = await findWallet(db, shopId, wp);
+    if (found.error) return fail("The wallet isn't working right now. Please pay another way.", 503, "walletDown");
+    if (!found.wallet) return fail("No wallet on this number at this shop. Top up first.", 404, "noWallet");
+    const bad = await checkPin(db, found.wallet, pin);
+    if (bad) return fail(bad.error, bad.status, bad.code);
+    if (found.wallet.balance < amount) return fail(`Your wallet has ₹${found.wallet.balance}. This order is ₹${amount}. Please top up or pay another way.`, 400, "lowBalance");
+    const { data: wOrder, error: wErr } = await writeCompat((row) => db.from("orders").insert(row).select("id, access_code").single(),
+      { shop_id: shopId, items, amount, payment_mode: "wallet", client_hash: client, ...extra, ...rewardCols }, ["table_no", "pickup_at", "push_sub", "discount", "loyalty_key", "notify_phone", "requests", "request_note", "parent_id"]);
+    if (wErr) return fail("Could not create the order", 500, "failed");
+    const { data: paid, error: payErr } = await db.rpc("wallet_pay", { p_wallet: found.wallet.id, p_order: wOrder.id });
+    if (payErr || !paid?.ok) {
+      await db.from("orders").update({ status: "cancelled" }).eq("id", wOrder.id).eq("status", "awaiting_payment");
+      return fail(paid?.code === "lowBalance" ? "Not enough balance in your wallet." : "Wallet payment failed. Please try again.", 400, paid?.code || "failed");
+    }
+    alertStaffLater(db, wOrder.id, after);
+    return NextResponse.json({ orderId: wOrder.id, code: wOrder.access_code, mode: "wallet", amount, items, balance: paid.balance, discount: reward.discount });
   }
 
   const mode = shop.payment_mode;

@@ -5,8 +5,9 @@ import KotBoard from "@/components/kot/KotBoard";
 import TableRequests from "@/components/kot/TableRequests";
 import OrderAlerts from "@/components/kot/OrderAlerts";
 import QuickSwitches from "@/components/kot/QuickSwitches";
+import { WalletCash } from "@/components/owner/WalletSettings";
 
 export default function KotPage({ params }) {
   const { shopId } = use(params);
-  return <ShopFrame shopId={shopId} page="kot">{(shop) => <><QuickSwitches shop={shop} /><OrderAlerts shop={shop} /><TableRequests shop={shop} /><KotBoard shop={shop} /></>}</ShopFrame>;
+  return <ShopFrame shopId={shopId} page="kot">{(shop) => <><QuickSwitches shop={shop} />{shop.wallet_on && ["owner", "manager"].includes(shop.role) && <details className="card wallet-kot"><summary>👛 Wallet: add cash</summary><WalletCash shop={shop} bonus={shop.wallet_bonus || 0} /></details>}<OrderAlerts shop={shop} /><TableRequests shop={shop} /><KotBoard shop={shop} /></>}</ShopFrame>;
 }

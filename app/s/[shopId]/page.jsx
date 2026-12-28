@@ -1,6 +1,7 @@
 "use client";
 import { igHandle } from "@/lib/site";
 import ReserveTable from "@/components/customer/ReserveTable";
+import WalletButton from "@/components/customer/WalletSheet";
 import HelpButton from "@/components/HelpButton";
 import { PoweredBy, ByPaytoken } from "@/components/brand/Logo";
 import { hasFeature } from "@/lib/features";
@@ -61,6 +62,12 @@ export default function CustomerMenu({ params }) {
   // "Today's special" links from the owner's WhatsApp message: ?via=wa&sp=<id>,<id> shows those items first.
   const [specialIds, setSpecialIds] = useState([]);
   useEffect(() => { setSpecialIds(parseSpecials(new URLSearchParams(window.location.search).get("sp"))); }, []);
+  // Back from a wallet top-up payment: /s/<shop>?wallet=<top-up id> opens the wallet and confirms it.
+  const [walletReturn, setWalletReturn] = useState("");
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("wallet") || "";
+    if (/^[0-9a-f-]{36}$/i.test(id)) setWalletReturn(id);
+  }, []);
 
   // Table QR codes open /s/<shop>?t=5. The number is remembered for 3 hours, so "Order more" keeps the table.
   useEffect(() => {
@@ -266,6 +273,7 @@ export default function CustomerMenu({ params }) {
       <div className="wrap" style={{ maxWidth: 760, paddingTop: 16 }}>
         {!table && <MyToken shopId={shopId} t={t} />}
         {!table && shop.can_book && <ReserveTable shop={shop} t={t} lang={lang} />}
+        {!table && shop.wallet_on && <WalletButton shop={shop} t={t} returnTopup={walletReturn} />}
         {remote && !browse && <p className="night-note" role="status">💬 {t.fromWa}</p>}
         {shop.night && !browse && <p className="night-note" role="status">🌙 {t.nightNote(shop.night.extra, shop.night.until, shop.night.some)}</p>}
         {hours && !hours.open && (

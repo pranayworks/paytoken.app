@@ -66,6 +66,11 @@ export async function POST(req, { params }) {
         return NextResponse.json({ error: `Cashfree couldn't refund ₹${amount} right now (${String(e.message || "").slice(0, 80)}). You can give ₹${amount} back in cash instead.`, code: "refundFailed", amount }, { status: 502 });
       }
     }
+  } else if (o.payment_mode === "wallet") {
+    // Paid from the shop's wallet: the money goes back into the same wallet, instantly.
+    const { data: wr, error: wrErr } = await db.rpc("wallet_refund", { p_order: o.id, p_amount: amount, p_by: me.user.id, p_by_name: me.user.email || "" });
+    if (wrErr || !wr?.ok) return fail(`Couldn't put ₹${amount} back in the wallet. You can give it back in cash instead.`, 502, "refundFailed");
+    how = "wallet";
   } else if (o.payment_mode === "test") how = "test";
   else if (o.payment_mode === "cash" || o.payment_mode === "table") how = o.cash_received_at ? "cash" : "unpaid";
   else how = "cash"; // any other way the customer paid: hand it back at the counter

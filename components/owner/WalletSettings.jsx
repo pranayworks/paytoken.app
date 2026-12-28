@@ -1,0 +1,120 @@
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import { supabaseBrowser } from "@/lib/supabaseBrowser";
+import { useTr } from "@/components/owner/OwnerShell";
+
+const rs = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
+const when = (iso) => new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+const KIND = { topup: "📲 Top-up (UPI)", cash_topup: "💵 Cash top-up", spend: "🧾 Paid for order", refund: "↩️ Refund to wallet" };
+
+async function api(shopId, method, body) {
+  const { data } = await supabaseBrowser().auth.getSession();
+  const r = await fetch(`/api/shops/${shopId}/wallet/admin`, { method, headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session?.access_token || ""}` }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || "Could not save. Please try again.");
+  return j;
+}
+
+// Cash at the counter → into the customer's wallet (owner or manager). A new wallet: the customer types their own PIN.
+export function WalletCash({ shop, onDone, bonus = 0 }) {
+  const tr = useTr();
+  const [f, setF] = useState({ phone: "", amount: "", pin: "", name: "" });
+  const [needPin, setNeedPin] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [err, setErr] = useState("");
+  const amt = Number(f.amount) || 0;
+  const extra = Math.floor((amt * bonus) / 100);
+  const add = async (e) => {
+    e.preventDefault();
+    if (!window.confirm(tr("Did you receive {amt} in cash from the customer?", { amt: rs(amt) }))) return;
+    setBusy(true); setErr(""); setMsg("");
+    try {
+      const j = await api(shop.id, "POST", { action: "cash", phone: f.phone, amount: amt, ...(needPin ? { pin: f.pin, name: f.name } : {}) });
+      setMsg(tr("Added. Wallet ••{l} balance is now {bal}.", { l: j.last4, bal: rs(j.balance) }));
+      setF({ phone: "", amount: "", pin: "", name: "" }); setNeedPin(false); onDone?.();
+    } catch (e2) {
+      if (/New wallet/.test(e2.message)) setNeedPin(true);
+      setErr(tr(e2.message));
+    }
+    setBusy(false);
+  };
+  return (
+    <form onSubmit={add} className="wallet-cash">
+      <strong>💵 {tr("Add cash to a wallet")}</strong>
+      <div className="wallet-cash-row">
+        <input type="tel" inputMode="numeric" maxLength={10} placeholder={tr("Customer mobile")} value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value.replace(/\D/g, "").slice(0, 10) })} aria-label={tr("Customer mobile")} />
+        <input type="number" inputMode="numeric" min={10} max={5000} placeholder="₹" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value.replace(/\D/g, "").slice(0, 4) })} aria-label={tr("Amount")} />
+      </div>
+      {needPin && (
+        <div className="wallet-cash-row">
+          <input type="password" inputMode="numeric" maxLength={4} placeholder={tr("Customer types a 4-digit PIN")} value={f.pin} onChange={(e) => setF({ ...f, pin: e.target.value.replace(/\D/g, "").slice(0, 4) })} aria-label={tr("Customer PIN")} />
+          <input type="text" maxLength={40} placeholder={tr("Name (optional)")} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} aria-label={tr("Name (optional)")} />
+        </div>
+      )}
+      {extra > 0 && <small>🎁 {tr("Customer gets {total} ({b} bonus)", { total: rs(amt + extra), b: rs(extra) })}</small>}
+      <button type="submit" className="btn-ok" disabled={busy || f.phone.length !== 10 || amt < 10}>{busy ? tr("Please wait…") : tr("Add {amt}", { amt: rs(amt) })}</button>
+      {msg && <p className="ok-note" role="status" style={{ margin: 0 }}>✅ {msg}</p>}
+      {err && <p className="err" role="alert" style={{ margin: 0 }}>{err}</p>}
+    </form>
+  );
+}
+
+// Settings → Prepaid wallet: on/off, bonus %, money held, cash top-up, every wallet and recent moves.
+export default function WalletSettings({ shop }) {
+  const tr = useTr();
+  const [d, setD] = useState(null);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(() => api(shop.id, "GET").then(setD).catch((e) => setErr(e.message)), [shop.id]);
+  useEffect(() => { load(); }, [load]);
+  const save = async (patch, ask) => {
+    if (ask && !window.confirm(ask)) return;
+    setBusy(true); setErr("");
+    try { await api(shop.id, "POST", { action: "settings", ...patch }); await load(); } catch (e) { setErr(tr(e.message)); }
+    setBusy(false);
+  };
+  if (!d) return <section className="card" id="wallet"><h3 style={{ margin: 0 }}>👛 {tr("Prepaid wallet")}</h3>{err ? <p className="err">{tr(err)}</p> : <p className="muted">{tr("Loading…")}</p>}</section>;
+  return (
+    <section className="card wallet-admin" id="wallet" aria-labelledby="wallet-h">
+      <div className="row" style={{ justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+        <h3 id="wallet-h" style={{ margin: 0 }}>👛 {tr("Prepaid wallet")}</h3>
+        {d.canEdit && (
+          <button type="button" className={d.on ? "btn-soft" : "btn-ok"} disabled={busy}
+            onClick={() => save({ on: !d.on }, d.on ? tr("Turn the wallet off? Customers keep their balance and can use it when you turn it back on.") : null)}>
+            {d.on ? tr("Turn off") : tr("Turn on")}
+          </button>
+        )}
+      </div>
+      <p className="muted" style={{ margin: 0, fontSize: 14 }}>{tr("Customers keep money with your shop and pay in one tap (mobile + 4-digit PIN). Money comes to your own account first, so you get it upfront. Balance works only at this shop and can't be taken out as cash.")}</p>
+      {d.on && !d.onlineTopup && <p className="pay-check" style={{ margin: 0 }}>⚠️ {tr("Online top-up is off:")} {tr(d.onlineWhy)} {tr("Cash top-up at the counter still works.")}</p>}
+      <div className="wallet-stats">
+        <div><b>{d.totals.wallets}</b><span>{tr("Customers with a wallet")}</span></div>
+        <div><b>{rs(d.totals.balance)}</b><span>{tr("Money held for customers")}</span></div>
+      </div>
+      {d.canEdit && (
+        <label className="row" style={{ gap: 8, alignItems: "center", fontWeight: 600 }}>
+          🎁 {tr("Bonus on top-up")}
+          <select value={d.bonus} disabled={busy} onChange={(e) => save({ bonus: Number(e.target.value) })} aria-label={tr("Bonus on top-up")}>
+            {[0, 2, 3, 5, 7, 10].map((n) => <option key={n} value={n}>{n === 0 ? tr("No bonus") : `${n}%`}</option>)}
+          </select>
+          <small className="muted">{tr("e.g. 5%: customer pays ₹500, gets ₹525")}</small>
+        </label>
+      )}
+      {d.on && <WalletCash shop={shop} bonus={d.bonus} onDone={load} />}
+      {err && <p className="err" role="alert">{err}</p>}
+      {d.wallets.length > 0 && (
+        <details>
+          <summary>{tr("All wallets")} ({d.wallets.length})</summary>
+          <ul className="wallet-list">{d.wallets.map((w) => <li key={w.key}><span>📱 ••{w.last4}{w.name ? ` · ${w.name}` : ""}</span><b>{rs(w.balance)}</b></li>)}</ul>
+        </details>
+      )}
+      {d.moves.length > 0 && (
+        <details>
+          <summary>{tr("Recent wallet activity")}</summary>
+          <ul className="wallet-list">{d.moves.map((m, i) => <li key={i}><span>{tr(KIND[m.kind] || m.kind)} · ••{m.last4} · {when(m.created_at)}{m.by_name ? ` · ${m.by_name}` : ""}</span><b className={m.amount < 0 ? "neg" : ""}>{m.amount > 0 ? "+" : "−"}{rs(Math.abs(m.amount))}</b></li>)}</ul>
+        </details>
+      )}
+    </section>
+  );
+}

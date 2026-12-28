@@ -12,6 +12,7 @@ import BillSettings from "@/components/owner/BillSettings";
 import PrinterPanel from "@/components/owner/PrinterPanel";
 import DataExport from "@/components/owner/DataExport";
 import OnlinePayments from "@/components/owner/OnlinePayments";
+import WalletSettings from "@/components/owner/WalletSettings";
 import { hasFeature } from "@/lib/features";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import { useTr } from "@/components/owner/OwnerShell";
@@ -43,6 +44,7 @@ function Settings({ shop, reload }) {
       {["owner", "manager"].includes(shop.role || "owner") && <ShopPhoto shop={shop} onChange={reload} />}
       <ShopHours shop={shop} onChange={reload} />
       {shop.role === "owner" && <ShopInstagram shop={shop} onChange={reload} />}
+      {shop.role === "owner" && <WalletSettings shop={shop} />}
       {shop.role === "owner" && <LoyaltySettings shop={shop} onChange={reload} />}
       {shop.role === "owner" && <NightPrices shop={shop} onChange={reload} />}
       {shop.role === "owner" && hasFeature(shop, "wa_order") && <WhatsAppOrders shop={shop} onChange={reload} />}

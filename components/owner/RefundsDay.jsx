@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import { rupees } from "@/lib/format";
 
-const HOW = { online: "📲 back to UPI", cash: "💵 cash back", unpaid: "➖ taken off bill", test: "test" };
+const HOW = { wallet: "👛 back to wallet", online: "📲 back to UPI", cash: "💵 cash back", unpaid: "➖ taken off bill", test: "test" };
 const STATUS = { SUCCESS: "✓ reached", PENDING: "on the way", CANCELLED: "⚠️ failed", ONHOLD: "⚠️ on hold" };
 
 // The day's refunds (items that ran out after paying): total, what ran out most, and each refund with who did it.

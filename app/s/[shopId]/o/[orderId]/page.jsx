@@ -198,7 +198,7 @@ function TokenView({ orderId }) {
       {o.refund && (
         <div className="refund-box" role="status">
           <b>{o.refund.byCustomer ? `✓ ${t.youCancelled}` : `😔 ${t.ranOut(o.refund.items.map((x) => `${x.qty} × ${tr(x.name)}`).join(", "))}`}</b>
-          <span>{o.refund.how.includes("online") ? t.refundOnline(rupees(o.refund.amount)) : o.refund.how.includes("cash") ? t.refundCash(rupees(o.refund.amount)) : o.refund.how.includes("unpaid") ? (o.refund.byCustomer ? t.nothingToPay : t.refundLess(rupees(o.refund.amount))) : o.refund.how.includes("test") ? t.testRefund : t.refundOnline(rupees(o.refund.amount))}</span>
+          <span>{o.refund.how.includes("wallet") ? t.refundWallet(rupees(o.refund.amount)) : o.refund.how.includes("online") ? t.refundOnline(rupees(o.refund.amount)) : o.refund.how.includes("cash") ? t.refundCash(rupees(o.refund.amount)) : o.refund.how.includes("unpaid") ? (o.refund.byCustomer ? t.nothingToPay : t.refundLess(rupees(o.refund.amount))) : o.refund.how.includes("test") ? t.testRefund : t.refundOnline(rupees(o.refund.amount))}</span>
         </div>
       )}
 

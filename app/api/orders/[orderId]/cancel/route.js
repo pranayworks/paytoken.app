@@ -24,10 +24,15 @@ export async function POST(req, { params }) {
   if (!o.paid_at || Date.now() - new Date(o.paid_at).getTime() > WINDOW_MS) return fail("The 1 minute to cancel is over. Please talk to the counter.", 409, "tooLate");
   if (o.table_no || o.session_id) return fail("Please tell the staff to cancel a table order.", 409, "tooLate");
   const online = o.payment_mode === "cashfree";
-  const ok = online || o.payment_mode === "test" || (o.payment_mode === "cash" && !o.cash_received_at);
+  const ok = online || o.payment_mode === "test" || o.payment_mode === "wallet" || (o.payment_mode === "cash" && !o.cash_received_at);
   if (!ok || (o.discount > 0 && o.amount === 0)) return fail("Please talk to the counter to cancel this order.", 409, "tooLate");
 
-  let how = o.payment_mode === "test" ? "test" : online ? "online" : "unpaid", id = "", ref = "", status = "";
+  let how = o.payment_mode === "test" ? "test" : o.payment_mode === "wallet" ? "wallet" : online ? "online" : "unpaid", id = "", ref = "", status = "";
+  // Paid from the wallet: the money goes straight back into the wallet.
+  if (how === "wallet" && o.amount > 0) {
+    const { data: wr, error: wrErr } = await db.rpc("wallet_refund", { p_order: o.id, p_amount: o.amount, p_by: null, p_by_name: "customer cancelled" });
+    if (wrErr || !wr?.ok) return fail("We couldn't cancel right now. Please show this screen at the counter.", 502, "refundFailed");
+  }
   if (online && o.amount > 0) {
     try {
       id = `PT${o.id.replace(/-/g, "").slice(0, 16)}C`;
