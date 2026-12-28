@@ -2,6 +2,25 @@
 
 Done: 001 khata ("రేపు ఇస్తా అన్నా…") — made by hand, 002 rush hour.
 
+## New features (Dec 2026) — do these first
+
+Each needs a real screenshot in `assets/screens/` (file name in brackets). If the screenshot is not there yet, skip that topic and take the next one; don't fake the screen.
+
+031. Order on WhatsApp — customer sends "Hi", gets a tap menu (Order now, Today's special, Timings, Location) and orders + pays from WhatsApp. [wa-menu.png, wa-order.png]
+032. "Your order is ready" alert — customer's phone rings/gets a WhatsApp when the token is ready; no shouting numbers. [ready-alert.png]
+033. Stock tracking — stock book (added / sold / left), low-stock alert, menu hides items that run out. [stock-phone.png]
+034. Night prices — set +₹ or +% after a time; menu and payment use it automatically. [night-price.png]
+035. Now Serving TV — big screen at the counter shows which token is ready. [now-serving-tv.png]
+036. Quick-pay QR per item — tea card on the counter: scan → pay → token in 2 taps. [quick-pay-card.png]
+037. Staff attendance — staff scan a QR to mark entry/exit; owner sees who came. [attendance-phone.png]
+038. Item finished after payment? — one-tap refund back to UPI, customer sees why. [refund-phone.png]
+039. Today's special — customers see it in the WhatsApp tap menu and in a specials box on the menu. [special-phone.png]
+040. Revenue dashboard + staff performance — see your money trend and how each staff member is doing. [revenue-dashboard.png]
+041. Short WhatsApp menu link — one short link for your shop menu, share it anywhere. [short-link.png]
+042. Cash-short alert — owner gets an alert when counter cash doesn't match. [cash-alert.png]
+
+## Original list
+
 003. Cash order lock — cash orders wait on the screen until staff tap "Cash received"; no cash slips away.
 004. Customer view — no queue, order from the table/bench on your phone.
 005. 3 languages — menu in Telugu, English, Hindi; workers from anywhere can order.
