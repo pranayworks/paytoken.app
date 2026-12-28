@@ -1239,7 +1239,14 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .wallet-stats-4 { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
 .wallet-rep { width: 100%; border-collapse: collapse; } .wallet-rep td { padding: 6px 4px; border-bottom: 1px solid var(--line, #eee); } .wallet-rep td:last-child { text-align: right; white-space: nowrap; }
 .wallet-rep tr.total td { border-top: 2px solid currentColor; font-size: 16px; }
-@media (prefers-color-scheme: dark) { .wallet-req { background: #3b1010; } }
+.wallet-req, .wallet-req p, .wallet-req strong, .wallet-req small, .wallet-req summary { color: #3b0d0d; }
+.wallet-req .wallet-req-row { border-color: #f3c3c3; }
 .wallet-pay-ways { display: grid; gap: 8px; }
 .wallet-counter { display: grid; gap: 6px; padding: 14px; border-radius: 14px; border: 2px dashed #f5c84c; background: #fff7e0; color: #5a3a00; }
 @media (prefers-color-scheme: dark) { .wallet-counter { background: #3a2c05; color: #ffe6a6; border-color: #a87a00; } }
+/* Owner app is always light: wallet boxes use the owner colours, never the customer dark-mode ones. */
+.ad-root .wallet-stats div { background: var(--ad-soft); color: var(--ad-ink); }
+.ad-root .wallet-cash { border-color: var(--ad-line); }
+.ad-root .wallet-list li { border-color: var(--ad-line); }
+.ad-root .wallet-cash input, .ad-root .wallet-admin select { background: var(--ad-card); color: var(--ad-ink); border-color: var(--ad-line); }
+.ad-root .wallet-rep td { border-color: var(--ad-line); }
