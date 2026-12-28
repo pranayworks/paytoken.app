@@ -84,6 +84,7 @@ export async function GET() {
     ["055 Add to my token", "orders", "parent_id"],
     ["056 Cash only switch", "shops", "upi_paused"],
     ["058 Prepaid wallet", "shops", "wallet_on"],
+    ["059 Wallet money back", "wallet_refunds", "bonus_void"],
   ];
   const missing = [];
   await Promise.all(UPDATES.map(async ([name, tbl, col]) => {

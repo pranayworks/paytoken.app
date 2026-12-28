@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isUuid } from "@/lib/format";
 import { clientHash } from "@/lib/secure";
-import { isMobile, isPin, findWallet, checkPin, createWallet, startTopup, confirmTopup, bonusFor, makePass, readPass, walletHistory, TOPUP_MIN, TOPUP_MAX } from "@/lib/wallet";
+import { isMobile, isPin, findWallet, checkPin, createWallet, startTopup, confirmTopup, bonusFor, makePass, readPass, walletHistory, refundPlan, openRefund, lastRefund, TOPUP_MIN, TOPUP_MAX } from "@/lib/wallet";
+import { staffPush } from "@/lib/orderAlert";
 
 export const dynamic = "force-dynamic";
 const fail = (error, status = 400, code = "") => NextResponse.json({ error, ...(code ? { code } : {}) }, { status });
@@ -42,6 +43,7 @@ export async function POST(req, { params }) {
   const view = async (w, withPass = false) => ({
     exists: true, balance: w.balance, name: w.name || "", last4: w.last4, bonus: shop.wallet_bonus,
     history: await walletHistory(db, w.id),
+    refund: await lastRefund(db, w.id).catch(() => null), // the latest money-back request (open, done or refused)
     ...(withPass ? { pass: await makePass(db, w.id) } : {}),
   });
 
@@ -64,12 +66,32 @@ export async function POST(req, { params }) {
   }
 
   // Wallet already open on this phone (pass from the PIN step).
-  if (b.action === "view" || b.action === "topup") {
+  if (["view", "topup", "refundinfo", "refundask", "refundcancel"].includes(b.action)) {
     const id = await readPass(db, b.pass);
     if (!id) return fail("Please enter your PIN again.", 401, "passExpired");
     const { data: w } = await db.from("wallets").select("id, shop_id, balance, name, last4").eq("id", id).eq("shop_id", shopId).maybeSingle();
     if (!w) return fail("Please enter your PIN again.", 401, "passExpired");
     if (b.action === "view") return NextResponse.json(await view(w));
+    // Money back: what they'd get, ask for it, or cancel the request.
+    if (b.action === "refundinfo") {
+      const plan = await refundPlan(db, w);
+      if (plan.error) return fail("Money back isn't ready at this shop yet.", 503, "notReady");
+      return NextResponse.json({ refundable: plan.refundable, upi: plan.upi, cash: plan.cash, bonusLeft: plan.bonusLeft, balance: plan.balance, open: await openRefund(db, w.id) });
+    }
+    if (b.action === "refundask") {
+      const plan = await refundPlan(db, w);
+      if (plan.error) return fail("Money back isn't ready at this shop yet.", 503, "notReady");
+      if (plan.refundable <= 0) return fail("There's no money to give back (only bonus or spent money is left).", 400, "nothing");
+      const { data: req, error } = await db.from("wallet_refunds").insert({ shop_id: shopId, wallet_id: w.id, amount: plan.refundable, upi_amount: plan.upi, cash_amount: plan.cash, bonus_void: plan.bonusLeft }).select("id").single();
+      if (error) return fail(/one_open|duplicate/i.test(error.message || "") ? "You already asked. The shop will reply soon." : "Could not send the request.", 409, "already");
+      await staffPush(db, shopId, { title: `👛 Wallet money back: ₹${plan.refundable}`, body: `Customer ••${w.last4}${w.name ? ` (${w.name})` : ""} asked for their wallet money back. Open Settings → Prepaid wallet.`, url: `/dashboard/${shopId}/settings#wallet`, tag: `wr-${req.id}` }).catch(() => {});
+      return NextResponse.json({ ok: true, ...(await view(w)) });
+    }
+    if (b.action === "refundcancel") {
+      await db.from("wallet_refunds").update({ status: "cancelled", decided_at: new Date().toISOString() }).eq("wallet_id", w.id).eq("status", "requested");
+      return NextResponse.json({ ok: true, ...(await view(w)) });
+    }
+    if (await openRefund(db, w.id)) return fail("You asked for your money back. Cancel that request to add money.", 409, "refundOpen");
     const amount = Number(b.amount);
     if (!Number.isInteger(amount) || amount < TOPUP_MIN || amount > TOPUP_MAX) return fail(`Top up ₹${TOPUP_MIN} to ₹${TOPUP_MAX.toLocaleString("en-IN")}.`, 400, "amount");
     const phone = String(b.phone || "").replace(/\D/g, "").slice(-10);
@@ -87,7 +109,7 @@ export async function POST(req, { params }) {
   const w = found.wallet;
 
   if (b.action === "lookup") {
-    return NextResponse.json({ exists: !!w, locked: !!(w?.locked_until && new Date(w.locked_until) > new Date()), bonus: shop.wallet_bonus });
+    return NextResponse.json({ exists: !!w, since: w?.created_at || null, locked: !!(w?.locked_until && new Date(w.locked_until) > new Date()), bonus: shop.wallet_bonus });
   }
 
   if (b.action === "create") {

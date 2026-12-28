@@ -1231,3 +1231,12 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .wallet-history li { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-bottom: 1px dashed var(--line); padding: 4px 0; }
 .wallet-history li span { display: grid; font-size: 14px; } .wallet-history li small { opacity: .7; font-size: 12px; }
 .wallet-history b.pos { color: var(--ok); } .wallet-history b.neg { color: #b91c1c; }
+.wallet-back { padding: 12px; border-radius: 12px; background: var(--soft); display: grid; gap: 4px; } .wallet-back p { margin: 0; } .wallet-back b { font-size: 22px; }
+.wallet-req { border: 2px solid #dc2626 !important; background: #fef2f2; }
+.wallet-req-row { display: grid; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--line, #eee); }
+.wallet-ov { display: grid; gap: 10px; }
+.wallet-ov-alert { display: block; padding: 10px 12px; border-radius: 12px; background: #dc2626; color: #fff; font-weight: 700; text-decoration: none; }
+.wallet-stats-4 { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.wallet-rep { width: 100%; border-collapse: collapse; } .wallet-rep td { padding: 6px 4px; border-bottom: 1px solid var(--line, #eee); } .wallet-rep td:last-child { text-align: right; white-space: nowrap; }
+.wallet-rep tr.total td { border-top: 2px solid currentColor; font-size: 16px; }
+@media (prefers-color-scheme: dark) { .wallet-req { background: #3b1010; } }

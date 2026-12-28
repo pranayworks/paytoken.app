@@ -5,11 +5,11 @@ import { useTr } from "@/components/owner/OwnerShell";
 
 const rs = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
 const when = (iso) => new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
-const KIND = { topup: "📲 Top-up (UPI)", cash_topup: "💵 Cash top-up", spend: "🧾 Paid for order", refund: "↩️ Refund to wallet" };
+const KIND = { topup: "📲 Top-up (UPI)", cash_topup: "💵 Cash top-up", spend: "🧾 Paid for order", refund: "↩️ Refund to wallet", payout: "💸 Money given back", bonus_void: "🎁 Bonus removed" };
 
-async function api(shopId, method, body) {
+export async function api(shopId, method, body, query = "") {
   const { data } = await supabaseBrowser().auth.getSession();
-  const r = await fetch(`/api/shops/${shopId}/wallet/admin`, { method, headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session?.access_token || ""}` }, ...(body ? { body: JSON.stringify(body) } : {}) });
+  const r = await fetch(`/api/shops/${shopId}/wallet/admin${query}`, { method, headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session?.access_token || ""}` }, ...(body ? { body: JSON.stringify(body) } : {}) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || "Could not save. Please try again.");
   return j;
@@ -57,6 +57,61 @@ export function WalletCash({ shop, onDone, bonus = 0 }) {
       {msg && <p className="ok-note" role="status" style={{ margin: 0 }}>✅ {msg}</p>}
       {err && <p className="err" role="alert" style={{ margin: 0 }}>{err}</p>}
     </form>
+  );
+}
+
+// Customers asking for their wallet money back: approve (UPI back to their UPI + cash now) or refuse.
+export function WalletRefunds({ shop, refunds, onDone }) {
+  const tr = useTr();
+  const [busy, setBusy] = useState("");
+  const [msg, setMsg] = useState("");
+  const [err, setErr] = useState("");
+  const open = (refunds || []).filter((r) => r.status === "requested");
+  const recent = (refunds || []).filter((r) => r.status !== "requested").slice(0, 8);
+  if (!open.length && !recent.length) return null;
+  const approve = async (r, cashInstead = false) => {
+    const ask = r.cash > 0 || cashInstead
+      ? tr("Give back {amt}? {upi} goes to their UPI and you hand {cash} in cash NOW. Is the customer here?", { amt: rs(r.amount), upi: rs(cashInstead ? 0 : r.upi), cash: rs(cashInstead ? r.amount : r.cash) })
+      : tr("Give back {amt} to the customer's UPI?", { amt: rs(r.amount) });
+    if (!window.confirm(ask)) return;
+    setBusy(r.id); setErr(""); setMsg("");
+    try {
+      const j = await api(shop.id, "POST", { action: "refund", id: r.id, decision: "approve", cashInstead });
+      setMsg(j.cash > 0 ? tr("Done. {upi} sent to UPI. Hand {cash} cash to the customer now.", { upi: rs(j.upi), cash: rs(j.cash) }) : tr("Done. {upi} sent to the customer's UPI (3–5 working days).", { upi: rs(j.upi) }));
+      onDone?.();
+    } catch (e) { setErr(tr(e.message)); }
+    setBusy("");
+  };
+  const refuse = async (r) => {
+    const reason = window.prompt(tr("Why are you refusing? The customer will see this."), "");
+    if (reason === null) return;
+    setBusy(r.id); setErr(""); setMsg("");
+    try { await api(shop.id, "POST", { action: "refund", id: r.id, decision: "reject", reason }); onDone?.(); } catch (e) { setErr(tr(e.message)); }
+    setBusy("");
+  };
+  return (
+    <div className={`wallet-cash${open.length ? " wallet-req" : ""}`}>
+      <strong>💸 {tr("Money-back requests")}{open.length ? ` (${open.length})` : ""}</strong>
+      {open.map((r) => (
+        <div key={r.id} className="wallet-req-row">
+          <p style={{ margin: 0 }}>📱 ••{r.last4}{r.name ? ` · ${r.name}` : ""} · <b>{rs(r.amount)}</b> · {when(r.created_at)}</p>
+          <small>{r.upi > 0 ? `📲 ${tr("UPI")} ${rs(r.upi)}` : ""}{r.upi > 0 && r.cash > 0 ? " · " : ""}{r.cash > 0 ? `💵 ${tr("Cash")} ${rs(r.cash)}` : ""}{r.bonusLeft > 0 ? ` · 🎁 ${tr("bonus not refunded")} ${rs(r.bonusLeft)}` : ""}</small>
+          <div className="row" style={{ gap: 8 }}>
+            <button type="button" className="btn-ok" disabled={!!busy || r.amount <= 0} onClick={() => approve(r)}>{busy === r.id ? tr("Please wait…") : tr("Approve & give back")}</button>
+            {r.upi > 0 && <button type="button" className="btn-soft" disabled={!!busy} onClick={() => approve(r, true)}>{tr("Give all in cash")}</button>}
+            <button type="button" className="btn-soft" disabled={!!busy} onClick={() => refuse(r)}>{tr("Refuse")}</button>
+          </div>
+        </div>
+      ))}
+      {recent.length > 0 && (
+        <details>
+          <summary>{tr("Past requests")}</summary>
+          <ul className="wallet-list">{recent.map((r) => <li key={r.id}><span>••{r.last4} · {when(r.created_at)} · {r.status === "done" ? tr("Given back") : r.status === "rejected" ? `${tr("Refused")}${r.reason ? `: ${r.reason}` : ""}` : tr("Cancelled by customer")}</span><b>{r.status === "done" ? rs(r.amount) : "—"}</b></li>)}</ul>
+        </details>
+      )}
+      {msg && <p className="ok-note" role="status" style={{ margin: 0 }}>✅ {msg}</p>}
+      {err && <p className="err" role="alert" style={{ margin: 0 }}>{err}</p>}
+    </div>
   );
 }
 
@@ -146,6 +201,7 @@ export default function WalletSettings({ shop }) {
           <small className="muted">{tr("e.g. 5%: customer pays ₹500, gets ₹525")}</small>
         </label>
       )}
+      <WalletRefunds shop={shop} refunds={d.refunds} onDone={load} />
       {d.on && <WalletCash shop={shop} bonus={d.bonus} onDone={load} />}
       {d.totals.wallets > 0 && <WalletFind shop={shop} />}
       {err && <p className="err" role="alert">{err}</p>}
@@ -162,5 +218,21 @@ export default function WalletSettings({ shop }) {
         </details>
       )}
     </section>
+  );
+}
+
+// Live orders (owner/manager): wallet tools in one place, with money-back requests on top.
+export function WalletCounter({ shop }) {
+  const [d, setD] = useState(null);
+  const load = useCallback(() => api(shop.id, "GET").then(setD).catch(() => {}), [shop.id]);
+  useEffect(() => { load(); }, [load]);
+  return (
+    <>
+      {d && <WalletRefunds shop={shop} refunds={d.refunds} onDone={load} />}
+      <div style={{ height: 10 }} />
+      <WalletCash shop={shop} bonus={shop.wallet_bonus || 0} onDone={load} />
+      <div style={{ height: 10 }} />
+      <WalletFind shop={shop} />
+    </>
   );
 }

@@ -222,7 +222,7 @@ export async function POST(req) {
     const { data: paid, error: payErr } = await db.rpc("wallet_pay", { p_wallet: found.wallet.id, p_order: wOrder.id });
     if (payErr || !paid?.ok) {
       await db.from("orders").update({ status: "cancelled" }).eq("id", wOrder.id).eq("status", "awaiting_payment");
-      return fail(paid?.code === "lowBalance" ? "Not enough balance in your wallet." : "Wallet payment failed. Please try again.", 400, paid?.code || "failed");
+      return fail(paid?.code === "lowBalance" ? "Not enough balance in your wallet." : paid?.code === "refundOpen" ? "You asked for your wallet money back, so it can't be spent now. Cancel that request in 👛 Wallet, or pay another way." : "Wallet payment failed. Please try again.", 400, paid?.code || "failed");
     }
     alertStaffLater(db, wOrder.id, after);
     return NextResponse.json({ orderId: wOrder.id, code: wOrder.access_code, mode: "wallet", amount, items, balance: paid.balance, discount: reward.discount });

@@ -11,12 +11,13 @@ const passKey = (shopId) => `pt_wallet_${shopId}`;
 const when = (iso) => new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
 // A PIN box that doesn't make the browser offer "Save password?" (it isn't a password field), yet hides the digits.
-export function PinInput({ value, onChange, label, autoFocus, disabled }) {
+export function PinInput({ value, onChange, label, autoFocus, disabled, onFull, id }) {
   const [nm] = useState(() => `pin-${Math.random().toString(36).slice(2, 7)}`);
   return (
     <input className="pin-input" type="text" inputMode="numeric" autoComplete="off" autoCorrect="off" spellCheck={false}
       name={nm} maxLength={4} value={value} disabled={disabled} autoFocus={autoFocus}
-      aria-label={label} placeholder="• • • •" onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, 4))} />
+      id={id} aria-label={label} placeholder="• • • •"
+      onChange={(e) => { const v = e.target.value.replace(/\D/g, "").slice(0, 4); onChange(v); if (v.length === 4 && onFull) onFull(v); }} />
   );
 }
 
@@ -39,6 +40,8 @@ export default function WalletButton({ shop, t, returnTopup = "" }) {
   const [err, setErr] = useState("");
   const [forgot, setForgot] = useState(false);
   const [done, setDone] = useState(null);
+  const [plan, setPlan] = useState(null);
+  const [since, setSince] = useState(null); // when the wallet on this number was made // money back: { refundable, upi, cash, bonusLeft }
 
   const call = useCallback(async (body) => {
     const r = await fetch(`/api/shops/${shop.id}/wallet`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -85,11 +88,13 @@ export default function WalletButton({ shop, t, returnTopup = "" }) {
     const j = await call({ action: "lookup", phone });
     try { localStorage.setItem("nk_phone", phone); } catch {}
     setPin(""); setPin2("");
+    setSince(j.since || null);
     setStep(j.exists ? "pin" : "create");
     if (j.locked) setErr(w.locked);
   }); };
-  const openWallet = (e) => { e?.preventDefault(); if (!/^\d{4}$/.test(pin)) return setErr(w.pinBad); run(async () => {
-    const j = await call({ action: "open", phone, pin });
+  const openWallet = (e, typed) => { e?.preventDefault?.(); const p = typed || pin; if (!/^\d{4}$/.test(p)) return setErr(w.pinBad); if (busy) return; run(async () => {
+    let j;
+    try { j = await call({ action: "open", phone, pin: p }); } catch (e2) { setPin(""); throw e2; }
     setWallet(j); setPass(j.pass); savePass(j.pass, phone); setPin(""); setStep("home");
   }); };
   const create = (e) => { e?.preventDefault(); if (!/^\d{4}$/.test(pin)) return setErr(w.pinBad); if (pin !== pin2) return setErr(w.pinMismatch); run(async () => {
@@ -107,7 +112,13 @@ export default function WalletButton({ shop, t, returnTopup = "" }) {
     await openCashfreeCheckout({ paymentSessionId: j.paymentSessionId, env: j.cashfreeEnv }); // comes back to the menu with ?wallet=…
   });
 
+  const askBack = () => run(async () => { setPlan(await call({ action: "refundinfo", pass })); setStep("refund"); });
+  const sendBack = () => run(async () => { const j = await call({ action: "refundask", pass }); setWallet(j); setStep("home"); });
+  const cancelBack = () => run(async () => { const j = await call({ action: "refundcancel", pass }); setWallet(j); });
+
   const bonus = bonusOf(amount, shop.wallet_bonus);
+  const rq = wallet?.refund;
+  const reqOpen = rq?.status === "requested";
   const close = () => { setOpen(false); setDone(null); if (step === "done") setStep(pass ? "home" : "phone"); };
   return (
     <>
@@ -139,7 +150,8 @@ export default function WalletButton({ shop, t, returnTopup = "" }) {
           {step === "pin" && (
             <form onSubmit={openWallet} className="wallet-form">
               <p className="wallet-who">📱 {phone.slice(0, 2)}••••••{phone.slice(-2)} <button type="button" className="link-btn" onClick={() => { setStep("phone"); setErr(""); }}>{w.change}</button></p>
-              <label>{w.enterPin}<PinInput value={pin} onChange={setPin} label={w.enterPin} autoFocus disabled={busy} /></label>
+              <p className="wallet-help" style={{ margin: 0 }}>🔐 {w.hasWallet(since ? new Date(since).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short" }) : "")}</p>
+              <label>{w.enterPin}<PinInput value={pin} onChange={setPin} label={w.enterPin} autoFocus onFull={(v) => openWallet(null, v)} /></label>
               {err && <p className="err" role="alert">{err}</p>}
               <button type="submit" className="btn-ok" disabled={busy || pin.length !== 4}>{busy ? t.processing : w.open}</button>
               <button type="button" className="link-btn" onClick={() => setForgot((v) => !v)}>{w.forgot}</button>
@@ -151,13 +163,33 @@ export default function WalletButton({ shop, t, returnTopup = "" }) {
             <form onSubmit={create} className="wallet-form">
               <p className="wallet-who">📱 {phone.slice(0, 2)}••••••{phone.slice(-2)} <button type="button" className="link-btn" onClick={() => { setStep("phone"); setErr(""); }}>{w.change}</button></p>
               <p style={{ margin: 0 }}><strong>{w.createTitle}</strong><br /><span className="muted" style={{ fontSize: 14 }}>{w.createHelp}</span></p>
-              <label>{w.newPin}<PinInput value={pin} onChange={setPin} label={w.newPin} autoFocus disabled={busy} /></label>
-              <label>{w.confirmPin}<PinInput value={pin2} onChange={setPin2} label={w.confirmPin} disabled={busy} /></label>
+              <label>{w.newPin}<PinInput value={pin} onChange={setPin} label={w.newPin} autoFocus onFull={() => setTimeout(() => document.getElementById("pt-pin2")?.focus(), 0)} /></label>
+              <label>{w.confirmPin}<PinInput id="pt-pin2" value={pin2} onChange={setPin2} label={w.confirmPin} /></label>
               <label>{w.name}<input type="text" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} placeholder={w.nameHint} /></label>
               {err && <p className="err" role="alert">{err}</p>}
               <button type="submit" className="btn-ok" disabled={busy || pin.length !== 4 || pin2.length !== 4}>{busy ? t.processing : w.create}</button>
               <small className="muted">{w.rules}</small>
             </form>
+          )}
+
+          {step === "refund" && plan && (
+            <div className="wallet-form">
+              <p style={{ margin: 0, fontWeight: 700, fontSize: 18 }}>💸 {w.backTitle}</p>
+              {plan.refundable > 0 ? (
+                <>
+                  <div className="wallet-back">
+                    <p>{w.backGet}: <b>{rs(plan.refundable)}</b></p>
+                    {plan.upi > 0 && <p>📲 {w.backUpi(rs(plan.upi))}</p>}
+                    {plan.cash > 0 && <p>💵 {w.backCash(rs(plan.cash))}</p>}
+                    {plan.bonusLeft > 0 && <p className="muted">🎁 {w.backBonus(rs(plan.bonusLeft))}</p>}
+                  </div>
+                  <p className="muted" style={{ margin: 0, fontSize: 14 }}>{w.backAfter}</p>
+                  {err && <p className="err" role="alert">{err}</p>}
+                  <button type="button" className="btn-red" disabled={busy} onClick={sendBack}>{busy ? t.processing : w.backSend(rs(plan.refundable))}</button>
+                </>
+              ) : <p className="wallet-help">{w.backNothing}</p>}
+              <button type="button" className="link-btn" onClick={() => { setStep("home"); setErr(""); }}>{w.back}</button>
+            </div>
           )}
 
           {step === "home" && wallet && (
@@ -167,6 +199,16 @@ export default function WalletButton({ shop, t, returnTopup = "" }) {
                 <b>{rs(wallet.balance)}</b>
                 <small>{w.balance}</small>
               </div>
+              {reqOpen && (
+                <div className="wallet-help" role="status">⏳ {w.backPending(rs(rq.amount))} <button type="button" className="link-btn" disabled={busy} onClick={cancelBack}>{w.backCancel}</button></div>
+              )}
+              {rq?.status === "done" && Date.now() - new Date(rq.decided_at || rq.created_at).getTime() < 7 * 86400000 && (
+                <p className="wallet-help" role="status">✅ {w.backDone(rs(rq.upi_amount), rs(rq.cash_amount))}</p>
+              )}
+              {rq?.status === "rejected" && Date.now() - new Date(rq.decided_at || rq.created_at).getTime() < 7 * 86400000 && (
+                <p className="wallet-help" role="status">❌ {w.backRefused}{rq.reason ? `: ${rq.reason}` : ""}</p>
+              )}
+              {!reqOpen && <>
               <p style={{ margin: "4px 0 0", fontWeight: 700 }}>{w.topupTitle}</p>
               <div className="wallet-chips" role="group" aria-label={w.topupTitle}>
                 {CHIPS.map((c) => <button key={c} type="button" aria-pressed={amount === c} onClick={() => setAmount(c)}>{rs(c)}</button>)}
@@ -177,6 +219,7 @@ export default function WalletButton({ shop, t, returnTopup = "" }) {
               {err && <p className="err" role="alert">{err}</p>}
               <button type="button" className="btn-ok" style={{ minHeight: 50, fontSize: 17 }} disabled={busy || amount < 50} onClick={topup}>{busy ? t.processing : w.payBtn(rs(amount))}</button>
               <p className="muted" style={{ fontSize: 13, margin: 0 }}>{w.howToPay}</p>
+              </>}
               <div className="wallet-history">
                 <p style={{ margin: 0, fontWeight: 700 }}>{w.history}</p>
                 {wallet.history?.length ? (
@@ -185,6 +228,7 @@ export default function WalletButton({ shop, t, returnTopup = "" }) {
                   ))}</ul>
                 ) : <p className="muted" style={{ margin: "6px 0 0", fontSize: 14 }}>{w.noHistory}</p>}
               </div>
+              {!reqOpen && wallet.balance > 0 && <button type="button" className="link-btn" disabled={busy} onClick={askBack}>💸 {w.backBtn}</button>}
               <button type="button" className="link-btn" onClick={forgetPass}>🔒 {w.lock}</button>
               <small className="muted">{w.rules}</small>
             </div>

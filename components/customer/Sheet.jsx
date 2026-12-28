@@ -1,17 +1,23 @@
 "use client";
 import { useEffect, useRef } from "react";
 
-// Bottom sheet used for the cart preview and drink customisation.
+// Bottom sheet used for the cart preview, wallet and drink customisation.
+// Focus moves to the sheet ONCE when it opens. (Refocusing on every re-render pulled focus out of the
+// box being typed in, which closed the phone keyboard after every digit.)
 export default function Sheet({ title, onClose, busy = false, closeLabel = "Close", children }) {
   const ref = useRef(null);
+  const closeRef = useRef(onClose);
+  const busyRef = useRef(busy);
+  closeRef.current = onClose;
+  busyRef.current = busy;
   useEffect(() => {
-    ref.current?.focus();
-    const esc = (e) => e.key === "Escape" && !busy && onClose();
+    if (!ref.current?.contains(document.activeElement)) ref.current?.focus({ preventScroll: true });
+    const esc = (e) => e.key === "Escape" && !busyRef.current && closeRef.current?.();
     window.addEventListener("keydown", esc);
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => { window.removeEventListener("keydown", esc); document.body.style.overflow = prev; };
-  }, [busy, onClose]);
+  }, []);
 
   return (
     <div className="sheet-backdrop" onClick={(e) => e.target === e.currentTarget && !busy && onClose()}>

@@ -3,12 +3,13 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isUuid } from "@/lib/format";
 import { shopUser } from "@/lib/accounts";
 import { logActivity } from "@/lib/activity";
-import { isMobile, isPin, findWallet, createWallet, bonusFor, topupRoute, walletHistory, resetPin, MAX_BALANCE } from "@/lib/wallet";
+import { isMobile, isPin, findWallet, createWallet, bonusFor, topupRoute, walletHistory, resetPin, refundPlan, openRefund, payRefund, MAX_BALANCE } from "@/lib/wallet";
 
 export const dynamic = "force-dynamic";
 const fail = (error, status = 400, code = "") => NextResponse.json({ error, ...(code ? { code } : {}) }, { status });
 const NOT_READY = "The wallet needs database update 058. Ask Paytoken to run it.";
 const COLS = "id, name, owner_id, payment_mode, cf_vendor_id, cf_vendor_status, split_percent, wallet_on, wallet_bonus";
+const isUuidLike = (v) => typeof v === "string" && /^[0-9a-f-]{36}$/i.test(v);
 const who = (u) => (u?.email?.endsWith("@staff.paytoken.app") ? `📱 ${u.email.split("@")[0]}` : u?.email || "");
 
 // GET → settings, totals, wallets (last 4 digits only) and recent money moves. Owner or manager.
@@ -27,12 +28,33 @@ export async function GET(req, { params }) {
   if (error) return fail(NOT_READY, 503, "notReady");
   const byId = new Map((wallets || []).map((w) => [w.id, w]));
   const online = await topupRoute(db, me.shop).catch(() => ({ error: "x" }));
+  // Money-back requests: open ones (with today's amounts worked out again) and the last few done.
+  const { data: reqs } = await db.from("wallet_refunds").select("id, wallet_id, amount, upi_amount, cash_amount, bonus_void, status, reason, created_at, decided_at, decided_name").eq("shop_id", shopId).order("created_at", { ascending: false }).limit(30);
+  const refunds = [];
+  for (const r of reqs || []) {
+    const w = byId.get(r.wallet_id);
+    let now = null;
+    if (r.status === "requested" && w) { const pl = await refundPlan(db, { id: r.wallet_id }); if (!pl.error) now = { amount: pl.refundable, upi: pl.upi, cash: pl.cash, bonusLeft: pl.bonusLeft }; }
+    refunds.push({ id: r.id, status: r.status, last4: w?.last4 || "", name: w?.name || "", amount: now?.amount ?? r.amount, upi: now?.upi ?? r.upi_amount, cash: now?.cash ?? r.cash_amount, bonusLeft: now?.bonusLeft ?? r.bonus_void, reason: r.reason, created_at: r.created_at, decided_at: r.decided_at, decided_name: r.decided_name });
+  }
+  // Wallet money over a period (India dates): days=1 today, 7, 30.
+  const days = [1, 7, 30].includes(Number(new URL(req.url).searchParams.get("days"))) ? Number(new URL(req.url).searchParams.get("days")) : 1;
+  const ist = new Date(Date.now() + 5.5 * 3600000); ist.setUTCHours(0, 0, 0, 0);
+  const since = new Date(ist.getTime() - 5.5 * 3600000 - (days - 1) * 86400000).toISOString();
+  const { data: pm } = await db.from("wallet_moves").select("kind, amount, bonus").eq("shop_id", shopId).gte("created_at", since).limit(5000);
+  const sum = (k, f = (m) => m.amount) => (pm || []).filter((m) => m.kind === k).reduce((n, m) => n + f(m), 0);
+  const period = {
+    days, upiIn: sum("topup", (m) => m.amount - m.bonus), cashIn: sum("cash_topup", (m) => m.amount - m.bonus),
+    bonus: sum("topup", (m) => m.bonus) + sum("cash_topup", (m) => m.bonus), spent: -sum("spend"), orderRefunds: sum("refund"),
+    paidBack: -sum("payout"), bonusVoid: -sum("bonus_void"), topups: (pm || []).filter((m) => m.kind === "topup" || m.kind === "cash_topup").length,
+  };
   return NextResponse.json({
     on: me.shop.wallet_on, bonus: me.shop.wallet_bonus, canEdit: me.role === "owner",
     onlineTopup: !online.error, onlineWhy: online.error || "",
     totals: { wallets: (wallets || []).length, balance: (wallets || []).reduce((n, w) => n + w.balance, 0) },
     wallets: (wallets || []).map(({ id, ...w }) => ({ ...w, key: id.slice(0, 8) })),
     moves: (moves || []).map((m) => ({ ...m, last4: byId.get(m.wallet_id)?.last4 || "", wallet_id: undefined })),
+    refunds, period, pending: refunds.filter((r) => r.status === "requested").length,
   });
 }
 
@@ -91,6 +113,27 @@ export async function POST(req, { params }) {
     return NextResponse.json({ ok: true, last4: found.wallet.last4 });
   }
 
+  // A customer's money-back request: approve (UPI parts back to their UPI, the rest in cash now) or refuse.
+  if (b.action === "refund") {
+    if (!["owner", "manager"].includes(me.role)) return fail("Only the owner or manager can give wallet money back.", 403);
+    if (!isUuidLike(b.id)) return fail("Invalid request");
+    const { data: rq } = await db.from("wallet_refunds").select("id, wallet_id, status").eq("id", b.id).eq("shop_id", shopId).maybeSingle();
+    if (!rq) return fail("Request not found", 404);
+    if (rq.status !== "requested") return fail("This request is already closed.", 409);
+    if (b.decision === "reject") {
+      const reason = String(b.reason || "").replace(/[\u0000-\u001f<>]/g, " ").trim().slice(0, 200);
+      await db.from("wallet_refunds").update({ status: "rejected", reason, decided_by: me.user.id, decided_name: who(me.user), decided_at: new Date().toISOString() }).eq("id", rq.id).eq("status", "requested");
+      return NextResponse.json({ ok: true, status: "rejected" });
+    }
+    if (b.decision !== "approve") return fail("Choose approve or refuse.");
+    const { data: w } = await db.from("wallets").select("id, balance, last4").eq("id", rq.wallet_id).maybeSingle();
+    if (!w) return fail("Wallet not found", 404);
+    const r = await payRefund(db, shopId, rq, w, { user: { id: me.user.id, email: who(me.user) } }, b.cashInstead === true);
+    if (r.error) return fail(r.error, 500);
+    await logActivity(db, null, { action: "Wallet money back", type: "client", id: shopId, name: me.shop.name, details: `••${w.last4} ₹${r.amount} (UPI ₹${r.upi}, cash ₹${r.cash})` }).catch(() => {});
+    return NextResponse.json(r);
+  }
+
   if (b.action === "cash") {
     if (!["owner", "manager"].includes(me.role)) return fail("Only the owner or manager can add cash to a wallet.", 403);
     if (!me.shop.wallet_on) return fail("Turn the wallet on first.");
@@ -101,6 +144,7 @@ export async function POST(req, { params }) {
     const found = await findWallet(db, shopId, phone);
     if (found.error) return fail(NOT_READY, 503, "notReady");
     let w = found.wallet;
+    if (w && await openRefund(db, w.id)) return fail("This customer asked for their money back. Finish or refuse that request first.", 409, "refundOpen");
     if (!w) {
       if (!isPin(String(b.pin || ""))) return fail("New wallet: ask the customer to type a 4-digit PIN.", 400, "needPin");
       const made = await createWallet(db, shopId, phone, String(b.pin), b.name);
