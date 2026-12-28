@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { REQUESTS, REQUEST_ICONS, NOTE_MAX, cleanRequests, cleanRequestNote } from "@/lib/requests";
 import { getPushSub } from "@/lib/pushClient";
 import Sheet from "@/components/customer/Sheet";
 import { rupees } from "@/lib/format";
@@ -43,6 +44,12 @@ export default function CartSheet({ shop, table = null, remote = false, lines, t
   // Orders from WhatsApp (remote): the customer is away, so "On my way" is picked for them (they can change it).
   const canLater = !table && (hasFeature(shop, "schedule") || (remote && hasFeature(shop, "wa_order")));
   const [when, setWhen] = useState(remote && canLater ? "way" : "now"); // "now" | "way" (on my way) | "later"
+  // "Need anything?" (spoon, tissue…): only for WhatsApp orders, optional, one tap each; a short note behind ✏️.
+  const askNeeds = remote && !table;
+  const [needs, setNeeds] = useState([]);
+  const [needNote, setNeedNote] = useState("");
+  const [noteOpen, setNoteOpen] = useState(false);
+  const toggleNeed = (r) => setNeeds((cur) => cur.includes(r) ? cur.filter((x) => x !== r) : [...cur, r]);
   const [arrive, setArrive] = useState(10);
   const [slots, setSlots] = useState([]);
   const [slot, setSlot] = useState("");
@@ -108,6 +115,8 @@ export default function CartSheet({ shop, table = null, remote = false, lines, t
           pickupAt: later ? slot : undefined,
           arriveIn: canLater && when === "way" ? arrive : undefined,
           loc: loc || undefined,
+          ...(askNeeds && needs.length ? { requests: cleanRequests(needs) } : {}),
+          ...(askNeeds && cleanRequestNote(needNote) ? { requestNote: cleanRequestNote(needNote) } : {}),
           ...(pushSub ? { pushSub } : {}),
           lines: lines.map((l) => ({ itemId: l.item.id, qty: l.qty, notes: l.notes, ...(names[l.key]?.trim() ? { who: names[l.key].trim() } : {}) })),
       };
@@ -212,6 +221,18 @@ export default function CartSheet({ shop, table = null, remote = false, lines, t
             </label>
           )}
           {!slots.length && <p className="muted" style={{ margin: 0, fontSize: 13 }}>{t.noSlots}</p>}
+        </fieldset>
+      )}
+      {askNeeds && (
+        <fieldset className="need-any" disabled={busy}>
+          <legend>{t.needAny}</legend>
+          <div className="need-chips" role="group" aria-label={t.needAny}>
+            {REQUESTS.map((r) => (
+              <button key={r} type="button" className={needs.includes(r) ? "btn-ok" : "btn-soft"} aria-pressed={needs.includes(r)} onClick={() => toggleNeed(r)}>{REQUEST_ICONS[r]} {t.need[r]}</button>
+            ))}
+            <button type="button" className={noteOpen || needNote ? "btn-ok" : "btn-soft"} aria-expanded={noteOpen} onClick={() => setNoteOpen((v) => !v)}>✏️ {t.needNote}</button>
+          </div>
+          {noteOpen && <input type="text" maxLength={NOTE_MAX} value={needNote} onChange={(e) => setNeedNote(e.target.value)} placeholder={t.needNoteHint} aria-label={t.needNote} autoComplete="off" />}
         </fieldset>
       )}
       {payOff && !dineIn && <p className="pay-off" role="status">💵 {t.payDownNote}</p>}

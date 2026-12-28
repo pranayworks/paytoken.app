@@ -1,5 +1,6 @@
 "use client";
 import HelpButton from "@/components/HelpButton";
+import { cleanRequests, REQUEST_ICONS } from "@/lib/requests";
 import { PoweredBy, ByPaytoken } from "@/components/brand/Logo";
 import { use, useEffect, useRef, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
@@ -196,6 +197,9 @@ function TokenView({ orderId }) {
           </li>
         ))}
       </ul>
+      {(o.requests?.length > 0 || o.requestNote) && (
+        <p className="token-requests" style={{ textAlign: "left" }}>🛍️ {t.needAsked} {[...cleanRequests(o.requests).map((c) => `${REQUEST_ICONS[c]} ${t.need?.[c] || c}`), ...(o.requestNote ? [`✏️ ${o.requestNote}`] : [])].join(" · ")}</p>
+      )}
       {o.discount > 0 && <div className="row" style={{ justifyContent: "space-between", color: "#0b7a3b", fontWeight: 700 }}><span>🎁 {t.rewardLine}</span><span>−{rupees(o.discount)}</span></div>}
       <div className="row" style={{ justifyContent: "space-between", fontWeight: 800, fontSize: 18 }}>
         <span>{o.status === "cancelled" ? t.total : o.dineIn ? t.onBill : o.cashDue ? t.toPay : cash && o.token ? t.cashPaid : o.token ? t.paid : t.total}</span><span>{rupees(o.amount)}</span>

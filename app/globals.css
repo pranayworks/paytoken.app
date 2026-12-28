@@ -1079,3 +1079,11 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .item-stepper { justify-content: flex-end; }
 .item-counter { padding: 8px 12px; border-radius: 10px; font-weight: 600; font-size: 14px; text-align: center; flex: 1; }
 .item-text .cup-name-btn { justify-self: start; text-align: left; padding-left: 0; }
+.kot-requests { display: grid; gap: 2px; background: #fff4d6; border: 2px solid #f5b301; border-radius: 10px; padding: 8px 10px; font-size: 16px; overflow-wrap: anywhere; }
+.kot-requests strong { font-size: 14px; }
+.need-any { display: grid; gap: 6px; margin: 10px 0 4px; }
+.need-any legend, .need-any > span { font-size: 14px; font-weight: 600; }
+.need-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.need-chips button { min-height: 38px; padding: 0 12px; font-size: 14px; border-radius: 999px; white-space: nowrap; }
+.need-any input { font-size: 15px; }
+.token-requests { margin: 8px 0 0; font-size: 14px; overflow-wrap: anywhere; }

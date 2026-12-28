@@ -16,6 +16,7 @@ import { DEMO_SHOP_ID } from "@/lib/site";
 import { nightPrice } from "@/lib/nightPrice";
 import { cleanSub } from "@/lib/push";
 import { loyaltyFor } from "@/lib/loyalty";
+import { cleanRequests, cleanRequestNote } from "@/lib/requests";
 
 export const dynamic = "force-dynamic";
 
@@ -62,6 +63,11 @@ export async function POST(req) {
     if (!pickupAt) return fail("That time isn't available any more. Please pick another time.", 400, "badTime");
   }
   const extra = { ...(tableNo ? { table_no: tableNo } : {}), ...(pickupAt ? { pickup_at: pickupAt.toISOString() } : {}) };
+  // "Need anything?" (spoon, tissue…) — for orders the customer picks up, never table orders.
+  const requests = tableNo ? [] : cleanRequests(body?.requests);
+  const requestNote = tableNo ? "" : cleanRequestNote(body?.requestNote);
+  if (requests.length) extra.requests = requests;
+  if (requestNote) extra.request_note = requestNote;
 
   // GPS guard: the phone must be at the shop. "On my way" and "for later" orders may come from outside,
   // but only paid online first (never cash), so nobody can place unpaid orders from home.
@@ -121,7 +127,7 @@ export async function POST(req) {
   // The reward covers the whole order: nothing to pay, the token comes straight away.
   if (amount === 0 && reward.discount > 0) {
     const { data: free, error: freeErr } = await writeCompat((row) => db.from("orders").insert(row).select("id, access_code").single(),
-      { shop_id: shopId, items, amount: 0, payment_mode: "cash", client_hash: client, ...extra, ...rewardCols }, ["table_no", "pickup_at", "push_sub", "discount", "loyalty_key", "notify_phone"]);
+      { shop_id: shopId, items, amount: 0, payment_mode: "cash", client_hash: client, ...extra, ...rewardCols }, ["table_no", "pickup_at", "push_sub", "discount", "loyalty_key", "notify_phone", "requests", "request_note"]);
     if (freeErr) return fail("Could not create the order", 500, "failed");
     const { error: tokErr } = await db.rpc("mark_order_paid", { p_order_id: free.id, p_mode: "cash", p_ref: "REWARD" });
     if (tokErr) return fail("Could not create the order", 500, "failed");
@@ -175,7 +181,7 @@ export async function POST(req) {
       .eq("client_hash", client).eq("shop_id", shopId).eq("no_show", true).gte("created_at", new Date(Date.now() - 7 * 86400000).toISOString());
     if (!nsErr && (noShows || 0) >= 2) return fail("You didn't come for your earlier cash orders. Please pay by UPI this time.", 429, "noShowBlock");
     const { data: cashOrder, error: cashErr } = await writeCompat((row) => db.from("orders").insert(row).select("id, access_code").single(),
-      { shop_id: shopId, items, amount, payment_mode: "cash", client_hash: client, ...extra, ...rewardCols }, ["table_no", "pickup_at", "push_sub", "discount", "loyalty_key", "notify_phone"]);
+      { shop_id: shopId, items, amount, payment_mode: "cash", client_hash: client, ...extra, ...rewardCols }, ["table_no", "pickup_at", "push_sub", "discount", "loyalty_key", "notify_phone", "requests", "request_note"]);
     if (cashErr) return fail("Could not create the order", 500, "failed");
     const { error: tokErr } = await db.rpc("mark_order_paid", { p_order_id: cashOrder.id, p_mode: "cash", p_ref: "CASH" });
     if (tokErr) return fail("Could not create the order", 500, "failed");
@@ -198,7 +204,7 @@ export async function POST(req) {
   if ((recent || 0) >= 8) return fail("Too many unpaid orders from this phone. Please wait a few minutes.", 429, "tooMany");
 
   const { data: order, error } = await writeCompat((row) => db.from("orders").insert(row).select("id, access_code").single(),
-    { shop_id: shopId, items, amount, payment_mode: mode, client_hash: client, ...extra, ...rewardCols }, ["table_no", "pickup_at", "push_sub", "discount", "loyalty_key", "notify_phone"]);
+    { shop_id: shopId, items, amount, payment_mode: mode, client_hash: client, ...extra, ...rewardCols }, ["table_no", "pickup_at", "push_sub", "discount", "loyalty_key", "notify_phone", "requests", "request_note"]);
   if (error) return fail("Could not create the order", 500, "failed");
 
   if (mode === "test") {

@@ -1,5 +1,6 @@
 import { indiaTime, rupees } from "@/lib/format";
 import { slotLabel } from "@/lib/schedule";
+import { cleanRequests, REQUEST_EN } from "@/lib/requests";
 
 // Printed on a 58mm thermal printer. Hidden on screen (see .slip in globals.css).
 export default function KotSlip({ order, shopName }) {
@@ -20,6 +21,11 @@ export default function KotSlip({ order, shopName }) {
           {i.notes?.length > 0 && <div style={{ fontWeight: 700 }}>  * {i.notes.join(", ")}</div>}
         </div>
       ))}
+      {(order.requests?.length > 0 || order.request_note) && (
+        <div style={{ fontWeight: 800, margin: "2px 0" }}>
+          ** GIVE: {[...cleanRequests(order.requests).map((c) => REQUEST_EN[c].toUpperCase()), ...(order.request_note ? [`"${order.request_note}"`] : [])].join(", ")} **
+        </div>
+      )}
       <div style={{ borderTop: "1px dashed #000" }} />
       {order.payment_mode === "cash" && !order.cash_received_at ? (
         <>

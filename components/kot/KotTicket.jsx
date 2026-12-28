@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { cleanRequests, REQUEST_ICONS, REQUEST_EN } from "@/lib/requests";
 import { indiaTime, rupees } from "@/lib/format";
 import { handOver } from "@/components/kot/TokenMatch";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
@@ -91,6 +92,12 @@ export default function KotTicket({ order, shopId, onPrint, onDone }) {
         <div className="row" style={{ gap: 8 }}>
           {order.table_no && <span className="kot-table">🍽️ {tr("Table {n}", { n: order.table_no })}</span>}
           {order.pickup_at && <span className="kot-later">{isOnTheWay(order) ? `🛵 ${tr("On the way · arriving {time}", { time: slotLabel(order.pickup_at) })}` : `⏰ ${tr("Ready by {time}", { time: slotLabel(order.pickup_at) })}`}</span>}
+        </div>
+      )}
+      {(order.requests?.length > 0 || order.request_note) && (
+        <div className="kot-requests" role="note">
+          <strong>🛍️ {tr("Customer asks for:")}</strong>
+          <span>{[...cleanRequests(order.requests).map((c) => `${REQUEST_ICONS[c]} ${tr(REQUEST_EN[c])}`), ...(order.request_note ? [`✏️ “${order.request_note}”`] : [])].join(" · ")}</span>
         </div>
       )}
       {cashDue && (

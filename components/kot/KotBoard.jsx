@@ -49,7 +49,7 @@ export default function KotBoard({ shop }) {
       const r = await Promise.race([
         selectCompat((c) => supabaseBrowser().from("orders").select(c)
           .eq("shop_id", shop.id).eq("day", indiaToday()).in("status", ["paid", "handed_over"]).order("token"),
-          "id, token, items, amount, status, paid_at, payment_ref, ready_at, payment_mode, cash_received_at, table_no, pickup_at", ["cash_received_at", "table_no", "pickup_at"]),
+          "id, token, items, amount, status, paid_at, payment_ref, ready_at, payment_mode, cash_received_at, table_no, pickup_at, requests, request_note", ["cash_received_at", "table_no", "pickup_at", "requests", "request_note"]),
         new Promise((resolve) => setTimeout(() => resolve({ error: { message: "timeout" } }), 8000)),
       ]);
       if (r.error) failed = true; else data = r.data;
