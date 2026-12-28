@@ -108,3 +108,10 @@ revoke all on function public.wallet_pay(uuid, uuid) from public, anon, authenti
 grant execute on function public.wallet_refundable(uuid) to service_role;
 grant execute on function public.wallet_payout(uuid, integer, integer, integer, jsonb, uuid, text) to service_role;
 grant execute on function public.wallet_pay(uuid, uuid) to service_role;
+
+-- "Pay cash at the counter": the customer asks from their phone, the owner/manager taps "Cash received".
+alter table public.wallet_topups drop constraint if exists wallet_topups_mode_check;
+alter table public.wallet_topups add constraint wallet_topups_mode_check check (mode in ('cashfree', 'test', 'counter'));
+alter table public.wallet_topups drop constraint if exists wallet_topups_amount_check;
+alter table public.wallet_topups add constraint wallet_topups_amount_check check (amount between 10 and 5000);
+create index if not exists wallet_topups_open_idx on public.wallet_topups (shop_id, status, mode, created_at desc);

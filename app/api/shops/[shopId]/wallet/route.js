@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isUuid } from "@/lib/format";
 import { clientHash } from "@/lib/secure";
-import { isMobile, isPin, findWallet, checkPin, createWallet, startTopup, confirmTopup, bonusFor, makePass, readPass, walletHistory, refundPlan, openRefund, lastRefund, TOPUP_MIN, TOPUP_MAX } from "@/lib/wallet";
+import { isMobile, isPin, findWallet, checkPin, createWallet, startTopup, confirmTopup, bonusFor, makePass, readPass, walletHistory, refundPlan, openRefund, lastRefund, openCounter, TOPUP_MIN, TOPUP_MAX } from "@/lib/wallet";
 import { staffPush } from "@/lib/orderAlert";
 
 export const dynamic = "force-dynamic";
@@ -44,6 +44,7 @@ export async function POST(req, { params }) {
     exists: true, balance: w.balance, name: w.name || "", last4: w.last4, bonus: shop.wallet_bonus,
     history: await walletHistory(db, w.id),
     refund: await lastRefund(db, w.id).catch(() => null), // the latest money-back request (open, done or refused)
+    counter: await openCounter(db, w.id).catch(() => null), // "pay cash at the counter" waiting for the owner
     ...(withPass ? { pass: await makePass(db, w.id) } : {}),
   });
 
@@ -66,7 +67,7 @@ export async function POST(req, { params }) {
   }
 
   // Wallet already open on this phone (pass from the PIN step).
-  if (["view", "topup", "refundinfo", "refundask", "refundcancel"].includes(b.action)) {
+  if (["view", "topup", "refundinfo", "refundask", "refundcancel", "counterask", "countercancel"].includes(b.action)) {
     const id = await readPass(db, b.pass);
     if (!id) return fail("Please enter your PIN again.", 401, "passExpired");
     const { data: w } = await db.from("wallets").select("id, shop_id, balance, name, last4").eq("id", id).eq("shop_id", shopId).maybeSingle();
@@ -85,6 +86,23 @@ export async function POST(req, { params }) {
       const { data: req, error } = await db.from("wallet_refunds").insert({ shop_id: shopId, wallet_id: w.id, amount: plan.refundable, upi_amount: plan.upi, cash_amount: plan.cash, bonus_void: plan.bonusLeft }).select("id").single();
       if (error) return fail(/one_open|duplicate/i.test(error.message || "") ? "You already asked. The shop will reply soon." : "Could not send the request.", 409, "already");
       await staffPush(db, shopId, { title: `👛 Wallet money back: ₹${plan.refundable}`, body: `Customer ••${w.last4}${w.name ? ` (${w.name})` : ""} asked for their wallet money back. Open Settings → Prepaid wallet.`, url: `/dashboard/${shopId}/settings#wallet`, tag: `wr-${req.id}` }).catch(() => {});
+      return NextResponse.json({ ok: true, ...(await view(w)) });
+    }
+    // "I'll pay cash at the counter": the owner gets an alert and adds it when the cash is handed over.
+    if (b.action === "counterask") {
+      if (await openRefund(db, w.id)) return fail("You asked for your money back. Cancel that request to add money.", 409, "refundOpen");
+      if (await openCounter(db, w.id)) return fail("You already have a cash request waiting. Pay at the counter, or cancel it.", 409, "counterOpen");
+      const amount = Number(b.amount);
+      if (!Number.isInteger(amount) || amount < 10 || amount > TOPUP_MAX) return fail(`Add ₹10 to ₹${TOPUP_MAX.toLocaleString("en-IN")}.`, 400, "amount");
+      const bonus = bonusFor(amount, shop.wallet_bonus);
+      if (w.balance + amount + bonus > 10000) return fail("A wallet can hold at most ₹10,000.", 400, "tooMuch");
+      const { data: t, error } = await db.from("wallet_topups").insert({ shop_id: shopId, wallet_id: w.id, amount, bonus, mode: "counter" }).select("id").single();
+      if (error || !t) return fail(/mode_check|amount_check/.test(error?.message || "") ? "Cash requests need database update 059." : "Could not send the request.", 500);
+      await staffPush(db, shopId, { title: `💵 Wallet cash: ₹${amount} at the counter`, body: `Customer ••${w.last4}${w.name ? ` (${w.name})` : ""} will pay ₹${amount} cash. Tap "Cash received" when you get it.`, url: `/dashboard/${shopId}/kot`, tag: `wc-${t.id}` }).catch(() => {});
+      return NextResponse.json({ ok: true, ...(await view(w)) });
+    }
+    if (b.action === "countercancel") {
+      await db.from("wallet_topups").update({ status: "failed" }).eq("wallet_id", w.id).eq("mode", "counter").eq("status", "awaiting");
       return NextResponse.json({ ok: true, ...(await view(w)) });
     }
     if (b.action === "refundcancel") {

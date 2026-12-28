@@ -15,6 +15,7 @@ export function WalletOverview({ shop }) {
   const p = d.period;
   return (
     <section className="card wallet-ov" aria-label={tr("Prepaid wallet")}>
+      {d.counter?.length > 0 && <Link className="wallet-ov-alert" href={`/dashboard/${shop.id}/kot`}>💵 {tr("{n} customer(s) will pay cash at the counter for their wallet. Tap to add.", { n: d.counter.length })}</Link>}
       {d.pending > 0 && <Link className="wallet-ov-alert" href={`/dashboard/${shop.id}/${shop.role === "owner" ? "settings#wallet" : "kot"}`}>💸 {tr("{n} customer(s) asked for wallet money back. Tap to approve.", { n: d.pending })}</Link>}
       <h3 style={{ margin: 0 }}>👛 {tr("Wallet today")}</h3>
       <div className="wallet-stats wallet-stats-4">

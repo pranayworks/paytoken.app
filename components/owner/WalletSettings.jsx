@@ -60,6 +60,41 @@ export function WalletCash({ shop, onDone, bonus = 0 }) {
   );
 }
 
+// Customers who chose "Pay cash at the counter": take the cash, tap Cash received, it's in their wallet.
+export function WalletCounterReqs({ shop, reqs, onDone }) {
+  const tr = useTr();
+  const [busy, setBusy] = useState("");
+  const [msg, setMsg] = useState("");
+  const [err, setErr] = useState("");
+  if (!reqs?.length) return null;
+  const act = async (r, decision) => {
+    if (decision === "approve" && !window.confirm(tr("Did you receive {amt} in cash from the customer?", { amt: rs(r.amount) }))) return;
+    setBusy(r.id); setErr(""); setMsg("");
+    try {
+      const j = await api(shop.id, "POST", { action: "counter", id: r.id, decision });
+      if (decision === "approve") setMsg(tr("Added. Wallet ••{l} balance is now {bal}.", { l: r.last4, bal: rs(j.balance) }));
+      onDone?.();
+    } catch (e) { setErr(tr(e.message)); }
+    setBusy("");
+  };
+  return (
+    <div className="wallet-cash wallet-req">
+      <strong>💵 {tr("Cash at counter for wallet")} ({reqs.length})</strong>
+      {reqs.map((r) => (
+        <div key={r.id} className="wallet-req-row">
+          <p style={{ margin: 0 }}>📱 ••{r.last4}{r.name ? ` · ${r.name}` : ""} · <b>{rs(r.amount)}</b>{r.bonus ? ` (+${rs(r.bonus)} ${tr("bonus")})` : ""} · {when(r.created_at)}</p>
+          <div className="row" style={{ gap: 8 }}>
+            <button type="button" className="btn-ok" disabled={!!busy} onClick={() => act(r, "approve")}>{busy === r.id ? tr("Please wait…") : `✅ ${tr("Cash received")}`}</button>
+            <button type="button" className="btn-soft" disabled={!!busy} onClick={() => act(r, "reject")}>{tr("Not received")}</button>
+          </div>
+        </div>
+      ))}
+      {msg && <p className="ok-note" role="status" style={{ margin: 0 }}>✅ {msg}</p>}
+      {err && <p className="err" role="alert" style={{ margin: 0 }}>{err}</p>}
+    </div>
+  );
+}
+
 // Customers asking for their wallet money back: approve (UPI back to their UPI + cash now) or refuse.
 export function WalletRefunds({ shop, refunds, onDone }) {
   const tr = useTr();
@@ -201,6 +236,7 @@ export default function WalletSettings({ shop }) {
           <small className="muted">{tr("e.g. 5%: customer pays ₹500, gets ₹525")}</small>
         </label>
       )}
+      <WalletCounterReqs shop={shop} reqs={d.counter} onDone={load} />
       <WalletRefunds shop={shop} refunds={d.refunds} onDone={load} />
       {d.on && <WalletCash shop={shop} bonus={d.bonus} onDone={load} />}
       {d.totals.wallets > 0 && <WalletFind shop={shop} />}
@@ -225,9 +261,10 @@ export default function WalletSettings({ shop }) {
 export function WalletCounter({ shop }) {
   const [d, setD] = useState(null);
   const load = useCallback(() => api(shop.id, "GET").then(setD).catch(() => {}), [shop.id]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); const iv = setInterval(load, 15000); return () => clearInterval(iv); }, [load]); // new cash requests show up by themselves
   return (
     <>
+      {d && <WalletCounterReqs shop={shop} reqs={d.counter} onDone={load} />}
       {d && <WalletRefunds shop={shop} refunds={d.refunds} onDone={load} />}
       <div style={{ height: 10 }} />
       <WalletCash shop={shop} bonus={shop.wallet_bonus || 0} onDone={load} />

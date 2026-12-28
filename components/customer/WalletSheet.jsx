@@ -68,19 +68,38 @@ export default function WalletButton({ shop, t, returnTopup = "" }) {
   // Back from the payment page: check the top-up until the money is confirmed.
   useEffect(() => {
     if (!returnTopup) return;
-    setStep("waiting");
-    let n = 0, stop = false;
-    const tick = async () => {
-      if (stop) return;
-      const j = await call({ action: "status", topupId: returnTopup }).catch(() => ({}));
-      if (j.status === "paid") { setDone({ balance: j.balance, amount: j.amount, bonus: j.bonus }); setStep("done"); return; }
-      if (j.status === "failed" || ++n > 20) { setErr(w.notConfirmed); setStep("phone"); return; }
-      setTimeout(tick, 3000);
-    };
-    tick();
+    checkTopup(returnTopup);
     try { const u = new URL(window.location.href); u.searchParams.delete("wallet"); window.history.replaceState(null, "", u.toString()); } catch {}
     return () => { stop = true; };
   }, [returnTopup]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // After the payment page: ask up to 6 times (about 12 seconds). Not paid yet → say so, with "Check again" and "Back".
+  const [pendingId, setPendingId] = useState("");
+  const checkTopup = async (id) => {
+    setPendingId(id); setStep("waiting"); setErr("");
+    for (let n = 0; n < 6; n++) {
+      const j = await call({ action: "status", topupId: id }).catch(() => ({}));
+      if (j.status === "paid") { setDone({ balance: j.balance, amount: j.amount, bonus: j.bonus }); setStep("done"); setPendingId(""); const v = pass ? await call({ action: "view", pass }).catch(() => null) : null; if (v) setWallet(v); return; }
+      if (j.status === "failed") { setStep("notpaid"); setErr(w.payFailed); return; }
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+    setStep("notpaid");
+  };
+
+  // While a "pay cash at the counter" request waits, check every 5 seconds; when the owner adds it, show ✅.
+  useEffect(() => {
+    if (!open || step !== "home" || !wallet?.counter || !pass) return;
+    const before = wallet.balance, want = wallet.counter;
+    const iv = setInterval(async () => {
+      const v = await call({ action: "view", pass }).catch(() => null);
+      if (!v) return;
+      if (!v.counter) {
+        if (v.balance > before) { setDone({ balance: v.balance, amount: want.amount, bonus: want.bonus }); setStep("done"); }
+        setWallet(v);
+      }
+    }, 5000);
+    return () => clearInterval(iv);
+  }, [open, step, wallet?.counter?.id, pass]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const run = async (fn) => { setBusy(true); setErr(""); try { await fn(); } catch (e) { setErr(e.message); if (e.code === "passExpired") forgetPass(); } setBusy(false); };
 
@@ -113,12 +132,15 @@ export default function WalletButton({ shop, t, returnTopup = "" }) {
   });
 
   const askBack = () => run(async () => { setPlan(await call({ action: "refundinfo", pass })); setStep("refund"); });
+  const askCounter = () => run(async () => { const j = await call({ action: "counterask", pass, amount }); setWallet(j); });
+  const cancelCounter = () => run(async () => { const j = await call({ action: "countercancel", pass }); setWallet(j); });
   const sendBack = () => run(async () => { const j = await call({ action: "refundask", pass }); setWallet(j); setStep("home"); });
   const cancelBack = () => run(async () => { const j = await call({ action: "refundcancel", pass }); setWallet(j); });
 
   const bonus = bonusOf(amount, shop.wallet_bonus);
   const rq = wallet?.refund;
   const reqOpen = rq?.status === "requested";
+  const cq = wallet?.counter; // waiting for the owner to receive cash
   const close = () => { setOpen(false); setDone(null); if (step === "done") setStep(pass ? "home" : "phone"); };
   return (
     <>
@@ -126,6 +148,14 @@ export default function WalletButton({ shop, t, returnTopup = "" }) {
       {open && (
         <Sheet title={`👛 ${w.title}`} onClose={close} busy={busy} closeLabel={t.close}>
           {step === "waiting" && <p className="wallet-wait">⏳ {w.checking}</p>}
+          {step === "notpaid" && (
+            <div className="wallet-form">
+              <p className="wallet-help" role="status">⚠️ {err || w.notPaidYet}</p>
+              <button type="button" className="btn-ok" onClick={() => checkTopup(pendingId)}>{w.checkAgain}</button>
+              <button type="button" className="btn-soft" onClick={() => { setErr(""); start(); }}>{w.back}</button>
+              <small className="muted">{w.notPaidHelp}</small>
+            </div>
+          )}
 
           {step === "done" && done && (
             <div className="wallet-done" role="status">
@@ -133,7 +163,7 @@ export default function WalletButton({ shop, t, returnTopup = "" }) {
               <p><strong>{w.added(rs(done.amount + (done.bonus || 0)))}</strong>{done.bonus ? ` (${w.bonusIncl(rs(done.bonus))})` : ""}</p>
               {done.balance != null && <p className="wallet-bal">{w.balance}: <strong>{rs(done.balance)}</strong></p>}
               <p className="muted" style={{ fontSize: 14 }}>{w.useIt}</p>
-              <button type="button" className="btn-ok" onClick={() => setStep(pass ? "home" : "phone")}>{w.back}</button>
+              <button type="button" className="btn-ok" onClick={() => start()}>{w.back}</button>
             </div>
           )}
 
@@ -217,7 +247,20 @@ export default function WalletButton({ shop, t, returnTopup = "" }) {
               </div>
               {bonus > 0 && amount >= 50 && <p className="wallet-bonus">🎁 {w.youGet(rs(amount + bonus), rs(bonus))}</p>}
               {err && <p className="err" role="alert">{err}</p>}
-              <button type="button" className="btn-ok" style={{ minHeight: 50, fontSize: 17 }} disabled={busy || amount < 50} onClick={topup}>{busy ? t.processing : w.payBtn(rs(amount))}</button>
+              {cq ? (
+                <div className="wallet-counter" role="status">
+                  <p style={{ margin: 0, fontSize: 17 }}>💵 <b>{w.counterWait(rs(cq.amount))}</b></p>
+                  <p style={{ margin: 0 }}>{w.counterShow(wallet.last4)}</p>
+                  <p className="muted" style={{ margin: 0, fontSize: 13 }}>⏳ {w.counterAuto}</p>
+                  <button type="button" className="link-btn" disabled={busy} onClick={cancelCounter}>{w.counterCancel}</button>
+                </div>
+              ) : (
+                <div className="wallet-pay-ways">
+                  <button type="button" className="btn-ok" style={{ minHeight: 50, fontSize: 16 }} disabled={busy || amount < 50 || !shop.wallet_upi} onClick={topup}>{busy ? t.processing : `📲 ${w.payBtn(rs(amount))}`}</button>
+                  <button type="button" className="btn-soft" style={{ minHeight: 50, fontSize: 16 }} disabled={busy || amount < 10} onClick={askCounter}>💵 {w.counterBtn(rs(amount))}</button>
+                  {!shop.wallet_upi && <small className="muted">{w.upiOff}</small>}
+                </div>
+              )}
               <p className="muted" style={{ fontSize: 13, margin: 0 }}>{w.howToPay}</p>
               </>}
               <div className="wallet-history">

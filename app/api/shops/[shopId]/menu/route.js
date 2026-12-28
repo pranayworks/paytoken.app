@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { topupRoute } from "@/lib/wallet";
 import { takesBookings } from "@/lib/booking";
 import { guardOn } from "@/lib/geo";
 import { hasFeature } from "@/lib/features";
@@ -68,7 +69,9 @@ export async function GET(_req, { params }) {
   // cost one server call per 15 s instead of one each. Menu edits show within ~15 s.
   // A paused shop (plan not paid) shows the "ordering is paused" message, like the owner's own pause.
   // Online payment off (the shop's Cashfree account has a problem): customers are sent to the counter.
-  shop.online_pay_down = shop.upi_paused === true || await onlinePayDown(db, shop); // also "cash only for now" by the owner
+  shop.online_pay_down = shop.upi_paused === true || await onlinePayDown(db, shop);
+  // Wallet: UPI top-up only to the shop's own account (or test mode); otherwise customers pay cash at the counter.
+  if (shop.wallet_on) shop.wallet_upi = !shop.online_pay_down && (shop.payment_mode === "test" || (shop.payment_mode === "cashfree" && !(await topupRoute(db, shop).catch(() => ({ error: 1 }))).error));
   if (shop.online_pay_down) shop.allow_cash = true;
   // Business details shown at the bottom of the menu (payment companies check these on the shop's page).
   shop.contact = { name: shop.bill_name || shop.name, address: shop.bill_address || shop.area || "", phone: shop.bill_phone || "" }; // only the number the owner chose for bills, never their private number

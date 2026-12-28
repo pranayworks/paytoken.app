@@ -3,7 +3,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isUuid } from "@/lib/format";
 import { shopUser } from "@/lib/accounts";
 import { logActivity } from "@/lib/activity";
-import { isMobile, isPin, findWallet, createWallet, bonusFor, topupRoute, walletHistory, resetPin, refundPlan, openRefund, payRefund, MAX_BALANCE } from "@/lib/wallet";
+import { isMobile, isPin, findWallet, createWallet, bonusFor, topupRoute, walletHistory, resetPin, refundPlan, openRefund, payRefund, counterRequests, acceptCounter, MAX_BALANCE } from "@/lib/wallet";
 
 export const dynamic = "force-dynamic";
 const fail = (error, status = 400, code = "") => NextResponse.json({ error, ...(code ? { code } : {}) }, { status });
@@ -55,6 +55,7 @@ export async function GET(req, { params }) {
     wallets: (wallets || []).map(({ id, ...w }) => ({ ...w, key: id.slice(0, 8) })),
     moves: (moves || []).map((m) => ({ ...m, last4: byId.get(m.wallet_id)?.last4 || "", wallet_id: undefined })),
     refunds, period, pending: refunds.filter((r) => r.status === "requested").length,
+    counter: (await counterRequests(db, shopId).catch(() => [])).map((t) => ({ id: t.id, amount: t.amount, bonus: t.bonus, created_at: t.created_at, last4: byId.get(t.wallet_id)?.last4 || "", name: byId.get(t.wallet_id)?.name || "" })),
   });
 }
 
@@ -131,6 +132,19 @@ export async function POST(req, { params }) {
     const r = await payRefund(db, shopId, rq, w, { user: { id: me.user.id, email: who(me.user) } }, b.cashInstead === true);
     if (r.error) return fail(r.error, 500);
     await logActivity(db, null, { action: "Wallet money back", type: "client", id: shopId, name: me.shop.name, details: `••${w.last4} ₹${r.amount} (UPI ₹${r.upi}, cash ₹${r.cash})` }).catch(() => {});
+    return NextResponse.json(r);
+  }
+
+  // "Pay cash at the counter" request from a customer: cash received (adds it) or not (cancels it).
+  if (b.action === "counter") {
+    if (!["owner", "manager"].includes(me.role)) return fail("Only the owner or manager can add cash to a wallet.", 403);
+    if (!isUuidLike(b.id)) return fail("Invalid request");
+    if (b.decision === "reject") {
+      await db.from("wallet_topups").update({ status: "failed", ref: `NOT RECEIVED ${who(me.user)}`.slice(0, 60) }).eq("id", b.id).eq("shop_id", shopId).eq("mode", "counter").eq("status", "awaiting");
+      return NextResponse.json({ ok: true, status: "rejected" });
+    }
+    const r = await acceptCounter(db, shopId, b.id, { id: me.user.id, name: who(me.user) });
+    if (r.error) return fail(r.error, r.status);
     return NextResponse.json(r);
   }
 
