@@ -48,7 +48,7 @@ export function WalletCash({ shop, onDone, bonus = 0 }) {
       </div>
       {needPin && (
         <div className="wallet-cash-row">
-          <input type="password" inputMode="numeric" maxLength={4} placeholder={tr("Customer types a 4-digit PIN")} value={f.pin} onChange={(e) => setF({ ...f, pin: e.target.value.replace(/\D/g, "").slice(0, 4) })} aria-label={tr("Customer PIN")} />
+          <input className="pin-input" type="text" inputMode="numeric" autoComplete="off" maxLength={4} placeholder={tr("Customer types a 4-digit PIN")} value={f.pin} onChange={(e) => setF({ ...f, pin: e.target.value.replace(/\D/g, "").slice(0, 4) })} aria-label={tr("Customer PIN")} />
           <input type="text" maxLength={40} placeholder={tr("Name (optional)")} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} aria-label={tr("Name (optional)")} />
         </div>
       )}
@@ -57,6 +57,51 @@ export function WalletCash({ shop, onDone, bonus = 0 }) {
       {msg && <p className="ok-note" role="status" style={{ margin: 0 }}>✅ {msg}</p>}
       {err && <p className="err" role="alert" style={{ margin: 0 }}>{err}</p>}
     </form>
+  );
+}
+
+// Find a customer's wallet by mobile number: balance, history; reset a forgotten PIN with the customer at the counter.
+export function WalletFind({ shop }) {
+  const tr = useTr();
+  const [phone, setPhone] = useState("");
+  const [r, setR] = useState(null);
+  const [pin, setPin] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [msg, setMsg] = useState("");
+  const find = async (e) => {
+    e?.preventDefault(); setBusy(true); setErr(""); setMsg(""); setPin("");
+    try { setR(await api(shop.id, "POST", { action: "find", phone })); } catch (e2) { setErr(tr(e2.message)); setR(null); }
+    setBusy(false);
+  };
+  const reset = async () => {
+    if (!window.confirm(tr("Is the customer standing here, and did you check it's their number? Their new PIN will work right away."))) return;
+    setBusy(true); setErr(""); setMsg("");
+    try { await api(shop.id, "POST", { action: "resetpin", phone, pin }); setMsg(tr("PIN changed. The customer can open their wallet with the new PIN now.")); setPin(""); setR((x) => x && { ...x, locked: false }); } catch (e2) { setErr(tr(e2.message)); }
+    setBusy(false);
+  };
+  return (
+    <div className="wallet-cash">
+      <form onSubmit={find} className="wallet-cash-row" style={{ alignItems: "center" }}>
+        <strong style={{ flexBasis: "100%" }}>🔎 {tr("Find a wallet")}</strong>
+        <input type="tel" inputMode="numeric" maxLength={10} placeholder={tr("Customer mobile")} value={phone} onChange={(e) => { setPhone(e.target.value.replace(/\D/g, "").slice(0, 10)); setR(null); }} aria-label={tr("Customer mobile")} />
+        <button type="submit" className="btn-soft" disabled={busy || phone.length !== 10}>{tr("Find")}</button>
+      </form>
+      {r && !r.exists && <p className="muted" style={{ margin: 0 }}>{tr("No wallet on this number yet. Use “Add cash to a wallet” to make one.")}</p>}
+      {r?.exists && (
+        <>
+          <p style={{ margin: 0 }}>📱 ••{r.last4}{r.name ? ` · ${r.name}` : ""} · <b>{rs(r.balance)}</b>{r.locked ? ` · 🔒 ${tr("Locked (wrong PINs)")}` : ""}</p>
+          {r.history?.length > 0 && <ul className="wallet-list">{r.history.map((m, i) => <li key={i}><span>{tr(KIND[m.kind] || m.kind)} · {when(m.created_at)}</span><b className={m.amount < 0 ? "neg" : ""}>{m.amount > 0 ? "+" : "−"}{rs(Math.abs(m.amount))}</b></li>)}</ul>}
+          <div className="wallet-cash-row" style={{ alignItems: "center" }}>
+            <input className="pin-input" type="text" inputMode="numeric" autoComplete="off" maxLength={4} placeholder="• • • •" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))} aria-label={tr("New PIN (customer types)")} />
+            <button type="button" className="btn-soft" disabled={busy || pin.length !== 4} onClick={reset}>🔑 {tr("Reset PIN")}</button>
+          </div>
+          <small className="muted">{tr("Forgot PIN? Hand your phone to the customer to type a new 4-digit PIN, then tap Reset PIN.")}</small>
+        </>
+      )}
+      {msg && <p className="ok-note" role="status" style={{ margin: 0 }}>✅ {msg}</p>}
+      {err && <p className="err" role="alert" style={{ margin: 0 }}>{err}</p>}
+    </div>
   );
 }
 
@@ -102,6 +147,7 @@ export default function WalletSettings({ shop }) {
         </label>
       )}
       {d.on && <WalletCash shop={shop} bonus={d.bonus} onDone={load} />}
+      {d.totals.wallets > 0 && <WalletFind shop={shop} />}
       {err && <p className="err" role="alert">{err}</p>}
       {d.wallets.length > 0 && (
         <details>

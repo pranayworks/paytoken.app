@@ -1220,3 +1220,14 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .wallet-list li { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; border-bottom: 1px solid var(--line, #eee); padding: 4px 0; }
 .wallet-list b.neg { color: #b91c1c; }
 .wallet-kot { margin-bottom: 12px; } .wallet-kot summary { font-weight: 700; cursor: pointer; } .wallet-kot .wallet-cash { margin-top: 10px; }
+.pin-input { -webkit-text-security: disc; text-security: disc; letter-spacing: 6px; font-size: 22px; text-align: center; }
+.link-btn { background: none; border: 0; padding: 0; min-height: 32px; color: var(--red); font-weight: 700; text-decoration: underline; cursor: pointer; justify-self: start; }
+.wallet-who { margin: 0; font-weight: 700; display: flex; gap: 10px; align-items: center; }
+.wallet-help { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--soft); font-size: 14px; }
+.wallet-card { display: grid; gap: 2px; padding: 16px; border-radius: 16px; color: #fff; background: linear-gradient(135deg, #0a7f46, #0f5a3a); box-shadow: 0 6px 18px rgba(10,127,70,.25); }
+.wallet-card span { font-size: 14px; opacity: .9; } .wallet-card b { font-size: 34px; line-height: 1.1; } .wallet-card small { opacity: .85; }
+.wallet-history summary { font-weight: 700; cursor: pointer; }
+.wallet-history ul { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 6px; }
+.wallet-history li { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-bottom: 1px dashed var(--line); padding: 4px 0; }
+.wallet-history li span { display: grid; font-size: 14px; } .wallet-history li small { opacity: .7; font-size: 12px; }
+.wallet-history b.pos { color: var(--ok); } .wallet-history b.neg { color: #b91c1c; }

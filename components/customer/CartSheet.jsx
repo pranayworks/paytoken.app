@@ -5,6 +5,7 @@ import { getPushSub } from "@/lib/pushClient";
 import Sheet from "@/components/customer/Sheet";
 import { rupees } from "@/lib/format";
 import Upsell from "@/components/customer/Upsell";
+import { PinInput } from "@/components/customer/WalletSheet";
 import { errorText } from "@/lib/i18n";
 import { hasFeature } from "@/lib/features";
 import { pickupSlots, slotLabel, ARRIVE_CHOICES } from "@/lib/schedule";
@@ -26,6 +27,17 @@ export default function CartSheet({ shop, table = null, remote = false, lines, t
   const walletOn = !dineIn && shop.wallet_on === true;
   const payWallet = walletOn && method === "wallet";
   const [wPin, setWPin] = useState("");
+  // Wallet already open on this phone (from the 👛 Wallet sheet): show the balance before paying.
+  const [wBal, setWBal] = useState(null);
+  useEffect(() => {
+    if (!payWallet) return;
+    let saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem(`pt_wallet_${shop.id}`) || "null"); } catch {}
+    if (saved?.ph && !phone) setPhone(saved.ph);
+    if (!saved?.p || Date.now() - saved.at > 19 * 60000) return;
+    fetch(`/api/shops/${shop.id}/wallet`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "view", pass: saved.p }) })
+      .then((r) => (r.ok ? r.json() : null)).then((j) => { if (j) setWBal(j.balance); }).catch(() => {});
+  }, [payWallet, shop.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const payCash = cashAllowed && !payWallet && (method === "cash" || payOff);
   const needsPhone = !dineIn && shop.payment_mode === "cashfree" && !payCash && !payWallet;
   const subtotal = lines.reduce((s, l) => s + l.qty * l.item.price, 0);
@@ -293,9 +305,9 @@ export default function CartSheet({ shop, table = null, remote = false, lines, t
         <div className="wallet-pay">
           <label>{t.wl.phone}<input type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={10} value={phone} disabled={busy}
             onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))} placeholder="9876543210" /></label>
-          <label>{t.walletPin}<input type="password" inputMode="numeric" autoComplete="off" maxLength={4} value={wPin} disabled={busy}
-            onChange={(e) => setWPin(e.target.value.replace(/\D/g, "").slice(0, 4))} placeholder="••••" /></label>
-          <small className="muted">{t.walletNoneYet}</small>
+          <label>{t.walletPin}<PinInput value={wPin} onChange={setWPin} label={t.walletPin} disabled={busy} /></label>
+          {wBal != null && <small className={wBal < total ? "err" : "muted"}>{t.wl.balance}: <b>₹{wBal.toLocaleString("en-IN")}</b>{wBal < total ? ` · ${t.walletLow}` : ""}</small>}
+          <small className="muted">{t.walletNoneYet} {t.wl.forgot} {t.walletAskCounter}</small>
         </div>
       )}
       {!payWallet && (needsPhone || rewardsOn || (shop.waReady && !dineIn)) && (

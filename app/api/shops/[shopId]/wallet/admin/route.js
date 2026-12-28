@@ -3,7 +3,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isUuid } from "@/lib/format";
 import { shopUser } from "@/lib/accounts";
 import { logActivity } from "@/lib/activity";
-import { isMobile, isPin, findWallet, createWallet, bonusFor, topupRoute, MAX_BALANCE } from "@/lib/wallet";
+import { isMobile, isPin, findWallet, createWallet, bonusFor, topupRoute, walletHistory, resetPin, MAX_BALANCE } from "@/lib/wallet";
 
 export const dynamic = "force-dynamic";
 const fail = (error, status = 400, code = "") => NextResponse.json({ error, ...(code ? { code } : {}) }, { status });
@@ -61,6 +61,34 @@ export async function POST(req, { params }) {
     if (error) return fail(/wallet_/.test(error.message || "") ? NOT_READY : "Could not save. Please try again.", 503);
     await logActivity(db, null, { action: patch.wallet_on === true ? "Shop turned wallet on" : patch.wallet_on === false ? "Shop turned wallet off" : "Shop changed wallet bonus", type: "client", id: shopId, name: me.shop.name, details: patch.wallet_bonus !== undefined ? `${patch.wallet_bonus}%` : "" }).catch(() => {});
     return NextResponse.json({ ok: true, ...patch });
+  }
+
+  // Find one customer's wallet by their mobile number: balance, name and history.
+  if (b.action === "find") {
+    if (!["owner", "manager"].includes(me.role)) return fail("Only the owner or manager can see wallets.", 403);
+    const phone = String(b.phone || "").replace(/\D/g, "").slice(-10);
+    if (!isMobile(phone)) return fail("Enter the customer's 10-digit mobile number.", 400, "phone");
+    const found = await findWallet(db, shopId, phone);
+    if (found.error) return fail(NOT_READY, 503, "notReady");
+    if (!found.wallet) return NextResponse.json({ exists: false, last4: phone.slice(-4) });
+    const w = found.wallet;
+    return NextResponse.json({ exists: true, last4: w.last4, name: w.name, balance: w.balance,
+      locked: !!(w.locked_until && new Date(w.locked_until) > new Date()), history: await walletHistory(db, w.id) });
+  }
+
+  // Forgot PIN: the customer stands at the counter and types a NEW PIN on this phone (the shop checks it's really them).
+  if (b.action === "resetpin") {
+    if (!["owner", "manager"].includes(me.role)) return fail("Only the owner or manager can reset a PIN.", 403);
+    const phone = String(b.phone || "").replace(/\D/g, "").slice(-10);
+    const pin = String(b.pin || "");
+    if (!isMobile(phone)) return fail("Enter the customer's 10-digit mobile number.", 400, "phone");
+    if (!isPin(pin)) return fail("Ask the customer to type a new 4-digit PIN.", 400, "pin");
+    const found = await findWallet(db, shopId, phone);
+    if (found.error) return fail(NOT_READY, 503, "notReady");
+    if (!found.wallet) return fail("No wallet on this number.", 404, "noWallet");
+    if (!(await resetPin(db, found.wallet.id, pin))) return fail("Could not reset the PIN.", 500);
+    await logActivity(db, null, { action: "Wallet PIN reset", type: "client", id: shopId, name: me.shop.name, details: `••${found.wallet.last4} by ${who(me.user)}` }).catch(() => {});
+    return NextResponse.json({ ok: true, last4: found.wallet.last4 });
   }
 
   if (b.action === "cash") {
