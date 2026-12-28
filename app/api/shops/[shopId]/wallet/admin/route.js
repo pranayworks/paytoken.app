@@ -3,7 +3,7 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isUuid } from "@/lib/format";
 import { shopUser } from "@/lib/accounts";
 import { logActivity } from "@/lib/activity";
-import { isMobile, isPin, findWallet, createWallet, bonusFor, topupRoute, walletHistory, resetPin, refundPlan, openRefund, payRefund, counterRequests, acceptCounter, MAX_BALANCE } from "@/lib/wallet";
+import { isMobile, isPin, findWallet, createWallet, bonusFor, topupRoute, walletHistory, resetPin, refundPlan, openRefund, payRefund, counterRequests, acceptCounter, refundEveryone, MAX_BALANCE } from "@/lib/wallet";
 
 export const dynamic = "force-dynamic";
 const fail = (error, status = 400, code = "") => NextResponse.json({ error, ...(code ? { code } : {}) }, { status });
@@ -133,6 +133,15 @@ export async function POST(req, { params }) {
     if (r.error) return fail(r.error, 500);
     await logActivity(db, null, { action: "Wallet money back", type: "client", id: shopId, name: me.shop.name, details: `••${w.last4} ₹${r.amount} (UPI ₹${r.upi}, cash ₹${r.cash})` }).catch(() => {});
     return NextResponse.json(r);
+  }
+
+  // Closing the wallet: give every customer their money back (UPI now, cash parts wait at the counter). Owner only.
+  if (b.action === "refundAll") {
+    if (me.role !== "owner") return fail("Only the owner can do this.", 403);
+    await db.from("shops").update({ wallet_on: false }).eq("id", shopId);
+    const r = await refundEveryone(db, shopId, { user: { id: me.user.id, email: who(me.user) } });
+    await logActivity(db, null, { action: "Shop gave wallet money back to everyone", type: "client", id: shopId, name: me.shop.name, details: `UPI ₹${r.upiAmount} to ${r.upiWallets}; cash ₹${r.cashAmount} waiting for ${r.cashWallets}` }).catch(() => {});
+    return NextResponse.json({ ok: true, ...r });
   }
 
   // "Pay cash at the counter" request from a customer: cash received (adds it) or not (cancels it).

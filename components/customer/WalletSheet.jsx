@@ -141,10 +141,11 @@ export default function WalletButton({ shop, t, returnTopup = "" }) {
   const rq = wallet?.refund;
   const reqOpen = rq?.status === "requested";
   const cq = wallet?.counter; // waiting for the owner to receive cash
+  const closedShop = !!(wallet?.closed || shop.wallet_closed || !shop.wallet_on);
   const close = () => { setOpen(false); setDone(null); if (step === "done") setStep(pass ? "home" : "phone"); };
   return (
     <>
-      <button type="button" className="wallet-btn" onClick={() => { setOpen(true); start(); }}>👛 {w.button}{shop.wallet_bonus > 0 ? <small> · {w.bonusTag(shop.wallet_bonus)}</small> : null}</button>
+      <button type="button" className="wallet-btn" onClick={() => { setOpen(true); start(); }}>👛 {shop.wallet_closed && !shop.wallet_on ? w.closedBtn : w.button}{shop.wallet_on && shop.wallet_bonus > 0 ? <small> · {w.bonusTag(shop.wallet_bonus)}</small> : null}</button>
       {open && (
         <Sheet title={`👛 ${w.title}`} onClose={close} busy={busy} closeLabel={t.close}>
           {step === "waiting" && <p className="wallet-wait">⏳ {w.checking}</p>}
@@ -189,7 +190,8 @@ export default function WalletButton({ shop, t, returnTopup = "" }) {
             </form>
           )}
 
-          {step === "create" && (
+          {step === "create" && closedShop && <p className="wallet-help">🔒 {w.closedNote}</p>}
+          {step === "create" && !closedShop && (
             <form onSubmit={create} className="wallet-form">
               <p className="wallet-who">📱 {phone.slice(0, 2)}••••••{phone.slice(-2)} <button type="button" className="link-btn" onClick={() => { setStep("phone"); setErr(""); }}>{w.change}</button></p>
               <p style={{ margin: 0 }}><strong>{w.createTitle}</strong><br /><span className="muted" style={{ fontSize: 14 }}>{w.createHelp}</span></p>
@@ -238,7 +240,8 @@ export default function WalletButton({ shop, t, returnTopup = "" }) {
               {rq?.status === "rejected" && Date.now() - new Date(rq.decided_at || rq.created_at).getTime() < 7 * 86400000 && (
                 <p className="wallet-help" role="status">❌ {w.backRefused}{rq.reason ? `: ${rq.reason}` : ""}</p>
               )}
-              {!reqOpen && <>
+              {closedShop && <p className="wallet-help" role="status">🔒 {w.closedNote}</p>}
+              {!reqOpen && !closedShop && <>
               <p style={{ margin: "4px 0 0", fontWeight: 700 }}>{w.topupTitle}</p>
               <div className="wallet-chips" role="group" aria-label={w.topupTitle}>
                 {CHIPS.map((c) => <button key={c} type="button" aria-pressed={amount === c} onClick={() => setAmount(c)}>{rs(c)}</button>)}

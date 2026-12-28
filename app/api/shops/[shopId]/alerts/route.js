@@ -38,7 +38,7 @@ export async function POST(req, { params }) {
       await webpush.sendNotification(sub, JSON.stringify({ title: "🔔 Order alerts are ON", body: "This phone will ring for every new paid order, even when locked.", tag: "alert-test", url: `/dashboard/${shopId}/kot`, kind: "order" }), {
         vapidDetails: { subject: "mailto:team@paytoken.app", publicKey: keys.publicKey, privateKey: keys.privateKey }, TTL: 120, urgency: "high",
       });
-    } catch { return fail("Alerts are saved, but the test didn't reach this phone. Check that notifications are allowed for Chrome.", 502); }
+    } catch { return NextResponse.json({ ok: true, testFailed: true }); } // saved; only the test didn't arrive (the phone still keeps alerts on)
   }
   return NextResponse.json({ ok: true });
 }

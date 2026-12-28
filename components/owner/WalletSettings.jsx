@@ -241,6 +241,18 @@ export default function WalletSettings({ shop }) {
       {d.on && <WalletCash shop={shop} bonus={d.bonus} onDone={load} />}
       {d.totals.wallets > 0 && <WalletFind shop={shop} />}
       {err && <p className="err" role="alert">{err}</p>}
+      {d.canEdit && d.totals.balance > 0 && (
+        <details>
+          <summary>{tr("Closing the wallet or leaving Paytoken?")}</summary>
+          <p className="muted" style={{ fontSize: 14 }}>{tr("This turns the wallet off and gives every customer their money back: UPI top-ups go back to their UPI now; cash top-ups appear in Money-back requests for you to hand back at the counter. The bonus you gave is not refunded.")}</p>
+          <button type="button" className="btn-red" disabled={busy} onClick={async () => {
+            if (!window.confirm(tr("Give every customer their wallet money back now? This can't be undone."))) return;
+            setBusy(true); setErr("");
+            try { const r = await api(shop.id, "POST", { action: "refundAll" }); window.alert(tr("UPI: {u} back to {n} customer(s). Cash: {c} for {m} customer(s) to collect at the counter.", { u: rs(r.upiAmount), n: r.upiWallets, c: rs(r.cashAmount), m: r.cashWallets })); await load(); } catch (e) { setErr(tr(e.message)); }
+            setBusy(false);
+          }}>💸 {tr("Give everyone their money back")}</button>
+        </details>
+      )}
       {d.wallets.length > 0 && (
         <details>
           <summary>{tr("All wallets")} ({d.wallets.length})</summary>

@@ -273,7 +273,7 @@ export default function CustomerMenu({ params }) {
       <div className="wrap" style={{ maxWidth: 760, paddingTop: 16 }}>
         {!table && <MyToken shopId={shopId} t={t} />}
         {!table && shop.can_book && <ReserveTable shop={shop} t={t} lang={lang} />}
-        {!table && shop.wallet_on && <WalletButton shop={shop} t={t} returnTopup={walletReturn} />}
+        {!table && (shop.wallet_on || shop.wallet_closed) && <WalletButton shop={shop} t={t} returnTopup={walletReturn} />}
         {remote && !browse && <p className="night-note" role="status">💬 {t.fromWa}</p>}
         {shop.night && !browse && <p className="night-note" role="status">🌙 {t.nightNote(shop.night.extra, shop.night.until, shop.night.some)}</p>}
         {hours && !hours.open && (

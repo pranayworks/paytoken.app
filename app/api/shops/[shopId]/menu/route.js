@@ -71,7 +71,12 @@ export async function GET(_req, { params }) {
   // Online payment off (the shop's Cashfree account has a problem): customers are sent to the counter.
   shop.online_pay_down = shop.upi_paused === true || await onlinePayDown(db, shop);
   // Wallet: UPI top-up only to the shop's own account (or test mode); otherwise customers pay cash at the counter.
-  if (shop.wallet_on) shop.wallet_upi = !shop.online_pay_down && (shop.payment_mode === "test" || (shop.payment_mode === "cashfree" && !(await topupRoute(db, shop).catch(() => ({ error: 1 }))).error));
+  // Wallet off (or shop paused) but customers still hold money: show "👛 Wallet: get your money back".
+  if (!shop.wallet_on || shop.suspended) {
+    const { count } = await db.from("wallets").select("id", { count: "exact", head: true }).eq("shop_id", shop.id).gt("balance", 0);
+    shop.wallet_closed = (count || 0) > 0;
+  }
+  if (shop.wallet_on && !shop.suspended) shop.wallet_upi = !shop.online_pay_down && (shop.payment_mode === "test" || (shop.payment_mode === "cashfree" && !(await topupRoute(db, shop).catch(() => ({ error: 1 }))).error));
   if (shop.online_pay_down) shop.allow_cash = true;
   // Business details shown at the bottom of the menu (payment companies check these on the shop's page).
   shop.contact = { name: shop.bill_name || shop.name, address: shop.bill_address || shop.area || "", phone: shop.bill_phone || "" }; // only the number the owner chose for bills, never their private number

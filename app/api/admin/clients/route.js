@@ -24,6 +24,7 @@ import { canLockSecrets } from "@/lib/secretBox";
 import { isDeletedShop } from "@/lib/deletedShop";
 import { notePayment } from "@/lib/googleScript";
 import { makeInvite } from "@/lib/invite";
+import { walletSummary, refundEveryone } from "@/lib/wallet";
 
 export const dynamic = "force-dynamic";
 const fail = (message, status = 400) => NextResponse.json({ error: message }, { status });
@@ -157,6 +158,34 @@ export async function POST(req) {
   };
 
   switch (b.action) {
+    // Quick switches for the shop's QR: QR orders on/off, UPI on/off ("cash only for now").
+    case "qrSwitch": {
+      const patch = {};
+      if (typeof b.qr === "boolean") patch.accepting_orders = b.qr;
+      if (typeof b.upi === "boolean") patch.upi_paused = !b.upi;
+      if (!Object.keys(patch).length) return fail("Nothing to change");
+      const { error } = await db.from("shops").update(patch).eq("id", shop.id);
+      if (error) return fail(/upi_paused/.test(error.message || "") ? "Run database update 056 first." : "Could not save", 400);
+      await log(patch.accepting_orders === false ? "Paused QR orders" : patch.accepting_orders === true ? "Turned QR orders on" : patch.upi_paused ? "Switched to cash only" : "Turned UPI back on");
+      return NextResponse.json({ ok: true, ...patch });
+    }
+    // The shop's prepaid wallet: summary, on/off, and "give everyone their money back" (shop leaving).
+    case "wallet": {
+      if (b.op === "on" || b.op === "off") {
+        const { error } = await db.from("shops").update({ wallet_on: b.op === "on" }).eq("id", shop.id);
+        if (error) return fail("Run database update 058 first.", 400);
+        await log(b.op === "on" ? "Turned wallet on" : "Turned wallet off");
+      }
+      if (b.op === "refundAll") {
+        const r = await refundEveryone(db, shop.id, { user: { id: actor?.id || null, email: `Paytoken team${actor?.email ? ` (${actor.email})` : ""}` } });
+        await log("Gave wallet money back to everyone", `UPI ₹${r.upiAmount} to ${r.upiWallets}; cash ₹${r.cashAmount} waiting for ${r.cashWallets}`);
+        return NextResponse.json({ ok: true, result: r, summary: await walletSummary(db, shop.id) });
+      }
+      const summary = await walletSummary(db, shop.id);
+      if (!summary) return fail("Run database update 058 first.", 400);
+      const { data: s2 } = await db.from("shops").select("wallet_on, accepting_orders, upi_paused").eq("id", shop.id).maybeSingle();
+      return NextResponse.json({ ok: true, summary, on: !!s2?.wallet_on, qr: s2?.accepting_orders !== false, upi: s2?.upi_paused !== true });
+    }
     case "pause": return update({ suspended: true }, {}, "Paused");
     case "resume": return update({ suspended: false }, {}, "Resumed");
 

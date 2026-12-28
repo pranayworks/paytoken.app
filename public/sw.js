@@ -18,3 +18,23 @@ self.addEventListener("notificationclick", (e) => {
     return self.clients.openWindow(url);
   })());
 });
+
+// The browser can rotate or expire the push sign-up. Renew it at once with the same key; the app then
+// sends the new address to the server the next time it opens (AlertKeeper), so alerts don't stop.
+self.addEventListener("pushsubscriptionchange", (e) => {
+  e.waitUntil((async () => {
+    try {
+      const key = e.oldSubscription?.options?.applicationServerKey;
+      const opts = key ? { userVisibleOnly: true, applicationServerKey: key } : null;
+      if (!opts) { const r = await fetch("/api/push/key"); const j = await r.json(); if (!j.key) return; }
+      const sub = await self.registration.pushManager.subscribe(opts || { userVisibleOnly: true, applicationServerKey: await keyFromServer() });
+      const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      for (const c of all) c.postMessage({ type: "push-renewed", endpoint: sub.endpoint });
+    } catch {}
+  })());
+});
+async function keyFromServer() {
+  const r = await fetch("/api/push/key"); const j = await r.json();
+  const b = (j.key || "").replace(/-/g, "+").replace(/_/g, "/"); const raw = atob(b + "=".repeat((4 - (b.length % 4)) % 4));
+  return Uint8Array.from(raw, (ch) => ch.charCodeAt(0));
+}

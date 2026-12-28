@@ -36,12 +36,17 @@ export async function POST(req, { params }) {
 
   const { data: shop, error: sErr } = await db.from("shops").select("id, name, owner_id, payment_mode, cf_vendor_id, cf_vendor_status, split_percent, wallet_on, wallet_bonus, suspended").eq("id", shopId).maybeSingle();
   if (sErr) return fail(NOT_READY, 503, "notReady");
-  if (!shop || shop.suspended) return fail("Not found", 404);
-  if (!shop.wallet_on) return fail("This shop doesn't have a wallet.", 404, "off");
+  if (!shop) return fail("Not found", 404);
+  // Wallet turned off, or the shop paused / leaving Paytoken: no new money in or out, but every customer can
+  // still open their wallet and ask for their money back. Money is never stuck.
+  const closed = !shop.wallet_on || shop.suspended;
+  if (closed && !["lookup", "open", "view", "refundinfo", "refundask", "refundcancel", "status", "countercancel"].includes(b.action)) {
+    return fail("This shop's wallet is closed. You can still open it and ask for your money back.", 403, "closed");
+  }
 
   // The wallet as the customer sees it (never the phone code or PIN).
   const view = async (w, withPass = false) => ({
-    exists: true, balance: w.balance, name: w.name || "", last4: w.last4, bonus: shop.wallet_bonus,
+    exists: true, balance: w.balance, name: w.name || "", last4: w.last4, bonus: shop.wallet_bonus, closed,
     history: await walletHistory(db, w.id),
     refund: await lastRefund(db, w.id).catch(() => null), // the latest money-back request (open, done or refused)
     counter: await openCounter(db, w.id).catch(() => null), // "pay cash at the counter" waiting for the owner
@@ -127,7 +132,8 @@ export async function POST(req, { params }) {
   const w = found.wallet;
 
   if (b.action === "lookup") {
-    return NextResponse.json({ exists: !!w, since: w?.created_at || null, locked: !!(w?.locked_until && new Date(w.locked_until) > new Date()), bonus: shop.wallet_bonus });
+    if (!w && closed) return fail("This shop's wallet is closed.", 403, "closed");
+    return NextResponse.json({ exists: !!w, closed, since: w?.created_at || null, locked: !!(w?.locked_until && new Date(w.locked_until) > new Date()), bonus: shop.wallet_bonus });
   }
 
   if (b.action === "create") {

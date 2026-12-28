@@ -28,7 +28,16 @@ export default function OrderAlerts({ shop }) {
       try {
         const reg = await navigator.serviceWorker.getRegistration("/");
         const sub = await reg?.pushManager.getSubscription();
-        setState(sub && localStorage.getItem(`pt_alerts_${shop.id}`) === sub.endpoint ? "on" : "off");
+        const saved = localStorage.getItem(`pt_alerts_${shop.id}`);
+        if (sub && saved && saved !== sub.endpoint && Notification.permission === "granted") {
+          // The phone's push address changed: register the new one right away (no tap needed).
+          try { await call("POST", { sub: sub.toJSON(), device: deviceName(), test: false }); localStorage.setItem(`pt_alerts_${shop.id}`, sub.endpoint); return setState("on"); } catch {}
+        }
+        if (!sub && saved && Notification.permission === "granted") {
+          const fresh = await getPushSub({ ask: false, timeoutMs: 8000 }).catch(() => null);
+          if (fresh) { try { await call("POST", { sub: fresh, device: deviceName(), test: false }); localStorage.setItem(`pt_alerts_${shop.id}`, fresh.endpoint); return setState("on"); } catch {} }
+        }
+        setState(sub && saved === sub.endpoint ? "on" : "off");
       } catch { setState("off"); }
     })();
   }, [shop.id]);
@@ -38,16 +47,19 @@ export default function OrderAlerts({ shop }) {
     const r = await fetch(`/api/shops/${shop.id}/alerts`, { method, headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session?.access_token || ""}` }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || "Could not turn on alerts. Please try again.");
+    return j;
   };
   const turnOn = async (test = true) => {
     setBusy(true); setMsg(null);
     try {
       const sub = await getPushSub({ ask: true, timeoutMs: 20000 });
       if (!sub) { setState(Notification.permission === "denied" ? "blocked" : "off"); throw new Error("Please tap Allow when the phone asks about notifications."); }
-      await call("POST", { sub, device: deviceName(), test });
+      const j = await call("POST", { sub, device: deviceName(), test });
       localStorage.setItem(`pt_alerts_${shop.id}`, sub.endpoint);
       setState("on");
-      setMsg({ ok: true, text: tr("Done. A test alert was sent. Lock the phone and place a test order to check.") });
+      setMsg(j.testFailed
+        ? { ok: false, text: tr("Alerts are saved, but the test didn't reach this phone. Check that notifications are allowed for Chrome, then tap Send test alert.") }
+        : { ok: true, text: tr("Done. A test alert was sent. Lock the phone and place a test order to check.") });
     } catch (e) { setMsg({ ok: false, text: tr(e.message) }); }
     setBusy(false);
   };

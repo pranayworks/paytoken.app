@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { LayoutDashboard, ClipboardList, Armchair, CalendarClock, BookOpen, BarChart3, QrCode, Users, Settings, LogOut, Menu, X, ExternalLink, Store, Lock, Languages, UserCheck, Tv, Package, ShoppingBag } from "lucide-react";
 import Logo from "@/components/brand/Logo";
 import ShopSwitcher from "@/components/owner/ShopSwitcher";
+import AlertKeeper from "@/components/kot/AlertKeeper";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import { hasFeature } from "@/lib/features";
 import { OWNER_TEXT, PAGES } from "@/lib/ownerText";
@@ -65,6 +66,7 @@ export default function OwnerShell({ shop, page, actions, children }) {
   return (
     <LangCtx.Provider value={{ lang, w, demo: !!shop.is_demo }}>
       <div className="ad-root own">
+        {!shop.is_demo && <AlertKeeper shopId={shop.id} />}
         <aside className={`ad-side${open ? " open" : ""}`}>
           <div className="ad-brand">
             <div className="ad-brand-mark"><Logo variant="onDark" height={26} /><ShopSwitcher shop={shop} page={page} label={translate(lang, "Switch shop")} /></div>

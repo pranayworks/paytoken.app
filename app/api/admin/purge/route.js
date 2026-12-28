@@ -23,6 +23,13 @@ export async function POST(req) {
     return NextResponse.json({ error: "Type the shop's exact name to confirm." }, { status: 400 });
   }
   if (shop.autopay_status === "ACTIVE") return NextResponse.json({ error: "Cancel this shop's AutoPay first, so it isn't charged again." }, { status: 409 });
+  // Customers' wallet money must be given back before a shop's data is deleted.
+  const { data: held, error: wErr } = await db.from("wallets").select("id, balance").eq("shop_id", shopId).gt("balance", 0).limit(1000);
+  if (!wErr && held?.length) {
+    let owed = 0;
+    for (const w of held) { const { data: r } = await db.rpc("wallet_refundable", { p_wallet: w.id }); owed += Number(r?.refundable || 0); }
+    if (owed > 0) return NextResponse.json({ error: `Customers still have ₹${owed.toLocaleString("en-IN")} in this shop's wallet. Use "Shop leaving → Give everyone their money back" first.` }, { status: 409 });
+  }
 
   // Food photos first (files can only be removed through the storage API).
   let photos = 0;

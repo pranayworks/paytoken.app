@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { IndianRupee, Pause, Play, KeyRound, Pencil, Landmark, ExternalLink, MessageCircle, RefreshCw, MapPin, Mail, Phone, ChevronDown, ChevronUp, FileText, Share2, BellRing, History, TrendingUp, TrendingDown, Repeat, Copy, XCircle, Trash2 } from "lucide-react";
+import { IndianRupee, Pause, Play, KeyRound, Pencil, Landmark, ExternalLink, MessageCircle, RefreshCw, MapPin, Mail, Phone, ChevronDown, ChevronUp, FileText, Share2, BellRing, History, TrendingUp, TrendingDown, Repeat, Copy, XCircle, Trash2, SlidersHorizontal, LogOut } from "lucide-react";
 import { BUSINESS_TYPES, TYPE_KEYS, typeLabel } from "@/lib/businessTypes";
 import { planState, indiaToday } from "@/lib/dates";
 import { rupees } from "@/lib/format";
@@ -202,8 +202,12 @@ export default function ClientCard({ c, api, reload, cashfree, cashfreeEnv = "sa
         {c.owner_phone && <a className="ad-btn small whatsapp" href={waTo(c.owner_phone, idle ? checkInMessage(c, idle.days) : `Hi ${c.name}, this is Paytoken.`)} target="_blank" rel="noreferrer"><MessageCircle size={14} /> {idle ? "Check in" : "WhatsApp"}</a>}
           {c.payments.length > 0 && <button className="ad-btn small" onClick={() => toggle("history")}>{panel === "history" ? <ChevronUp size={14} /> : <ChevronDown size={14} />} Payments &amp; invoices ({c.payments.length})</button>}
         <button className="ad-btn small" onClick={() => toggle("log")}><History size={14} /> History</button>
+        <button className="ad-btn small" onClick={() => toggle("controls")}><SlidersHorizontal size={14} /> Controls</button>
+        <button className="ad-btn small" onClick={() => toggle("leave")}><LogOut size={14} /> Shop leaving</button>
         <button className="ad-btn small danger" onClick={() => toggle("purge")}><Trash2 size={14} /> Delete data</button>
       </div>
+      {panel === "controls" && <ControlsPanel c={c} notify={notify} />}
+      {panel === "leave" && <LeavePanel c={c} notify={notify} reload={reload} openPanel={setPanel} />}
       {panel === "purge" && <PurgePanel c={c} notify={notify} reload={reload} onClose={() => setPanel("")} />}
 
       {panel === "pay" && <PaymentPanel c={c} act={act} busy={busy} close={() => setPanel("")} invoice={invoice} plans={plans} />}
@@ -459,5 +463,72 @@ function PurgePanel({ c, notify, reload, onClose }) {
         <button type="button" className="ad-btn" onClick={onClose}>Cancel</button>
       </div>
     </form>
+  );
+}
+
+// Team control of one shop: QR orders, cash only, the wallet (money held and refunds).
+function useShopWallet(c, notify) {
+  const api = useAdminApi("/api/admin/clients");
+  const [d, setD] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const call = async (body, ok) => {
+    setBusy(true);
+    const r = await api("POST", { shopId: c.id, ...body });
+    setBusy(false);
+    if (!r.ok) { notify({ tone: "error", text: r.error || "Something went wrong" }); return null; }
+    if (ok) notify({ tone: "ok", text: ok(r) });
+    return r;
+  };
+  const load = async () => { const r = await call({ action: "wallet", op: "summary" }); if (r) setD(r); };
+  useEffect(() => { load(); }, [c.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  return { d, busy, call, load };
+}
+
+function ControlsPanel({ c, notify }) {
+  const { d, busy, call, load } = useShopWallet(c, notify);
+  if (!d) return <div className="ad-sub-panel"><p className="ad-muted">Loading…</p></div>;
+  const sw = async (body, msg) => { if (await call(body, () => msg)) load(); };
+  return (
+    <div className="ad-sub-panel" style={{ display: "grid", gap: 10 }}>
+      <strong>Controls for {c.name}</strong>
+      <div className="ad-actions">
+        {d.qr ? <button className="ad-btn small" disabled={busy} onClick={() => confirm("Pause QR orders? Customers see 'order at the counter'.") && sw({ action: "qrSwitch", qr: false }, "QR orders paused.")}>⏸️ Pause QR orders</button>
+          : <button className="ad-btn small success" disabled={busy} onClick={() => sw({ action: "qrSwitch", qr: true }, "QR orders on.")}>▶️ Turn QR orders on</button>}
+        {d.upi ? <button className="ad-btn small" disabled={busy} onClick={() => confirm("Switch this shop to cash only?") && sw({ action: "qrSwitch", upi: false }, "Cash only now.")}>💵 Cash only</button>
+          : <button className="ad-btn small success" disabled={busy} onClick={() => sw({ action: "qrSwitch", upi: true }, "UPI back on.")}>▶️ Turn UPI on</button>}
+        {d.on ? <button className="ad-btn small" disabled={busy} onClick={() => confirm("Turn the wallet off? Customers can't add or spend, but can still ask for their money back.") && sw({ action: "wallet", op: "off" }, "Wallet off.")}>👛 Turn wallet off</button>
+          : <button className="ad-btn small" disabled={busy} onClick={() => sw({ action: "wallet", op: "on" }, "Wallet on.")}>👛 Turn wallet on</button>}
+      </div>
+      <p style={{ margin: 0 }}>👛 Wallet: <b>{d.on ? "On" : "Off"}</b> · {d.summary.wallets} customers · money held <b>{rupees(d.summary.held)}</b> · owed back if leaving <b>{rupees(d.summary.owed)}</b>{d.summary.requests ? ` · ${d.summary.requests} money-back request(s) waiting` : ""}</p>
+      <p className="ad-muted" style={{ margin: 0, fontSize: 13 }}>QR: <b>{d.qr ? "taking orders" : "paused"}</b> · UPI: <b>{d.upi ? "on" : "cash only"}</b> · Plan: <b>{c.suspended ? "paused" : "active"}</b></p>
+    </div>
+  );
+}
+
+// A shop leaving Paytoken (or removing the QR): the steps, in order, so no customer's money is left behind.
+function LeavePanel({ c, notify, reload, openPanel }) {
+  const { d, busy, call, load } = useShopWallet(c, notify);
+  if (!d) return <div className="ad-sub-panel"><p className="ad-muted">Loading…</p></div>;
+  const s = d.summary;
+  const refundAll = async () => {
+    if (!confirm(`Give every customer their wallet money back (${rupees(s.owed)})? UPI top-ups go back to their UPI now; cash ones wait at the counter. The wallet turns off.`)) return;
+    if (d.on) await call({ action: "wallet", op: "off" });
+    const r = await call({ action: "wallet", op: "refundAll" }, (x) => `UPI: ${rupees(x.result.upiAmount)} back to ${x.result.upiWallets} customer(s). Cash: ${rupees(x.result.cashAmount)} waiting for ${x.result.cashWallets} customer(s) at the counter.`);
+    if (r) load();
+  };
+  const Step = ({ done, n, children }) => <li className={done ? "leave-done" : ""}><b>{done ? "✅" : `${n}.`}</b> <span>{children}</span></li>;
+  return (
+    <div className="ad-sub-panel" style={{ display: "grid", gap: 10 }}>
+      <strong>{c.name} is leaving Paytoken</strong>
+      <ol className="leave-steps">
+        <Step n={1} done={!d.qr}>Stop QR orders: <button className="ad-btn small" disabled={busy || !d.qr} onClick={async () => { if (await call({ action: "qrSwitch", qr: false }, () => "QR orders paused.")) load(); }}>⏸️ Pause QR orders</button> <span className="ad-muted">Customers who scan the old poster see &quot;order at the counter&quot;.</span></Step>
+        <Step n={2} done={!d.on}>Stop new wallet money: <button className="ad-btn small" disabled={busy || !d.on} onClick={async () => { if (await call({ action: "wallet", op: "off" }, () => "Wallet off.")) load(); }}>👛 Turn wallet off</button> <span className="ad-muted">Customers can still open it and ask for their money back.</span></Step>
+        <Step n={3} done={s.owed === 0 && s.requests === 0}>Give wallet money back: owed <b>{rupees(s.owed)}</b>{s.requests ? `, ${s.requests} request(s) waiting` : ""}. <button className="ad-btn small primary" disabled={busy || s.owed === 0} onClick={refundAll}>💸 Give everyone their money back</button> <span className="ad-muted">Cash parts: the owner hands them over from Live orders → 👛 Wallet → Money-back requests.</span></Step>
+        <Step n={4} done={c.autopay_status !== "ACTIVE"}>Stop billing: <button className="ad-btn small" onClick={() => openPanel("autopay")}>Open AutoPay</button> and cancel it. Record any last payment.</Step>
+        <Step n={5} done={c.suspended}>Pause the shop: <button className="ad-btn small" disabled={busy || c.suspended} onClick={async () => { if (confirm(`Pause ${c.name}?`) && await call({ action: "pause" }, () => `${c.name} paused.`)) reload(); }}>Pause</button> <span className="ad-muted">The menu link stays up so customers can still get wallet money back.</span></Step>
+        <Step n={6} done={false}>When the owed money is ₹0 and the owner asks: <button className="ad-btn small danger" disabled={s.owed > 0} onClick={() => openPanel("purge")}>Delete data</button> <span className="ad-muted">Blocked while customers still have money.</span></Step>
+      </ol>
+      <p className="ad-muted" style={{ margin: 0, fontSize: 13 }}>Payments already made go to the shop&apos;s own bank; Paytoken holds nothing. The bonus the shop gave is not refunded. Ask the owner to take down the QR posters.</p>
+    </div>
   );
 }
