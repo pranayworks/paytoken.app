@@ -43,3 +43,8 @@ globalThis.cashfreeRefundState ||= {};
 export const getCashfreeRefund = async (orderId, refundId) => ({ status: globalThis.cashfreeRefundState[refundId] || "PENDING", note: "" });
 globalThis.cashfreeSettlements ||= [];
 export const getSettlements = async () => globalThis.cashfreeSettlements;
+// UPI app links for a payment session: globalThis.upiLinksFail = true makes Cashfree refuse.
+export const upiLinks = async (sessionId) => {
+  if (globalThis.upiLinksFail) throw new Error("cashfree down");
+  return { gpay: `upi://pay?s=${sessionId}&app=gpay`, phonepe: `phonepe://pay?s=${sessionId}`, paytm: `paytmmp://pay?s=${sessionId}`, any: `upi://pay?s=${sessionId}` };
+};
