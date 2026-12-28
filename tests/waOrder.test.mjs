@@ -21,7 +21,7 @@ test("shop code round-trips and only matches a real code", () => {
 
 test("menu link uses the short link when there is one, and always marks WhatsApp", () => {
   assert.equal(menuLink("https://p.test/", { id: ID, slug: "ravi-tea" }), "https://p.test/ravi-tea?via=wa");
-  assert.equal(menuLink("https://p.test", { id: ID, slug: null }), `https://p.test/s/${ID}?via=wa`);
+  assert.equal(menuLink("https://p.test", { id: ID, slug: null }), "https://p.test/m/abcd1234", "no short name: short code link");
 });
 
 test("token link: shop's own WhatsApp first, else Paytoken's number with the shop code, else nothing", () => {
@@ -35,6 +35,7 @@ test("token link: shop's own WhatsApp first, else Paytoken's number with the sho
 
 test("auto-reply fits WhatsApp Business limits and holds the link", () => {
   const long = autoReplyText(`https://paytoken-app.vercel.app/s/${ID}?via=wa`);
+  assert.equal(autoReplyText(menuLink("https://paytoken-app.vercel.app", { id: ID })).split("\n")[0], "Order here 👉 https://paytoken-app.vercel.app/m/abcd1234");
   assert.ok(long.length <= 139, `away message is ${long.length} characters`);
   assert.match(long, /via=wa/);
   assert.match(botReply("Ravi Tea", "https://x/ravi-tea?via=wa"), /Ravi Tea[\s\S]*ravi-tea\?via=wa/);
@@ -55,7 +56,8 @@ test("today's special link carries at most 3 real item ids, and reads back the s
   const l = specialLink("https://p.test", { id: ID, slug: "ravi-tea" }, [I1, "x'; drop", I2, I3, I4]);
   assert.equal(l, `https://p.test/ravi-tea?via=wa&sp=${I1},${I2},${I3}`);
   assert.deepEqual(parseSpecials(new URL(l).searchParams.get("sp")), [I1, I2, I3]);
-  assert.equal(specialLink("https://p.test", { id: ID }, []), `https://p.test/s/${ID}?via=wa`, "no items: plain menu link");
+  assert.equal(specialLink("https://p.test", { id: ID }, []), "https://p.test/m/abcd1234", "no items: plain menu link");
+  assert.equal(specialLink("https://p.test", { id: ID }, [I1]), `https://p.test/m/abcd1234?sp=${I1}`, "code link + special uses ?");
   assert.deepEqual(parseSpecials("<script>," + I1), [I1]);
   assert.deepEqual(parseSpecials(null), []);
   assert.equal(MAX_SPECIALS, 3);
