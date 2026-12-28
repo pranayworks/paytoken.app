@@ -1162,3 +1162,16 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .order-alerts.on { border: 2px solid #16a34a; background: #f0fdf4; }
 .order-alerts.blocked, .order-alerts.ios, .order-alerts.inapp { border: 2px solid #f5b301; background: #fffbeb; }
 .order-alerts-btn { min-height: 50px; font-size: 16px; font-weight: 800; }
+/* Photo crop and zoom */
+.cropper-backdrop { position: fixed; inset: 0; z-index: 60; background: rgb(0 0 0 / .55); display: grid; place-items: center; padding: 12px; }
+.cropper { width: min(640px, 100%); max-height: 96vh; overflow: auto; display: grid; gap: 10px; }
+.cropper-frame { position: relative; width: 100%; overflow: hidden; border-radius: 12px; background: #222; touch-action: none; cursor: grab; user-select: none; display: grid; place-items: center; outline: none; }
+.cropper-frame:active { cursor: grabbing; }
+.cropper-frame:focus-visible { box-shadow: 0 0 0 3px #f5b301; }
+.cropper-frame img { position: absolute; left: 0; top: 0; max-width: none; transform-origin: 0 0; pointer-events: none; }
+.cropper-grid { position: absolute; inset: 0; pointer-events: none; border: 2px solid rgb(255 255 255 / .85); border-radius: 12px;
+  background-image: linear-gradient(rgb(255 255 255 / .35) 1px, transparent 1px), linear-gradient(90deg, rgb(255 255 255 / .35) 1px, transparent 1px);
+  background-size: 33.333% 33.333%; background-position: -1px -1px; }
+.cropper-tools { display: flex; align-items: center; gap: 8px; }
+.cropper-tools input[type="range"] { flex: 1; }
+.cropper-tools button { min-width: 44px; min-height: 44px; font-size: 18px; padding: 0; }
