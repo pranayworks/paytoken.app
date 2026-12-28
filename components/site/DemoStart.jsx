@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 
 const DEMO_SHOP = "de300000-0000-4000-8000-000000000001";
@@ -33,6 +33,14 @@ export default function DemoStart() {
       setBusy(false);
     }
   };
+
+  // /demo?go=1 (the demo shop's own link, shared or bookmarked): open it straight away.
+  const auto = useRef(false);
+  useEffect(() => {
+    if (auto.current) return;
+    auto.current = true;
+    if (new URLSearchParams(window.location.search).get("go") === "1") open();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="card demo-start">

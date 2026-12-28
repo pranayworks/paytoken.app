@@ -23,7 +23,7 @@ export default function DashboardFrame({ children }) {
 function Signed({ children }) {
   const user = useOwner();
   const path = usePathname();
-  if (!user) return <PaytokenLoader />;
+  if (!user) return <div className="ad-root own"><PaytokenLoader /></div>;
   if (path !== "/dashboard") return children; // shop pages have their own sidebar frame
   return (
     <>

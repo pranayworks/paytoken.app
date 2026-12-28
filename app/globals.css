@@ -1128,3 +1128,5 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .demo-locked { display: grid; gap: 10px; justify-items: start; }
 .demo-locked h2 { margin: 0; font-size: 20px; }
 .demo-locked ul { margin: 0; padding-left: 20px; }
+.pt-loader-slow { display: grid; gap: 8px; justify-items: center; text-align: center; padding: 0 20px; }
+.pt-loader-slow p { margin: 0; font-size: 15px; }

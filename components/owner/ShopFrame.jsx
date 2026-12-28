@@ -10,7 +10,18 @@ import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import { DemoBar, DemoLocked, DEMO_LOCKED_PAGES } from "@/components/owner/DemoBits";
 
 // The signed-in login isn't the owner or staff of this shop: say who is signed in and offer the way out.
-function NoAccess({ user }) {
+function NoAccess({ user, shopId }) {
+  // Someone opened the demo shop's link while signed in to their own shop: offer the demo instead.
+  if (shopId === "de300000-0000-4000-8000-000000000001") {
+    return (
+      <main className="wrap" style={{ maxWidth: 560, padding: "48px 16px", display: "grid", gap: 14 }}>
+        <h1 style={{ fontSize: 24 }}>Paytoken demo shop</h1>
+        <p style={{ margin: 0 }}>This link opens the Paytoken demo dashboard.</p>
+        <a className="btn btn-red" href="/demo?go=1">▶ Open the demo</a>
+        <a className="btn" href="/dashboard">Go to my own shop</a>
+      </main>
+    );
+  }
   const who = String(user?.email || "");
   const shown = who.endsWith("@staff.paytoken.app") ? `📱 ${who.split("@")[0]}` : who;
   const again = async () => {
@@ -36,7 +47,7 @@ export default function ShopFrame({ shopId, page = "kot", actions, children }) {
   const user = useOwner();
   const [shop, reload] = useShop(shopId, user);
   if (shop === undefined) return <div className="ad-root own"><PaytokenLoader /></div>;
-  if (!shop || shop.role === "none") return <NoAccess user={user} />;
+  if (!shop || shop.role === "none") return <NoAccess user={user} shopId={shopId} />;
   const allowed = canSee(shop.role, page);
   const body = (
     <OwnerShell shop={shop} page={page} actions={allowed ? actions : null}>

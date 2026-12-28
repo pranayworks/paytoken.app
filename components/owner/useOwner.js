@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 
+const DEMO_ID = "de300000-0000-4000-8000-000000000001";
+
 // Returns the signed-in shop owner, or sends them to /login.
 export function useOwner() {
   const router = useRouter();
@@ -10,7 +12,8 @@ export function useOwner() {
   useEffect(() => {
     const sb = supabaseBrowser();
     // If the login has really ended, sign in again and come straight back to this page.
-    const toLogin = () => router.replace(`/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+    // The demo shop's link opens the demo by itself, never a sign-in form.
+    const toLogin = () => router.replace(window.location.pathname.includes(DEMO_ID) ? "/demo?go=1" : `/login?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
     sb.auth.getSession().then(async ({ data: s }) => {
       if (!s.session) return toLogin();
       const { data, error } = await sb.auth.getUser();
@@ -38,7 +41,7 @@ export function useShop(shopId, user) {
       // An expired or ended login: send them to sign in again and come back here.
       if (error && /jwt|token|auth|401/i.test(`${error.message} ${error.code}`)) {
         await sb.auth.signOut({ scope: "local" }).catch(() => {});
-        window.location.replace(`/login?next=${encodeURIComponent(window.location.pathname)}`);
+        window.location.replace(shopId === DEMO_ID ? "/demo?go=1" : `/login?next=${encodeURIComponent(window.location.pathname)}`);
         return;
       }
       if (!data) return setShop(null);
