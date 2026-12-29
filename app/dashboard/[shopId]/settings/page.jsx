@@ -11,6 +11,7 @@ import GrowthSettings from "@/components/owner/GrowthSettings";
 import BillSettings from "@/components/owner/BillSettings";
 import PrinterPanel from "@/components/owner/PrinterPanel";
 import DataExport from "@/components/owner/DataExport";
+import DirectUpi from "@/components/owner/DirectUpi";
 import OnlinePayments from "@/components/owner/OnlinePayments";
 import WalletSettings from "@/components/owner/WalletSettings";
 import { hasFeature } from "@/lib/features";
@@ -40,6 +41,7 @@ function Settings({ shop, reload }) {
           {shop.allow_cash ? tr(" · cash at counter allowed") : ""}
         </span>
       </div>
+      {(shop.role || "owner") === "owner" && <DirectUpi shop={shop} onChange={reload} />}
       {["owner", "manager"].includes(shop.role || "owner") && <OnlinePayments shop={shop} onChange={reload} />}
       {["owner", "manager"].includes(shop.role || "owner") && <ShopPhoto shop={shop} onChange={reload} />}
       <ShopHours shop={shop} onChange={reload} />

@@ -5,7 +5,7 @@ const APPS = [["gpay", "GPay"], ["phonepe", "PhonePe"], ["paytm", "Paytm"], ["bh
 
 // "Open UPI app directly": GPay / PhonePe / Paytm buttons on our own page. The app the customer used last time
 // opens by itself next time (one less tap). Then the token page takes over and waits for the payment.
-export default function UpiPicker({ links, amount, t, onOpened, onFallback, onClose }) {
+export default function UpiPicker({ links, amount, t, onOpened, onFallback, onClose, fallbackLabel = "" }) {
   const [opening, setOpening] = useState("");
   const tried = useRef(false);
   const open = (key) => {
@@ -34,7 +34,7 @@ export default function UpiPicker({ links, amount, t, onOpened, onFallback, onCl
           <button type="button" className="upi-app" onClick={() => open("default")} disabled={!!opening}>{t.otherUpi}</button>
         </div>
         {opening && <p className="muted" role="status" style={{ textAlign: "center", margin: "12px 0 0" }}>{t.upiOpening}</p>}
-        <button type="button" className="cup-name-btn" style={{ marginTop: 14 }} onClick={onFallback}>{t.upiNoApp}</button>
+        <button type="button" className="cup-name-btn" style={{ marginTop: 14 }} onClick={onFallback}>{fallbackLabel || t.upiNoApp}</button>
       </div>
     </div>
   );

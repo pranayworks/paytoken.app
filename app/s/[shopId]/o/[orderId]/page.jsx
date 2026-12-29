@@ -64,7 +64,7 @@ function TokenView({ orderId }) {
       const data = await r.json();
       setO(data);
       tries++;
-      if (data.status === "awaiting_payment" && tries < 60) timer = setTimeout(load, 3000);
+      if (data.status === "awaiting_payment" && tries < (data.upi ? 300 : 60)) timer = setTimeout(load, data.upi ? 4000 : 3000); // UPI to the shop: up to 15 min for staff to confirm
       else if (data.tableBill && (data.tableBill.paying || (billReturn && data.tableBill.status !== "paid")) && tries < 90) timer = setTimeout(load, 3000);
       else if (data.status === "paid") timer = setTimeout(load, data.ready ? (document.hidden ? 60000 : 15000) : document.hidden ? 15000 : tries < 24 ? 5000 : 10000);
       else if (data.dineIn && data.tableBill && !["paid", "closed"].includes(data.tableBill.status)) timer = setTimeout(load, 20000); // bill can still be paid from here
@@ -160,7 +160,15 @@ function TokenView({ orderId }) {
         </div>
       )}
 
-      {o.status === "awaiting_payment" && (
+      {o.status === "awaiting_payment" && o.upi && <UpiWait o={o} t={t} />}
+      {o.status === "cancelled" && o.upi && !o.refund && (
+        <div className="upi-wait upi-wait-no" role="alert">
+          <b>{o.upi.rejected ? `❌ ${t.upiNotGot(o.shopName)}` : `⌛ ${t.upiTimeUp}`}</b>
+          <span>{t.upiMoneyLeft(o.upi.code)}</span>
+          <a className="btn" href={`/s/${o.shopId}`}>{t.upiOrderAgain}</a>
+        </div>
+      )}
+      {o.status === "awaiting_payment" && !o.upi && (
         <div className="pay-check" role="status">
           <b>⏳ {t.payChecking}</b>
           <span>{t.payDontAgain}</span>
@@ -195,11 +203,11 @@ function TokenView({ orderId }) {
       {o.cancelUntil && <CancelOrder orderId={orderId} code={code} until={o.cancelUntil} amount={o.amount} online={o.paymentMode === "cashfree"} t={t} onDone={() => setReloadKey((k) => k + 1)} />}
       {o.status === "paid" && o.ready && <div className="ready-box" role="alert">🔔 {t.readyNow}</div>}
       {o.status === "handed_over" && <p style={{ fontWeight: 700 }}>{t.collected}</p>}
-      {o.status === "cancelled" && !o.refund && <p className="err">{t.cancelled}</p>}
+      {o.status === "cancelled" && !o.refund && !o.upi && <p className="err">{t.cancelled}</p>}
       {o.refund && (
         <div className="refund-box" role="status">
           <b>{o.refund.byCustomer ? `✓ ${t.youCancelled}` : `😔 ${t.ranOut(o.refund.items.map((x) => `${x.qty} × ${tr(x.name)}`).join(", "))}`}</b>
-          <span>{o.refund.how.includes("wallet") ? t.refundWallet(rupees(o.refund.amount)) : o.refund.how.includes("online") ? t.refundOnline(rupees(o.refund.amount)) : o.refund.how.includes("cash") ? t.refundCash(rupees(o.refund.amount)) : o.refund.how.includes("unpaid") ? (o.refund.byCustomer ? t.nothingToPay : t.refundLess(rupees(o.refund.amount))) : o.refund.how.includes("test") ? t.testRefund : t.refundOnline(rupees(o.refund.amount))}</span>
+          <span>{o.refund.how.includes("wallet") ? t.refundWallet(rupees(o.refund.amount)) : o.refund.how.includes("online") ? t.refundOnline(rupees(o.refund.amount)) : o.refund.how.includes("upi") ? t.refundUpi(rupees(o.refund.amount)) : o.refund.how.includes("cash") ? t.refundCash(rupees(o.refund.amount)) : o.refund.how.includes("unpaid") ? (o.refund.byCustomer ? t.nothingToPay : t.refundLess(rupees(o.refund.amount))) : o.refund.how.includes("test") ? t.testRefund : t.refundOnline(rupees(o.refund.amount))}</span>
         </div>
       )}
 
@@ -283,5 +291,32 @@ export default function TokenPage({ params }) {
         <TokenView orderId={orderId} />
       </Suspense>
     </main>
+  );
+}
+
+// Paid straight to the shop's UPI ID: the shop checks its soundbox / UPI app and taps Received.
+function UpiWait({ o, t }) {
+  const [, tick] = useState(0);
+  useEffect(() => { const id = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(id); }, []);
+  const left = Math.max(0, Math.round((new Date(o.upi.waitUntil).getTime() - Date.now()) / 1000));
+  const mm = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+  const open = (url) => { try { window.location.href = url; } catch {} };
+  return (
+    <div className="upi-wait" role="status">
+      <b>⏳ {t.upiWaiting(o.shopName)}</b>
+      <span className="upi-wait-code">{t.upiCode} <strong>{o.upi.code}</strong> · {rupees(o.amount)}</span>
+      {o.upi.links?.default && <span className="upi-wait-to">{t.upiPayTo(new URLSearchParams(o.upi.links.default.split("?")[1] || "").get("pa") || "")}</span>}
+      <span className="muted">{t.upiWaitNote(mm)}</span>
+      {o.upi.links && (
+        <details className="upi-wait-again">
+          <summary>{t.upiNotPaid}</summary>
+          <div className="upi-grid">
+            {[["gpay", "GPay"], ["phonepe", "PhonePe"], ["paytm", "Paytm"], ["default", t.otherUpi]].filter(([k]) => o.upi.links[k]).map(([k, label]) => (
+              <button key={k} type="button" className="upi-app" onClick={() => open(o.upi.links[k])}>{label}</button>
+            ))}
+          </div>
+        </details>
+      )}
+    </div>
   );
 }

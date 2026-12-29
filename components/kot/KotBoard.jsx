@@ -13,6 +13,7 @@ import KotSlip from "@/components/kot/KotSlip";
 import NewOrderAlert from "@/components/kot/NewOrderAlert";
 import SoldOutPanel from "@/components/kot/SoldOutPanel";
 import WaiterCalls from "@/components/kot/WaiterCalls";
+import UpiChecks from "@/components/kot/UpiChecks";
 import { isUpcoming } from "@/lib/schedule";
 import PrinterPanel from "@/components/owner/PrinterPanel";
 import CashCount from "@/components/owner/CashCount";
@@ -114,6 +115,7 @@ export default function KotBoard({ shop }) {
         {canPrint && <PrinterPanel compact allowAuto />}
         <CashCount shop={shop} />
         <NewOrderAlert pending={unseen} onSeen={() => setUnseen([])} />
+        {shop.upi_direct && <UpiChecks shopId={shop.id} onDone={load} />}
         {hasFeature(shop, "tables") && Number(shop.table_count || 0) > 0 && <WaiterCalls shopId={shop.id} />}
         <TokenMatch shopId={shop.id} onDone={load} />
         <FindPayment shopId={shop.id} onFound={load} />

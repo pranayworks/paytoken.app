@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { upiOn } from "@/lib/upiDirect";
 import { topupRoute } from "@/lib/wallet";
 import { takesBookings } from "@/lib/booking";
 import { guardOn } from "@/lib/geo";
@@ -21,7 +22,7 @@ export async function GET(_req, { params }) {
   if (!isUuid(shopId)) return NextResponse.json({ error: "Shop not found" }, { status: 404 });
   const db = supabaseAdmin();
   const { data: shop, error: shopError } = await selectCompat((c) => db.from("shops").select(c).eq("id", shopId).maybeSingle(),
-    "id, name, area, owner_id, payment_mode, accepting_orders, upsell_item_id, opens_at, closes_at, closed_days, suspended, business_type, allow_cash, features, table_count, cf_vendor_id, cf_vendor_status, menu_filters, bill_name, bill_address, bill_phone, owner_phone, geo_guard, geo_lat, geo_lng, instagram, show_diet_filter, show_cat_filter, loyalty_every, loyalty_cap, night_price, cover_url, bookings_on, upi_paused, wallet_on, wallet_bonus", ["wallet_on", "wallet_bonus", "upi_paused", "cover_url", "bookings_on", "night_price", "loyalty_every", "loyalty_cap", "show_diet_filter", "show_cat_filter", "allow_cash", "features", "table_count", "menu_filters", "bill_name", "bill_address", "bill_phone", "owner_phone", "geo_guard", "geo_lat", "geo_lng", "instagram"]);
+    "id, name, area, owner_id, payment_mode, accepting_orders, upsell_item_id, opens_at, closes_at, closed_days, suspended, business_type, allow_cash, features, table_count, cf_vendor_id, cf_vendor_status, menu_filters, bill_name, bill_address, bill_phone, owner_phone, geo_guard, geo_lat, geo_lng, instagram, show_diet_filter, show_cat_filter, loyalty_every, loyalty_cap, night_price, cover_url, bookings_on, upi_paused, wallet_on, wallet_bonus, upi_direct, upi_vpa", ["upi_direct", "upi_vpa", "wallet_on", "wallet_bonus", "upi_paused", "cover_url", "bookings_on", "night_price", "loyalty_every", "loyalty_cap", "show_diet_filter", "show_cat_filter", "allow_cash", "features", "table_count", "menu_filters", "bill_name", "bill_address", "bill_phone", "owner_phone", "geo_guard", "geo_lat", "geo_lng", "instagram"]);
   if (shop) shop.allow_cash = shop.allow_cash === true; // cash option only once the database supports it
   if (shop) shop.menu_filters = Array.isArray(shop.menu_filters) ? shop.menu_filters : [];
   if (shopError) return NextResponse.json({ error: "Could not load the shop" }, { status: 500 });
@@ -69,7 +70,9 @@ export async function GET(_req, { params }) {
   // cost one server call per 15 s instead of one each. Menu edits show within ~15 s.
   // A paused shop (plan not paid) shows the "ordering is paused" message, like the owner's own pause.
   // Online payment off (the shop's Cashfree account has a problem): customers are sent to the counter.
-  shop.online_pay_down = shop.upi_paused === true || await onlinePayDown(db, shop);
+  // "Use my own UPI ID": customers pay straight to the shop's UPI ID (no gateway), so Cashfree's health doesn't matter.
+  shop.upi_own = upiOn(shop);
+  shop.online_pay_down = shop.upi_paused === true || (!shop.upi_own && await onlinePayDown(db, shop));
   // Wallet: UPI top-up only to the shop's own account (or test mode); otherwise customers pay cash at the counter.
   // Wallet off (or shop paused) but customers still hold money: show "👛 Wallet: get your money back".
   if (!shop.wallet_on || shop.suspended) {
@@ -81,7 +84,7 @@ export async function GET(_req, { params }) {
   // Business details shown at the bottom of the menu (payment companies check these on the shop's page).
   shop.contact = { name: shop.bill_name || shop.name, address: shop.bill_address || shop.area || "", phone: shop.bill_phone || "" }; // only the number the owner chose for bills, never their private number
   shop.geoGuard = guardOn(shop); // the phone sends its location with the order; the shop's own spot stays private
-  const { suspended, owner_id, cf_vendor_id, cf_vendor_status, bill_name, bill_address, bill_phone, owner_phone, geo_guard, geo_lat, geo_lng, ...publicShop } = shop;
+  const { upi_direct, upi_vpa, suspended, owner_id, cf_vendor_id, cf_vendor_status, bill_name, bill_address, bill_phone, owner_phone, geo_guard, geo_lat, geo_lng, ...publicShop } = shop;
   if (suspended) publicShop.accepting_orders = false;
   return NextResponse.json(
     { shop: publicShop, items, popular: popularItemIds(today || []), suggest, hours },
