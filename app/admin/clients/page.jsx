@@ -14,7 +14,7 @@ import { monthlyValue } from "@/lib/plans";
 
 // "All" leaves out deleted shops; they have their own filter.
 const FILTERS = [["all", "All"], ["active", "Active"], ["due", "Renews soon"], ["overdue", "Overdue"], ["idle", "Not using"], ["paused", "Paused"], ["none", "No plan date"],
-  ["live", "Live payments"], ["test", "Test payments"], ["paydown", "Payments down"], ["deleted", "Deleted"]];
+  ["live", "Live payments"], ["test", "Test payments"], ["paydown", "Payments down"], ["kyc", "Verify owner"], ["unverified", "Not verified"], ["deleted", "Deleted"]];
 
 // Every client shop: plan, payments, pause/resume, login links and payout accounts.
 export default function ClientsPage() {
@@ -61,6 +61,8 @@ export default function ClientsPage() {
     if (k === "live") return c.payment_mode === "cashfree";
     if (k === "test") return c.payment_mode !== "cashfree";
     if (k === "paydown") return c.gateway?.status === "down";
+    if (k === "kyc") return c.kyc?.status === "pending";
+    if (k === "unverified") return !c.team_shop && !c.is_demo && c.kyc?.status !== "approved";
     return st === k;
   };
   const count = (k) => everyone.filter((c) => is(c, k)).length;

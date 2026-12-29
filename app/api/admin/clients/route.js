@@ -96,7 +96,7 @@ export async function GET(req) {
     const r = await db.from("shop_gateways").select("shop_id, client_id, status, issue, detail, checked_at, down_since").limit(5000);
     return r.error ? db.from("shop_gateways").select("shop_id, client_id, status, issue, checked_at, down_since").limit(5000) : r; // before update 055
   };
-  const [shopsRes, paysRes, emails, agreedRes, usageRows, gwRes] = await Promise.all([
+  const [shopsRes, paysRes, emails, agreedRes, usageRows, gwRes, kycRes] = await Promise.all([
     selectCompat((c) => db.from("shops").select(c).order("created_at", { ascending: false }).limit(1000), COLS, NEW_SHOP_COLS),
     selectCompat((c) => db.from("client_payments").select(c).order("paid_on", { ascending: false }).limit(5000),
       "id, shop_id, amount, paid_on, method, note, invoice_seq, period_from, period_to, kind", ["invoice_seq", "period_from", "period_to", "kind"]),
@@ -106,7 +106,10 @@ export async function GET(req) {
     db.rpc("client_usage").then((r) => r.data || [], () => []),
     // Shops' own Cashfree accounts (only status, never keys). Empty until database update 030.
     gwQuery(),
+    // Owner verification status only (never photos). Empty until database update 066.
+    db.from("shop_kyc").select("shop_id, status, owner_name, submitted_at, reject_reason").limit(5000).then((r) => r, () => ({ data: [] })),
   ]);
+  const kyc = Object.fromEntries((kycRes?.data || []).map((k) => [k.shop_id, k]));
   const { data: shops, error } = shopsRes;
   if (error) return fail("Could not load clients", 500);
   const pays = paysRes.data;
@@ -123,7 +126,7 @@ export async function GET(req) {
     cashfreeEnv: process.env.CASHFREE_ENV === "production" ? "production" : "sandbox",
     whatsappApi: !!(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID),
     agreementVersion: AGREEMENT_VERSION,
-    clients: (shops || []).map((s) => ({ ...s, gateway: gateway[s.id] || null, team_shop: isTeamOwner(s.owner_id), agreement: agreement[s.id] || null, usage: usage[s.id] || null, owner_email: emails[s.owner_id] || "", payments: byShop[s.id] || [], total_paid: (byShop[s.id] || []).reduce((n, p) => n + p.amount, 0) })),
+    clients: (shops || []).map((s) => ({ ...s, gateway: gateway[s.id] || null, team_shop: isTeamOwner(s.owner_id), agreement: agreement[s.id] || null, kyc: kyc[s.id] || null, usage: usage[s.id] || null, owner_email: emails[s.owner_id] || "", payments: byShop[s.id] || [], total_paid: (byShop[s.id] || []).reduce((n, p) => n + p.amount, 0) })),
   });
 }
 

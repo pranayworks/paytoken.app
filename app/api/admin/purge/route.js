@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { KYC_BUCKET } from "@/lib/kyc";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isPlatformAdmin } from "@/lib/admin";
 import { isUuid } from "@/lib/format";
@@ -45,6 +46,13 @@ export async function POST(req) {
       if (files.length < 1000) break;
     }
   } catch { /* the data below is still deleted; photos can be removed in Supabase Storage */ }
+
+  // Owner verification photos go too; the typed record (name, ID type, last 4) is kept with the agreement.
+  try {
+    const { data: k } = await db.from("shop_kyc").select("selfie_path, id_path, shop_photo_path").eq("shop_id", shopId).maybeSingle();
+    const paths = [k?.selfie_path, k?.id_path, k?.shop_photo_path].filter(Boolean);
+    if (paths.length) { await db.storage.from(KYC_BUCKET).remove(paths); await db.from("shop_kyc").update({ selfie_path: null, id_path: null, shop_photo_path: null }).eq("shop_id", shopId); }
+  } catch { /* table not there yet */ }
 
   const { data, error } = await db.rpc("admin_purge_shop", { p_shop: shopId, p_new_owner: admin.id });
   if (error) {

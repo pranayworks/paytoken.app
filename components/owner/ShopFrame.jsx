@@ -3,6 +3,7 @@ import { useOwner, useShop } from "@/components/owner/useOwner";
 import PlanNotice from "@/components/owner/PlanNotice";
 import OpenStatus from "@/components/owner/OpenStatus";
 import AgreementGate from "@/components/owner/AgreementGate";
+import KycGate from "@/components/owner/KycGate";
 import OwnerShell from "@/components/owner/OwnerShell";
 import { canSee, OWNER_TEXT } from "@/lib/ownerText";
 import PaytokenLoader from "@/components/brand/PaytokenLoader";
@@ -53,7 +54,8 @@ export default function ShopFrame({ shopId, page = "kot", actions, children }) {
     <OwnerShell shop={shop} page={page} actions={allowed ? actions : null} status={allowed ? <OpenStatus shop={shop} compact /> : null}>
       {shop.role === "owner" && <PlanNotice shop={shop} reload={reload} page={page} />}
       {shop.is_demo && <DemoBar shop={shop} />}
-      {!allowed ? <div className="card">{OWNER_TEXT.en.notForRole}</div> : shop.is_demo && DEMO_LOCKED_PAGES[page] ? <DemoLocked page={page} /> : children(shop, reload)}
+      {!allowed ? <div className="card">{OWNER_TEXT.en.notForRole}</div> : shop.is_demo && DEMO_LOCKED_PAGES[page] ? <DemoLocked page={page} />
+        : shop.role === "owner" && !shop.is_demo ? <KycGate shop={shop}>{children(shop, reload)}</KycGate> : children(shop, reload)}
     </OwnerShell>
   );
   return shop.role === "owner" && !shop.is_demo ? <AgreementGate shop={shop}>{body}</AgreementGate> : body;

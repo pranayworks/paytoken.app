@@ -128,6 +128,7 @@ export function supabaseAdmin() {
       from: (bucket) => ({
         upload: async (path, buf, opts) => { fakeStorage[`${bucket}/${path}`] = { bytes: buf.length, contentType: opts?.contentType }; return { data: { path }, error: null }; },
         remove: async (paths) => { for (const x of paths) delete fakeStorage[`${bucket}/${x}`]; return { data: [], error: null }; },
+        createSignedUrl: async (path, secs) => ({ data: fakeStorage[`${bucket}/${path}`] ? { signedUrl: `https://fake.supabase.co/storage/v1/object/sign/${bucket}/${path}?token=t&e=${secs}` } : null, error: null }),
         getPublicUrl: (path) => ({ data: { publicUrl: `https://fake.supabase.co/storage/v1/object/public/${bucket}/${path}` } }),
       }),
     },

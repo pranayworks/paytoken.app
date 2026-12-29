@@ -1,7 +1,7 @@
 "use client";
 import PasswordInput from "@/components/PasswordInput";
 import { useEffect, useState } from "react";
-import { IndianRupee, Pause, Play, KeyRound, Pencil, Landmark, ExternalLink, MessageCircle, RefreshCw, MapPin, Mail, Phone, ChevronDown, ChevronUp, FileText, Share2, BellRing, History, TrendingUp, TrendingDown, Repeat, Copy, XCircle, Trash2, SlidersHorizontal, LogOut } from "lucide-react";
+import { IndianRupee, Pause, Play, KeyRound, Pencil, Landmark, ExternalLink, MessageCircle, RefreshCw, MapPin, Mail, Phone, ChevronDown, ChevronUp, FileText, Share2, BellRing, History, TrendingUp, TrendingDown, Repeat, Copy, XCircle, Trash2, SlidersHorizontal, LogOut, ShieldCheck } from "lucide-react";
 import { BUSINESS_TYPES, TYPE_KEYS, typeLabel } from "@/lib/businessTypes";
 import { planState, indiaToday } from "@/lib/dates";
 import { rupees } from "@/lib/format";
@@ -15,6 +15,7 @@ import { PAYMENT_KINDS, planOf, planPrice } from "@/lib/plans";
 import PlanPicker from "./PlanPicker";
 import { FEATURES, FEATURE_KEYS } from "@/lib/features";
 import { isDeletedShop, deletedWas } from "@/lib/deletedShop";
+import { ID_TYPES } from "@/lib/kyc";
 
 const fmtDate = (d) => (d ? new Date(`${d}T12:00:00+05:30`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "—");
 export const STATE = {
@@ -176,6 +177,7 @@ export default function ClientCard({ c, api, reload, cashfree, cashfreeEnv = "sa
         <div><dt>Received so far</dt><dd>{rupees(c.total_paid)}</dd></div>
         {"autopay_status" in c && <div><dt>AutoPay</dt><dd><AutopayChip c={c} /></dd></div>}
         <div><dt>Shop agreement</dt><dd>{c.agreement ? `Agreed by ${c.agreement.signer_name} on ${new Date(c.agreement.accepted_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}${agreementVersion && c.agreement.version !== agreementVersion ? " (older version: asked again at next login)" : ""}` : "Not agreed yet (asked at the owner's first login)"}</dd></div>
+        <div><dt>Owner verification</dt><dd><KycChip k={c.kyc} /></dd></div>
         <div><dt>Customer money goes to</dt><dd>{moneyTo(c)}</dd></div>
         <div><dt>Short link</dt><dd><a href={menuUrl} target="_blank" rel="noreferrer">{menuUrl.replace(/^https?:\/\//, "")}</a></dd></div>
       </dl>
@@ -208,10 +210,12 @@ export default function ClientCard({ c, api, reload, cashfree, cashfreeEnv = "sa
         {c.owner_phone && <a className="ad-btn small whatsapp" href={waTo(c.owner_phone, idle ? checkInMessage(c, idle.days) : `Hi ${c.name}, this is Paytoken.`)} target="_blank" rel="noreferrer"><MessageCircle size={14} /> {idle ? "Check in" : "WhatsApp"}</a>}
           {c.payments.length > 0 && <button className="ad-btn small" onClick={() => toggle("history")}>{panel === "history" ? <ChevronUp size={14} /> : <ChevronDown size={14} />} Payments &amp; invoices ({c.payments.length})</button>}
         <button className="ad-btn small" onClick={() => toggle("log")}><History size={14} /> History</button>
+        <button className={`ad-btn small${c.kyc?.status === "pending" ? " primary" : ""}`} onClick={() => toggle("kyc")}><ShieldCheck size={14} /> Verification</button>
         <button className="ad-btn small" onClick={() => toggle("controls")}><SlidersHorizontal size={14} /> Controls</button>
         <button className="ad-btn small" onClick={() => toggle("leave")}><LogOut size={14} /> Shop leaving</button>
         <button className="ad-btn small danger" onClick={() => toggle("purge")}><Trash2 size={14} /> Delete data</button>
       </div>
+      {panel === "kyc" && <KycPanel c={c} notify={notify} reload={reload} />}
       {panel === "controls" && <ControlsPanel c={c} notify={notify} />}
       {panel === "leave" && <LeavePanel c={c} notify={notify} reload={reload} openPanel={setPanel} />}
       {panel === "purge" && <PurgePanel c={c} notify={notify} reload={reload} onClose={() => setPanel("")} />}
@@ -387,6 +391,59 @@ function ClientLog({ id }) {
     <div className="ad-sub-panel" style={{ padding: 0 }}>
       <table className="ad-table"><thead><tr><th>When</th><th>Who</th><th>What</th></tr></thead>
         <tbody>{items.map((a) => <tr key={a.id}><td style={{ whiteSpace: "nowrap" }}>{new Date(a.at).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</td><td>{a.actor_email || "—"}</td><td><strong>{a.action}</strong>{a.details ? <span className="ad-muted"> · {a.details}</span> : null}</td></tr>)}</tbody></table>
+    </div>
+  );
+}
+
+// ---------- Owner verification (photo, ID, shop photo): the team checks and approves ----------
+const KYC_CHIP = { pending: ["blue", "Waiting for your check"], approved: ["green", "Verified"], rejected: ["red", "Rejected: owner must send again"] };
+function KycChip({ k }) {
+  if (!k) return <Badge tone="gray">Not sent yet</Badge>;
+  const [tone, text] = KYC_CHIP[k.status] || KYC_CHIP.pending;
+  return <Badge tone={tone}>{text}</Badge>;
+}
+function KycPanel({ c, notify, reload }) {
+  const api = useAdminApi("/api/admin/kyc");
+  const [k, setK] = useState(undefined);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { api("GET", null, `?shopId=${c.id}`).then((r) => setK(r.ok ? r.kyc : null)); }, [api, c.id]);
+  const decide = async (action) => {
+    if (action === "reject" && reason.trim().length < 3) return notify({ tone: "error", text: "Type why, so the owner knows what to fix." });
+    setBusy(true);
+    const r = await api("POST", { shopId: c.id, action, reason });
+    setBusy(false);
+    if (!r.ok) return notify({ tone: "error", text: r.error || "Could not save." });
+    notify({ tone: "ok", text: action === "approve" ? `${c.name}: owner verified.` : `${c.name}: sent back to the owner.` });
+    setK({ ...k, status: r.status, reject_reason: action === "reject" ? reason : "" });
+    reload();
+  };
+  if (k === undefined) return <div className="ad-sub-panel ad-muted">Loading…</div>;
+  if (!k) return <div className="ad-sub-panel ad-muted">The owner hasn&apos;t sent their photo and ID yet. New shops are asked at their first login; older shops are reminded and locked from 1 Feb 2027.</div>;
+  const when = (d) => (d ? new Date(d).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }) : "—");
+  return (
+    <div className="ad-sub-panel" style={{ display: "grid", gap: 12 }}>
+      <div className="kyc-adm-photos">
+        {[["selfie", "Owner photo"], ["id", "ID card"], ["shop", "Shop front"]].map(([key, label]) => (
+          <figure key={key}>{k.photos?.[key] ? <a href={k.photos[key]} target="_blank" rel="noreferrer"><img src={k.photos[key]} alt={label} /></a> : <div className="kyc-ph">No photo</div>}<figcaption>{label}</figcaption></figure>
+        ))}
+      </div>
+      <dl className="ad-facts">
+        <div><dt>Name (as on ID)</dt><dd>{k.owner_name}</dd></div>
+        <div><dt>Mobile</dt><dd>{k.owner_phone}</dd></div>
+        <div><dt>ID</dt><dd>{ID_TYPES[k.id_type] || k.id_type} ending {k.id_last4}</dd></div>
+        <div><dt>Business proof</dt><dd>{k.business_proof || "—"}</dd></div>
+        <div><dt>Shop address</dt><dd>{k.shop_address}</dd></div>
+        <div><dt>Sent</dt><dd>{when(k.submitted_at)}</dd></div>
+        <div><dt>Status</dt><dd><KycChip k={k} />{k.decided_at ? <span className="ad-muted"> · {when(k.decided_at)} by {k.decided_by}</span> : null}</dd></div>
+      </dl>
+      <p className="ad-muted" style={{ margin: 0, fontSize: 13 }}>Check: the face matches the ID photo, the name matches the ID and the shop agreement, and the shop photo is the real shop. Photo links work for 5 minutes; reopen this panel to see them again.</p>
+      {k.status === "rejected" && <p className="err" style={{ margin: 0 }}>Rejected: {k.reject_reason}</p>}
+      <label style={{ display: "grid", gap: 4 }}>Reason if rejecting (the owner sees this)<input style={{ width: "100%" }} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="e.g. ID photo is blurry, please take it again" /></label>
+      <div className="ad-actions">
+        <button className="ad-btn success" disabled={busy || k.status === "approved"} onClick={() => decide("approve")}><ShieldCheck size={14} /> Approve</button>
+        <button className="ad-btn danger" disabled={busy || k.status === "rejected"} onClick={() => decide("reject")}><XCircle size={14} /> Reject and ask again</button>
+      </div>
     </div>
   );
 }
