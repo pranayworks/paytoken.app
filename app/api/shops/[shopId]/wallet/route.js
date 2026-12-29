@@ -4,6 +4,7 @@ import { isUuid } from "@/lib/format";
 import { clientHash } from "@/lib/secure";
 import { isMobile, isPin, findWallet, checkPin, createWallet, startTopup, confirmTopup, bonusFor, makePass, readPass, walletHistory, refundPlan, openRefund, lastRefund, openCounter, TOPUP_MIN, TOPUP_MAX } from "@/lib/wallet";
 import { staffPush } from "@/lib/orderAlert";
+import { ownerWhatsApp } from "@/lib/ownerWa";
 
 export const dynamic = "force-dynamic";
 const fail = (error, status = 400, code = "") => NextResponse.json({ error, ...(code ? { code } : {}) }, { status });
@@ -91,6 +92,7 @@ export async function POST(req, { params }) {
       const { data: req, error } = await db.from("wallet_refunds").insert({ shop_id: shopId, wallet_id: w.id, amount: plan.refundable, upi_amount: plan.upi, cash_amount: plan.cash, bonus_void: plan.bonusLeft }).select("id").single();
       if (error) return fail(/one_open|duplicate/i.test(error.message || "") ? "You already asked. The shop will reply soon." : "Could not send the request.", 409, "already");
       await staffPush(db, shopId, { title: `👛 Wallet money back: ₹${plan.refundable}`, body: `Customer ••${w.last4}${w.name ? ` (${w.name})` : ""} asked for their wallet money back. Open Settings → Prepaid wallet.`, url: `/dashboard/${shopId}/settings#wallet`, tag: `wr-${req.id}` }).catch(() => {});
+      await ownerWhatsApp(db, shopId, `👛 Wallet money back: customer ••${w.last4} asked for ₹${plan.refundable}. Approve or reject in Paytoken → Settings → Prepaid wallet.`);
       return NextResponse.json({ ok: true, ...(await view(w)) });
     }
     // "I'll pay cash at the counter": the owner gets an alert and adds it when the cash is handed over.

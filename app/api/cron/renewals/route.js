@@ -16,6 +16,7 @@ import { isDeletedShop } from "@/lib/deletedShop";
 import { teamEmail } from "@/lib/teamEmail";
 import { scriptConfigured, emailConfigured, scriptEmail } from "@/lib/googleScript";
 import { planEmail } from "@/lib/ownerEmail";
+import { ownerWhatsApp } from "@/lib/ownerWa";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -122,6 +123,7 @@ export async function GET(req) {
       paused.push(s);
       s.suspended = true;
       await ownerNotice(db, s, "paused");
+      await ownerWhatsApp(db, s.id, `⏸️ QR orders are paused because your Paytoken plan wasn't paid. Open Paytoken and tap Pay now to switch them back on straight away.`);
       await logActivity(db, null, { action: "Paused automatically", type: "client", id: s.id, name: s.name, details: `Plan ended ${niceDate(s.paid_until)} and was not paid within ${grace} days` });
     }
     result.autoPaused = paused.length;

@@ -35,6 +35,7 @@ export default function PlanNotice({ shop, reload }) {
   const [msg, setMsg] = useState(null);
   const [askPhone, setAskPhone] = useState(false);
   const [phone, setPhone] = useState("");
+  const [choices, setChoices] = useState(null); // { cycle, monthly, yearly, saving } from the server
 
   // Back from the payment page: ?planpay=<id>. Ask the server (it checks with Cashfree) a few times.
   useEffect(() => {
@@ -60,6 +61,12 @@ export default function PlanNotice({ shop, reload }) {
     return () => { stop = true; };
   }, [shop.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const payable = amount > 0 && (raw === "due" || raw === "overdue" || !!shop.auto_paused_at);
+  useEffect(() => {
+    if (!payable) return;
+    call(shop.id, "GET", { query: "?choices=1" }).then(setChoices).catch(() => {});
+  }, [shop.id, payable]); // eslint-disable-line react-hooks/exhaustive-deps
+
   let text = "";
   if (shop.suspended && shop.auto_paused_at) text = tr("⏸️ Your Paytoken plan wasn't paid, so QR orders are paused. Pay now to switch them back on straight away.");
   else if (shop.suspended) text = tr("⏸️ Your Paytoken plan is paused, so customers can't order by QR right now. Contact us to continue.");
@@ -70,11 +77,11 @@ export default function PlanNotice({ shop, reload }) {
   // "Pay now" for an unpaid plan (not for a shop the team paused by hand for another reason).
   const canPay = amount > 0 && (state === "due" || state === "overdue" || shop.auto_paused_at);
 
-  const pay = async () => {
+  const pay = async (cycle) => {
     if (askPhone && !isMobile(phone)) return setMsg({ ok: false, text: tr("Please enter your 10-digit mobile number.") });
-    setBusy(true); setMsg(null);
+    setBusy(cycle || true); setMsg(null);
     try {
-      const r = await call(shop.id, "POST", { body: askPhone ? { phone } : {} });
+      const r = await call(shop.id, "POST", { body: { ...(askPhone ? { phone } : {}), ...(cycle ? { cycle } : {}) } });
       await openCashfreeCheckout({ paymentSessionId: r.paymentSessionId, env: r.cashfreeEnv });
     } catch (e) {
       if (e.code === "phone") setAskPhone(true);
@@ -89,10 +96,25 @@ export default function PlanNotice({ shop, reload }) {
       <div style={{ display: "flex", gap: 12, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>
         <strong>{text}</strong>
         <div className="row" style={{ gap: 8 }}>
-          {canPay && <button className="btn btn-red" onClick={pay} disabled={busy}>{busy ? tr("Opening payment…") : tr("Pay {amount} now", { amount: rupees(amount) })}</button>}
+          {canPay && !choices?.yearly && <button className="btn btn-red" onClick={() => pay(choices?.cycle)} disabled={!!busy}>{busy ? tr("Opening payment…") : tr("Pay {amount} now", { amount: rupees(choices?.[choices?.cycle] || amount) })}</button>}
           {wa && <a className="btn" href={wa} target="_blank" rel="noreferrer" style={{ background: "#25d366", color: "#08321a" }}>{tr("WhatsApp us")}</a>}
         </div>
       </div>
+      {canPay && choices?.yearly && (
+        <div className="plan-pick">
+          {choices.monthly && (
+            <button className="btn plan-pick-btn" onClick={() => pay("monthly")} disabled={!!busy}>
+              <span>{busy === "monthly" ? tr("Opening payment…") : tr("Pay for 1 month")}</span>
+              <strong>{rupees(choices.monthly)}</strong>
+            </button>
+          )}
+          <button className="btn btn-red plan-pick-btn" onClick={() => pay("yearly")} disabled={!!busy}>
+            <span>{busy === "yearly" ? tr("Opening payment…") : tr("Pay for 1 year")}</span>
+            <strong>{rupees(choices.yearly)}</strong>
+            {choices.saving > 0 && <em>{tr("Save {amount}", { amount: rupees(choices.saving) })}</em>}
+          </button>
+        </div>
+      )}
       {askPhone && (
         <label style={{ fontSize: 14, fontWeight: 600, maxWidth: 280 }}>{tr("Your mobile number (for the UPI payment)")}
           <input type="tel" inputMode="numeric" maxLength={10} value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))} placeholder="9876543210" style={{ width: "100%", marginTop: 4 }} />

@@ -3,13 +3,13 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isUuid } from "@/lib/format";
 import { shopUser } from "@/lib/accounts";
 import { createCashfreeOrder, cashfreeConfigured, cashfreeEnv } from "@/lib/cashfree";
-import { confirmPlanOrder } from "@/lib/planPay";
+import { confirmPlanOrder, planChoices } from "@/lib/planPay";
 import { isDeletedShop } from "@/lib/deletedShop";
 
 export const dynamic = "force-dynamic";
 const fail = (error, status = 400, code = "") => NextResponse.json({ error, ...(code ? { code } : {}) }, { status });
 const isMobile = (p) => typeof p === "string" && /^[6-9]\d{9}$/.test(p);
-const COLS = "id, name, owner_id, plan_name, plan_amount, billing_cycle, owner_phone, paid_until, suspended, admin_note";
+const COLS = "id, name, owner_id, plan_name, plan_key, plan_amount, billing_cycle, owner_phone, paid_until, suspended, admin_note";
 
 // "Pay now": the shop owner pays their Paytoken plan by UPI. The money goes to Paytoken's own Cashfree account;
 // once Cashfree confirms it, the plan is extended and the shop switches back on by itself.
@@ -21,10 +21,16 @@ export async function POST(req, { params }) {
   if (!me || me.role !== "owner") return fail("Only the shop owner can pay the plan", 403);
   const shop = me.shop;
   if (isDeletedShop(shop)) return fail("This shop was closed.", 409);
-  const amount = Number(shop.plan_amount);
-  if (!Number.isInteger(amount) || amount <= 0) return fail("Your plan price isn't set yet. Please contact Paytoken.", 400, "noPlan");
-  if (!cashfreeConfigured()) return fail("Online payment isn't available right now. Please contact Paytoken.", 503, "notSetUp");
   const b = await req.json().catch(() => ({}));
+  // Monthly or yearly: the owner picks; the price always comes from the server, never from the browser.
+  const choices = await planChoices(db, shop);
+  const want = b?.cycle === "yearly" || b?.cycle === "monthly" ? b.cycle : choices.cycle;
+  const amount = choices[want];
+  if (!Number.isInteger(amount) || amount <= 0) {
+    if (want !== choices.cycle) return fail("Yearly payment isn't available for your plan. Please contact Paytoken.", 400, "noCycle");
+    return fail("Your plan price isn't set yet. Please contact Paytoken.", 400, "noPlan");
+  }
+  if (!cashfreeConfigured()) return fail("Online payment isn't available right now. Please contact Paytoken.", 503, "notSetUp");
   const phone = isMobile(b?.phone) ? b.phone : isMobile(shop.owner_phone) ? shop.owner_phone : null;
   if (!phone) return fail("Please enter your 10-digit mobile number.", 400, "phone");
 
@@ -34,7 +40,7 @@ export async function POST(req, { params }) {
   if (cErr) return fail("Please ask Paytoken to run the latest database update (031).", 503);
   if ((count || 0) >= 5) return fail("Too many tries. Please wait a few minutes.", 429, "tooMany");
 
-  const months = shop.billing_cycle === "yearly" ? 12 : 1;
+  const months = want === "yearly" ? 12 : 1;
   const { data: po, error } = await db.from("plan_orders").insert({ shop_id: shopId, amount, months, status: "awaiting", created_by: me.user.id }).select("id, amount").single();
   if (error || !po) return fail("Could not start the payment.", 500);
   const site = (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/+$/, "");
@@ -53,7 +59,16 @@ export async function POST(req, { params }) {
 // After paying: asks Cashfree whether the money arrived. { status: "paid", paidUntil } once it has.
 export async function GET(req, { params }) {
   const { shopId } = await params;
-  const id = new URL(req.url).searchParams.get("po") || "";
+  const url = new URL(req.url);
+  // ?choices=1 → what the owner can pay: { cycle, monthly, yearly, saving }.
+  if (url.searchParams.get("choices")) {
+    if (!isUuid(shopId)) return fail("Invalid request");
+    const db = supabaseAdmin();
+    const me = await shopUser(req, db, shopId, COLS);
+    if (!me || me.role !== "owner") return fail("Not allowed", 403);
+    return NextResponse.json(await planChoices(db, me.shop));
+  }
+  const id = url.searchParams.get("po") || "";
   if (!isUuid(shopId) || !isUuid(id)) return fail("Invalid request");
   const db = supabaseAdmin();
   const me = await shopUser(req, db, shopId, "id, name, owner_id");

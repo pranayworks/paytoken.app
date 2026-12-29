@@ -15,7 +15,7 @@ export default function GrowthSettings({ shop, items, onChange }) {
 
   const save = async (patch, okText) => {
     const { error } = await supabaseBrowser().from("shops").update(patch).eq("id", shop.id);
-    setMsg(error ? (error.message.includes("google_review_url") ? "The review link must start with https://" : error.message) : okText);
+    setMsg(error ? (error.message.includes("google_review_url") ? "The review link must start with https://" : error.message.includes("wa_alerts") ? "Please ask Paytoken to run the latest database update (061)." : error.message) : okText);
     if (!error) onChange();
   };
 
@@ -65,6 +65,22 @@ export default function GrowthSettings({ shop, items, onChange }) {
         </div>
         {shop.summary_enabled && <span className="okmsg" style={{ fontSize: 14 }}>✓ On, sending to {shop.summary_phone}</span>}
       </form>
+      )}
+      {hasFeature(shop, "wa_summary") && (
+        <label style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+          <input type="checkbox" checked={!!shop.wa_alerts} style={{ width: 22, height: 22, minHeight: 0, marginTop: 2 }}
+            onChange={(e) => {
+              if (e.target.checked && !/^[6-9]\d{9}$/.test(shop.summary_phone || shop.owner_phone || "")) return setMsg(tr("Add your WhatsApp number above first."));
+              save({ wa_alerts: e.target.checked }, e.target.checked ? "WhatsApp alerts turned on. Settings saved." : "WhatsApp alerts turned off. Settings saved.");
+            }} />
+          <span style={{ display: "grid", gap: 2 }}>
+            <strong>🔔 {tr("WhatsApp alerts")}</strong>
+            <span className="muted" style={{ fontSize: 14 }}>
+              {tr("A WhatsApp message when stock runs low or finishes, when a customer asks for wallet money back, and if QR orders get paused for an unpaid plan.")}
+            </span>
+            {shop.wa_alerts && <span className="okmsg" style={{ fontSize: 14 }}>{tr("✓ On, sending to {phone}", { phone: shop.summary_phone || shop.owner_phone })}</span>}
+          </span>
+        </label>
       )}
       <label className="row" style={{ gap: 10, alignItems: "flex-start", flexWrap: "nowrap" }}>
         <input type="checkbox" checked={!!shop.show_on_website} style={{ minHeight: 24, width: 24, flex: "none" }}

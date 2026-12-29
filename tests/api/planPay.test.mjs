@@ -166,3 +166,72 @@ test("every payment is written to your sheet: Pay now, with the shop, amount and
     delete process.env.GOOGLE_SCRIPT_URL; delete process.env.GOOGLE_SCRIPT_SECRET;
   }
 });
+
+// ---- Yearly: the owner can pick 1 month or 1 year when paying ----
+const choicesOf = () => planPay.GET(new Request(`https://x.test/api/shops/${SHOP}/plan-pay?choices=1`, { headers: { authorization: "Bearer owner-token" } }), { params: Promise.resolve({ shopId: SHOP }) }).then(res);
+const withPlan = (yearly) => { db.plans = [{ id: "p1", key: "chai", monthly_price: 2000, yearly_price: yearly }]; db.shops[0].plan_key = "chai"; };
+
+test("yearly: offered only when the plan has a yearly price cheaper than 12 months", async () => {
+  withPlan(null);
+  let c = await choicesOf();
+  assert.equal(c.status, 200, JSON.stringify(c.json));
+  assert.equal(c.json.monthly, 2000);
+  assert.equal(c.json.yearly, null);
+  assert.equal((await pay({ cycle: "yearly" })).json.code, "noCycle", "no yearly price: refused");
+  withPlan(30000);
+  assert.equal((await choicesOf()).json.yearly, null, "dearer than 12 months: not shown");
+  withPlan(20000);
+  c = await choicesOf();
+  assert.equal(c.json.yearly, 20000);
+  assert.equal(c.json.saving, 4000);
+  // only the owner sees it
+  const staff = await planPay.GET(new Request(`https://x.test/api/shops/${SHOP}/plan-pay?choices=1`, { headers: { authorization: "Bearer cashier-token" } }), { params: Promise.resolve({ shopId: SHOP }) }).then(res);
+  assert.equal(staff.status, 403);
+});
+
+test("yearly: paying for a year extends the plan 12 months and moves the shop to yearly billing", async () => {
+  withPlan(20000);
+  const r = await pay({ cycle: "yearly", amount: 1 });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.equal(r.json.amount, 20000, "price from the server, never the browser");
+  assert.equal(globalThis.cashfreeCreated.at(-1).amountRupees, 20000);
+  assert.equal(db.plan_orders.at(-1).months, 12);
+  globalThis.cashfreeStatus[r.json.paymentId] = { status: "PAID", amount: 2000, ref: "y1" };
+  assert.equal((await check(r.json.paymentId)).json.status, "awaiting", "a month's money for a yearly order is refused");
+  globalThis.cashfreeStatus[r.json.paymentId] = { status: "PAID", amount: 20000, ref: "y2" };
+  assert.equal((await check(r.json.paymentId)).json.status, "paid");
+  const s = db.shops[0];
+  assert.equal(s.billing_cycle, "yearly");
+  assert.equal(s.plan_amount, 20000);
+  const { addMonths } = await import("../../lib/dates.js");
+  assert.equal(s.paid_until, addMonths(today, 12));
+  assert.equal(db.client_payments.at(-1).amount, 20000);
+  // next renewal: yearly is now the shop's own price; monthly comes from the plan list
+  const c = await choicesOf();
+  assert.equal(c.json.cycle, "yearly");
+  assert.equal(c.json.yearly, 20000);
+  assert.equal(c.json.monthly, 2000);
+  // paying the same order twice records it once
+  await check(r.json.paymentId);
+  assert.equal(db.client_payments.filter((p) => p.amount === 20000).length, 1);
+});
+
+test("yearly: a custom monthly price stays; monthly pay keeps the shop monthly", async () => {
+  withPlan(20000);
+  db.shops[0].plan_amount = 1500; // special price
+  const c = await choicesOf();
+  assert.equal(c.json.monthly, 1500);
+  const r = await pay({ cycle: "monthly" });
+  assert.equal(r.json.amount, 1500);
+  globalThis.cashfreeStatus[r.json.paymentId] = { status: "PAID", amount: 1500, ref: "m1" };
+  await check(r.json.paymentId);
+  assert.equal(db.shops[0].billing_cycle, "monthly");
+  assert.equal(db.shops[0].plan_amount, 1500);
+});
+
+test("yearly: not offered on top of an active AutoPay (it would charge twice)", async () => {
+  withPlan(20000);
+  db.shops[0].autopay_status = "ACTIVE";
+  assert.equal((await choicesOf()).json.yearly, null);
+  assert.equal((await pay({ cycle: "yearly" })).json.code, "noCycle");
+});
