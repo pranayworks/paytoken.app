@@ -1,7 +1,5 @@
 import { NextResponse, after } from "next/server";
 import { alertStaffLater } from "@/lib/orderAlert";
-import { randomInt } from "node:crypto";
-import { upiOn, upiPayLinks } from "@/lib/upiDirect";
 import { findWallet, checkPin, isPin as isWalletPin } from "@/lib/wallet";
 import { hasFeature, canPickTime } from "@/lib/features";
 import { selectCompat, writeCompat, missingColumn } from "@/lib/dbCompat";
@@ -37,7 +35,7 @@ export async function POST(req) {
 
   const db = supabaseAdmin();
   const { data: shop, error: shopError } = await selectCompat((c) => db.from("shops").select(c).eq("id", shopId).maybeSingle(),
-    "id, name, owner_id, payment_mode, accepting_orders, opens_at, closes_at, closed_days, suspended, cf_vendor_id, cf_vendor_status, split_percent, allow_cash, features, table_count, geo_guard, geo_lat, geo_lng, geo_radius_m, loyalty_every, loyalty_cap, night_price, upi_paused, wallet_on, upi_direct, upi_vpa, upi_payee", ["upi_direct", "upi_vpa", "upi_payee", "allow_cash", "features", "table_count", "geo_guard", "geo_lat", "geo_lng", "geo_radius_m", "loyalty_every", "loyalty_cap", "night_price", "upi_paused", "wallet_on"]);
+    "id, name, owner_id, payment_mode, accepting_orders, opens_at, closes_at, closed_days, suspended, cf_vendor_id, cf_vendor_status, split_percent, allow_cash, features, table_count, geo_guard, geo_lat, geo_lng, geo_radius_m, loyalty_every, loyalty_cap, night_price, upi_paused, wallet_on", ["allow_cash", "features", "table_count", "geo_guard", "geo_lat", "geo_lng", "geo_radius_m", "loyalty_every", "loyalty_cap", "night_price", "upi_paused", "wallet_on"]);
   if (shopError) return fail("Could not load the shop", 500, "failed");
   if (!shop) return fail("Shop not found", 404, "invalid");
   if (shop.suspended) return fail("This shop is not taking QR orders right now. Please order at the counter.", 400, "paused");
@@ -232,30 +230,6 @@ export async function POST(req) {
 
   const mode = shop.payment_mode;
   if (upiOff) return fail("This shop is taking cash only right now. Please choose Pay at counter.", 503, "payDown");
-
-  // "Use my own UPI ID": the customer pays straight to the shop's UPI ID and gets the token at once (no waiting).
-  // Staff tick "UPI received" (soundbox / UPI app) before handing over, like a cash order.
-  if (upiOn(shop)) {
-    const { count: open } = await db.from("orders").select("id", { count: "exact", head: true })
-      .eq("client_hash", client).eq("shop_id", shopId).eq("payment_mode", "upi").eq("status", "paid").is("upi_ok_at", null);
-    if ((open || 0) >= 3) return fail("You have UPI orders the shop hasn't checked yet. Please collect them first.", 429, "upiWaiting");
-    const upiCode = String(randomInt(0, 10000)).padStart(4, "0");
-    const { data: uo, error: uErr } = await writeCompat((row) => db.from("orders").insert(row).select("id, access_code").single(),
-      { shop_id: shopId, items, amount, payment_mode: "upi", upi_code: upiCode, client_hash: client, ...extra, ...rewardCols }, ["table_no", "pickup_at", "push_sub", "discount", "loyalty_key", "notify_phone", "requests", "request_note", "parent_id"]);
-    if (uErr) {
-      // Database update 062 not run yet: UPI can't be taken this way, cash still works.
-      if (/upi|payment_mode/i.test(uErr.message || "")) return fail("Online payment is not set up yet. Please pay at the counter.", 503, "notSetUp");
-      return fail("Could not create the order", 500, "failed");
-    }
-    const { error: tokErr } = await db.rpc("mark_order_paid", { p_order_id: uo.id, p_mode: "upi", p_ref: `UPI ${upiCode}` });
-    if (tokErr) { await db.from("orders").update({ status: "cancelled" }).eq("id", uo.id); return fail("Could not create the order", 500, "failed"); }
-    alertStaffLater(db, uo.id, after);
-    return NextResponse.json({
-      orderId: uo.id, code: uo.access_code, mode: "upi", amount, items, upiCode, discount: reward.discount,
-      links: upiPayLinks({ vpa: shop.upi_vpa, payee: shop.upi_payee || shop.name, amount, code: upiCode }),
-    });
-  }
-
   if (mode === "phonepe" && !phonepeConfigured()) return fail("Online payment is not set up yet. Please pay at the counter.", 503, "notSetUp");
   if (mode === "cashfree" && route?.down) return fail("Online payment is not working at this shop right now. Please choose Pay at counter.", 503, "payDown");
   if (mode === "cashfree" && !isMobile(body?.phone)) return fail("Please enter a valid 10-digit mobile number.", 400, "phone");

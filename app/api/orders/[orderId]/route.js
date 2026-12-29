@@ -8,13 +8,12 @@ import { safeEqual } from "@/lib/secure";
 import { minutesPerOrder, estimateMinutes } from "@/lib/waitTime";
 import { hasFeature } from "@/lib/features";
 import { waOrderLink } from "@/lib/waOrder";
-import { upiPayLinks } from "@/lib/upiDirect";
 
 export const dynamic = "force-dynamic";
 const CANCEL_MS = 60000; // customers can cancel for 1 minute after paying
 
 const COLUMNS =
-  "id, shop_id, day, token, items, amount, status, payment_mode, payment_ref, access_code, ready_at, paid_at, cash_received_at, feedback, table_no, pickup_at, session_id, refunded_amount, refunds, discount, created_at, push_sub, notify_phone, requests, request_note, parent_id, shop_msgs, upi_code, upi_checked_by, upi_ok_at, shops(name, google_review_url, payment_mode)";
+  "id, shop_id, day, token, items, amount, status, payment_mode, payment_ref, access_code, ready_at, paid_at, cash_received_at, feedback, table_no, pickup_at, session_id, refunded_amount, refunds, discount, created_at, push_sub, notify_phone, requests, request_note, parent_id, shop_msgs, shops(name, google_review_url, payment_mode)";
 
 // The customer's phone reads its own order with the secret code from its link.
 export async function GET(req, { params }) {
@@ -23,7 +22,7 @@ export async function GET(req, { params }) {
   if (!isUuid(orderId) || !code || code.length > 64) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   const db = supabaseAdmin();
-  const load = () => selectCompat((c) => db.from("orders").select(c).eq("id", orderId).maybeSingle(), COLUMNS, ["cash_received_at", "table_no", "pickup_at", "session_id", "refunded_amount", "refunds", "discount", "push_sub", "notify_phone", "requests", "request_note", "parent_id", "shop_msgs", "upi_code", "upi_checked_by", "upi_ok_at"]);
+  const load = () => selectCompat((c) => db.from("orders").select(c).eq("id", orderId).maybeSingle(), COLUMNS, ["cash_received_at", "table_no", "pickup_at", "session_id", "refunded_amount", "refunds", "discount", "push_sub", "notify_phone", "requests", "request_note", "parent_id", "shop_msgs"]);
   let { data: order } = await load();
   if (!order || !safeEqual(order.access_code, code)) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
@@ -32,17 +31,6 @@ export async function GET(req, { params }) {
       if (await confirmPayment(order)) order = (await load()).data; // now paid: re-read token and PIN
     } catch {
       // Gateway unreachable or amount mismatch: keep waiting; the webhook may still confirm it.
-    }
-  }
-
-  // Paid straight to the shop's UPI ID: the token is given at once; the shop ticks the payment before handing over.
-  let upi = null;
-  if (order.payment_mode === "upi") {
-    const checked = String(order.upi_checked_by || "");
-    upi = { code: order.upi_code || "", pending: order.status === "paid" && !order.upi_ok_at, ok: !!order.upi_ok_at, rejected: checked.startsWith("✗") };
-    if (upi.pending) {
-      const { data: sh } = await db.from("shops").select("name, upi_vpa, upi_payee").eq("id", order.shop_id).maybeSingle();
-      if (sh?.upi_vpa) upi.links = upiPayLinks({ vpa: sh.upi_vpa, payee: sh.upi_payee || sh.name, amount: order.amount, code: order.upi_code });
     }
   }
 
@@ -108,7 +96,6 @@ export async function GET(req, { params }) {
   }
   return NextResponse.json({
     waLink,
-    upi,
     ready: !!order.ready_at,
     ahead,
     etaMin,
@@ -119,7 +106,7 @@ export async function GET(req, { params }) {
     status: order.status,
     items: order.items,
     amount: order.amount,
-    paymentRef: order.payment_mode === "cash" || order.payment_mode === "upi" ? "" : order.payment_ref || "",
+    paymentRef: order.payment_mode === "cash" ? "" : order.payment_ref || "",
     paymentMode: order.payment_mode,
     cashDue: order.payment_mode === "cash" && order.status === "paid" && !order.cash_received_at,
     canRate: paid && !order.feedback,

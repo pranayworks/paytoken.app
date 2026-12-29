@@ -73,7 +73,6 @@ export async function POST(req, { params }) {
     how = "wallet";
   } else if (o.payment_mode === "test") how = "test";
   else if (o.payment_mode === "cash" || o.payment_mode === "table") how = o.cash_received_at ? "cash" : "unpaid";
-  else if (o.payment_mode === "upi") how = "upi"; // paid to the shop's own UPI ID: the shop sends it back from its UPI app (or cash)
   else how = "cash"; // any other way the customer paid: hand it back at the counter
 
   const entry = { at: new Date().toISOString(), by: me.user.email?.endsWith("@staff.paytoken.app") ? `📱 ${me.user.email.split("@")[0]}` : me.user.email || "", role: me.role, items: back, amount, how, id: refundId, ref: refundRef, status: refundStatus };
@@ -98,7 +97,6 @@ export async function POST(req, { params }) {
   if (me.role !== "owner") after(() => refundAlert(db, me.shop, o, entry).catch(() => {}));
   const say = how === "online" ? `₹${amount} is going back to the customer's UPI / card (reaches in 3–5 working days).`
     : how === "cash" ? `Give ₹${amount} back to the customer in cash.`
-    : how === "upi" ? `Send ₹${amount} back to the customer from your UPI app (or give it in cash).`
     : how === "unpaid" ? (allGone ? `Token #${o.token} cancelled. The customer pays nothing.` : `Customer now pays ₹${o.amount - amount}.`)
     : `Test order: ₹${amount} taken off.`;
   return NextResponse.json({ ok: true, how, amount, left: allGone ? 0 : o.amount - amount, cancelled: allGone, message: say });

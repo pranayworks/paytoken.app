@@ -193,22 +193,10 @@ export default function CustomerMenu({ params }) {
     setCartOpen(true);
   };
 
-  const onPaid = async (order, { redirect, cashfree, direct }) => {
+  const onPaid = async (order, { redirect, cashfree }) => {
     try {
       localStorage.setItem(usualKey(shopId), JSON.stringify(lines.map((l) => ({ itemId: l.item.id, notes: l.notes, qty: l.qty }))));
     } catch {}
-    const tokenUrl = `/s/${shopId}/o/${order.orderId}?c=${order.code}`;
-    if (direct) {
-      // Paid straight to the shop's UPI ID: GPay / PhonePe / Paytm buttons on a phone; on a computer the token page
-      // shows the UPI ID to pay. Either way the token page waits for the shop to confirm.
-      if (/Android|iPhone|iPad/i.test(navigator.userAgent) && direct.links) {
-        setCartOpen(false);
-        setUpi({ links: direct.links, amount: order.amount, tokenUrl, direct: true });
-        return;
-      }
-      router.push(tokenUrl);
-      return;
-    }
     if (cashfree) {
       // On a phone: straight to the customer's UPI app (GPay/PhonePe/Paytm buttons on our page), no Cashfree page.
       if (/Android|iPhone|iPad/i.test(navigator.userAgent)) {
@@ -401,8 +389,7 @@ export default function CustomerMenu({ params }) {
       {upi && (
         <UpiPicker links={upi.links} amount={rupees(upi.amount)} t={t}
           onOpened={() => router.push(upi.tokenUrl)}
-          onFallback={upi.direct ? () => router.push(upi.tokenUrl) : async () => { const c = upi.cashfree; setUpi(null); await openCashfreeCheckout(c); }}
-          fallbackLabel={upi.direct ? t.upiOwnNoApp : ""}
+          onFallback={async () => { const c = upi.cashfree; setUpi(null); await openCashfreeCheckout(c); }}
           onClose={() => router.push(upi.tokenUrl)} />
       )}
       {customizing && (

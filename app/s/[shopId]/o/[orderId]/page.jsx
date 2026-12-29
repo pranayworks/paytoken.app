@@ -160,14 +160,6 @@ function TokenView({ orderId }) {
         </div>
       )}
 
-      {o.status === "paid" && o.upi?.pending && <UpiWait o={o} t={t} />}
-      {o.status === "cancelled" && o.upi && !o.refund && (
-        <div className="upi-wait upi-wait-no" role="alert">
-          <b>{o.upi.rejected ? `❌ ${t.upiNotGot(o.shopName)}` : `⌛ ${t.upiTimeUp}`}</b>
-          <span>{t.upiMoneyLeft(o.upi.code)}</span>
-          <a className="btn" href={`/s/${o.shopId}`}>{t.upiOrderAgain}</a>
-        </div>
-      )}
       {o.status === "awaiting_payment" && (
         <div className="pay-check" role="status">
           <b>⏳ {t.payChecking}</b>
@@ -203,11 +195,11 @@ function TokenView({ orderId }) {
       {o.cancelUntil && <CancelOrder orderId={orderId} code={code} until={o.cancelUntil} amount={o.amount} online={o.paymentMode === "cashfree"} t={t} onDone={() => setReloadKey((k) => k + 1)} />}
       {o.status === "paid" && o.ready && <div className="ready-box" role="alert">🔔 {t.readyNow}</div>}
       {o.status === "handed_over" && <p style={{ fontWeight: 700 }}>{t.collected}</p>}
-      {o.status === "cancelled" && !o.refund && !o.upi && <p className="err">{t.cancelled}</p>}
+      {o.status === "cancelled" && !o.refund && <p className="err">{t.cancelled}</p>}
       {o.refund && (
         <div className="refund-box" role="status">
           <b>{o.refund.byCustomer ? `✓ ${t.youCancelled}` : `😔 ${t.ranOut(o.refund.items.map((x) => `${x.qty} × ${tr(x.name)}`).join(", "))}`}</b>
-          <span>{o.refund.how.includes("wallet") ? t.refundWallet(rupees(o.refund.amount)) : o.refund.how.includes("online") ? t.refundOnline(rupees(o.refund.amount)) : o.refund.how.includes("upi") ? t.refundUpi(rupees(o.refund.amount)) : o.refund.how.includes("cash") ? t.refundCash(rupees(o.refund.amount)) : o.refund.how.includes("unpaid") ? (o.refund.byCustomer ? t.nothingToPay : t.refundLess(rupees(o.refund.amount))) : o.refund.how.includes("test") ? t.testRefund : t.refundOnline(rupees(o.refund.amount))}</span>
+          <span>{o.refund.how.includes("wallet") ? t.refundWallet(rupees(o.refund.amount)) : o.refund.how.includes("online") ? t.refundOnline(rupees(o.refund.amount)) : o.refund.how.includes("cash") ? t.refundCash(rupees(o.refund.amount)) : o.refund.how.includes("unpaid") ? (o.refund.byCustomer ? t.nothingToPay : t.refundLess(rupees(o.refund.amount))) : o.refund.how.includes("test") ? t.testRefund : t.refundOnline(rupees(o.refund.amount))}</span>
         </div>
       )}
 
@@ -291,27 +283,5 @@ export default function TokenPage({ params }) {
         <TokenView orderId={orderId} />
       </Suspense>
     </main>
-  );
-}
-
-// Paid straight to the shop's UPI ID: the token is already here; the shop checks the money before handing over.
-function UpiWait({ o, t }) {
-  const open = (url) => { try { window.location.href = url; } catch {} };
-  const to = o.upi.links?.default ? new URLSearchParams(o.upi.links.default.split("?")[1] || "").get("pa") || "" : "";
-  return (
-    <div className="upi-wait" role="status">
-      <b>💳 {t.upiPaidNote(o.upi.code)}</b>
-      {o.upi.links && (
-        <details className="upi-wait-again">
-          <summary>{t.upiNotPaid}</summary>
-          {to && <span className="upi-wait-to">{t.upiPayTo(to)} · {rupees(o.amount)}</span>}
-          <div className="upi-grid">
-            {[["gpay", "GPay"], ["phonepe", "PhonePe"], ["paytm", "Paytm"], ["default", t.otherUpi]].filter(([k]) => o.upi.links[k]).map(([k, label]) => (
-              <button key={k} type="button" className="upi-app" onClick={() => open(o.upi.links[k])}>{label}</button>
-            ))}
-          </div>
-        </details>
-      )}
-    </div>
   );
 }

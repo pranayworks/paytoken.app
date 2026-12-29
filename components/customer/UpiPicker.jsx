@@ -6,7 +6,7 @@ const APPS = [["gpay", "GPay"], ["phonepe", "PhonePe"], ["paytm", "Paytm"], ["bh
 // "Open UPI app directly": one big "Pay with UPI" button opens the phone's own list of UPI apps (Android), plus
 // GPay / PhonePe / Paytm buttons. Nothing opens by itself: the app used last time is only marked and shown first,
 // so a customer is never stuck in one app.
-export default function UpiPicker({ links, amount, t, onOpened, onFallback, onClose, fallbackLabel = "" }) {
+export default function UpiPicker({ links, amount, t, onOpened, onFallback, onClose }) {
   const [opening, setOpening] = useState("");
   const [last, setLast] = useState("");
   const [android, setAndroid] = useState(false);
@@ -38,7 +38,7 @@ export default function UpiPicker({ links, amount, t, onOpened, onFallback, onCl
           {!android && <button type="button" className="upi-app" onClick={() => open("default")} disabled={!!opening}>{t.otherUpi}</button>}
         </div>
         {opening && <p className="muted" role="status" style={{ textAlign: "center", margin: "12px 0 0" }}>{t.upiOpening}</p>}
-        <button type="button" className="cup-name-btn" style={{ marginTop: 14 }} onClick={onFallback}>{fallbackLabel || t.upiNoApp}</button>
+        <button type="button" className="cup-name-btn" style={{ marginTop: 14 }} onClick={onFallback}>{t.upiNoApp}</button>
       </div>
     </div>
   );

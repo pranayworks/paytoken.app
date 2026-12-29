@@ -39,7 +39,7 @@ export default function CartSheet({ shop, table = null, remote = false, lines, t
       .then((r) => (r.ok ? r.json() : null)).then((j) => { if (j) setWBal(j.balance); }).catch(() => {});
   }, [payWallet, shop.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const payCash = cashAllowed && !payWallet && (method === "cash" || payOff);
-  const needsPhone = !dineIn && shop.payment_mode === "cashfree" && !shop.upi_own && !payCash && !payWallet;
+  const needsPhone = !dineIn && shop.payment_mode === "cashfree" && !payCash && !payWallet;
   const subtotal = lines.reduce((s, l) => s + l.qty * l.item.price, 0);
   // Name on each cup (optional): who an item is for. Printed on the counter slip.
   const [names, setNames] = useState({});
@@ -174,7 +174,6 @@ export default function CartSheet({ shop, table = null, remote = false, lines, t
       }
       if (order.mode === "cash" || order.mode === "table" || order.mode === "wallet") return await onPaid(order, {}); // token straight away; pay at the counter / end
       if (order.mode === "phonepe") return await onPaid(order, { redirect: order.redirectUrl });
-      if (order.mode === "upi") return await onPaid(order, { direct: { links: order.links } }); // straight to the shop's UPI ID
       if (order.mode === "cashfree") return await onPaid(order, { cashfree: { paymentSessionId: order.paymentSessionId, env: order.cashfreeEnv } });
       const r = await fetch(`/api/orders/${order.orderId}/test-pay`, {
         method: "POST",
@@ -322,10 +321,9 @@ export default function CartSheet({ shop, table = null, remote = false, lines, t
           {rewardsOn && <span className="reward-note">{reward ? (reward.freeNow ? t.rewardNow : t.rewardProgress(reward.count, reward.every)) : t.rewardHow(shop.loyalty_every)}</span>}
         </label>
       )}
-      <p className="muted" style={{ fontSize: 14, margin: "0 0 12px" }}>{dineIn ? t.payAtEnd : <>{later ? `${t.laterNote(slotLabel(slot))} ` : ""}{payCash ? t.cashNote : payWallet ? t.tokenNote : shop.payment_mode === "test" && !shop.upi_own ? t.testPay : t.tokenNote}</>}</p>
+      <p className="muted" style={{ fontSize: 14, margin: "0 0 12px" }}>{dineIn ? t.payAtEnd : <>{later ? `${t.laterNote(slotLabel(slot))} ` : ""}{payCash ? t.cashNote : payWallet ? t.tokenNote : shop.payment_mode === "test" ? t.testPay : t.tokenNote}</>}</p>
       {shop.geoGuard && !dineIn && <p className="muted" style={{ fontSize: 13, margin: "0 0 10px" }}>{t.geoNote}</p>}
-      {!dineIn && !payCash && !payWallet && shop.upi_own && <p className="verify-note">🛡️ {t.upiOwnNote(shop.name)}</p>}
-      {!dineIn && !payCash && !payWallet && shop.payment_mode === "cashfree" && !shop.upi_own && <p className="verify-note">🛡️ {t.verifyPay(shop.name)}</p>}
+      {!dineIn && !payCash && !payWallet && shop.payment_mode === "cashfree" && <p className="verify-note">🛡️ {t.verifyPay(shop.name)}</p>}
       {error && <p className="err" role="alert">{error}</p>}
       <div className="row">
         <button className="btn-soft" onClick={onClose} disabled={busy}>{t.addMore}</button>

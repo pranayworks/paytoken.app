@@ -1411,42 +1411,6 @@ html.pt-dark .token-shopmsg { background: #0d3550; color: #cfeaff; border-color:
 .plan-pick-btn span { font-size: 14px; font-weight: 600; }
 .plan-pick-btn strong { font-size: 20px; }
 .plan-pick-btn em { font-style: normal; font-size: 12px; font-weight: 700; background: #fef3c7; color: #92400e; padding: 2px 8px; border-radius: 999px; }
-
-/* Direct UPI (shop's own UPI ID) */
-.upi-wait { display: grid; gap: 6px; margin: 12px 0; padding: 14px; border-radius: 14px; background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; }
-.upi-wait b { font-size: 16px; }
-.upi-wait-code { font-size: 15px; }
-.upi-wait-code strong { font-size: 22px; letter-spacing: 2px; }
-.upi-wait-to { font-size: 13px; word-break: break-all; }
-.upi-wait .muted { color: #475569; font-size: 13px; }
-.upi-wait-again summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
-.upi-wait-again .upi-grid { margin-top: 8px; }
-.upi-wait-no { background: #fef2f2; border-color: #fecaca; color: #7f1d1d; }
-.upi-wait-no .btn { justify-self: start; }
-html.pt-dark .upi-wait { background: #0f1e3a; border-color: #1e3a8a; color: #dbeafe; }
-html.pt-dark .upi-wait .muted { color: #cbd5e1; }
-html.pt-dark .upi-wait-no { background: #3a0f12; border-color: #7f1d1d; color: #fee2e2; }
-.upi-checks { margin: 0 0 16px; padding: 14px; border-radius: 14px; border: 2px solid #2563eb; background: #eff6ff; display: grid; gap: 10px; }
-.upi-checks h3 { margin: 0; }
-.upi-checks-help { margin: 0; font-size: 13px; color: #1e3a8a; }
-.upi-check { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; background: #fff; border-radius: 12px; padding: 10px 12px; border: 1px solid #bfdbfe; }
-.upi-check-late { opacity: .8; border-style: dashed; }
-.upi-check-main { display: grid; gap: 2px; min-width: 0; flex: 1 1 200px; }
-.upi-check-amt { font-size: 24px; }
-.upi-check-code b { font-size: 16px; letter-spacing: 1px; }
-.upi-check-items, .upi-check-time { font-size: 13px; color: #475569; overflow-wrap: anywhere; }
-.upi-check-btns { display: flex; gap: 8px; flex-wrap: wrap; }
-.upi-yes { background: #16a34a; color: #fff; min-height: 48px; padding: 0 18px; font-weight: 700; }
-.upi-no { min-height: 48px; }
-.own-upi { display: grid; gap: 10px; }
-.own-upi-how { margin: 0; padding-left: 18px; font-size: 14px; display: grid; gap: 4px; }
-.own-upi-field { display: grid; gap: 4px; }
-.own-upi-field span { font-weight: 600; font-size: 14px; }
-.own-upi-tip { margin: 0; font-size: 13px; background: #fef3c7; color: #78350f; padding: 8px 10px; border-radius: 10px; }
-.kot-upi { display: grid; gap: 4px; padding: 10px 12px; border-radius: 10px; background: #eff6ff; border: 2px solid #2563eb; color: #1e3a8a; }
-.kot-upi strong { font-size: 16px; }
-.kot-upi span { font-size: 13px; }
-.btn-upi { background: #2563eb; color: #fff; font-weight: 800; }
 .upi-any { width: 100%; min-height: 54px; font-size: 17px; font-weight: 800; margin-bottom: 10px; }
 .upi-app-last { border-color: var(--ok, #16a34a) !important; }
 .upi-app small { display: block; font-size: 11px; font-weight: 600; opacity: .7; }
