@@ -1700,3 +1700,27 @@ html.pt-dark .cust-wait.long { background: #431407; color: #ffedd5; }
 .kot-tk .kot-actions > * { order: 1; }
 .kot-tk .kot-actions > .kot-sm { order: 0; }
 .kot-tk .kot-actions > .kot-main { order: 2; }
+
+/* Your plan & billing */
+.plan-bill { display: grid; gap: 12px; }
+.plan-bill-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.plan-bill-label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .6px; color: #6b7280; }
+.plan-bill-head h3 { margin: 2px 0 2px !important; font-size: 20px !important; }
+.plan-bill-head p { margin: 0; color: #374151; font-size: 14px; }
+.plan-chip { flex: none; font-size: 12px; font-weight: 800; padding: 5px 10px; border-radius: 999px; }
+.plan-chip.ok { background: #dcfce7; color: #15803d; }
+.plan-chip.warn { background: #fef3c7; color: #92400e; }
+.plan-chip.bad { background: #fee2e2; color: #b91c1c; }
+.plan-chip.muted { background: #f3f4f6; color: #6b7280; }
+.plan-note { margin: 0; font-size: 14px; padding: 8px 10px; border-radius: 10px; }
+.plan-note.ok { background: #ecfdf5; color: #065f46; }
+.plan-bill-cta { justify-self: start; min-height: 46px; padding: 0 18px; }
+.plan-pay-box { display: grid; gap: 10px; padding: 14px; border-radius: 14px; background: #f9fafb; border: 1px solid #eef0f3; }
+.plan-pick-btn small { font-size: 12px; font-weight: 600; opacity: .85; }
+.plan-phone { display: grid; gap: 4px; font-size: 14px; font-weight: 600; max-width: 300px; }
+.plan-safe { margin: 0; font-size: 12px; color: #6b7280; }
+.plan-pay-box > .btn-soft { justify-self: start; }
+.plan-history summary { cursor: pointer; font-weight: 700; font-size: 14px; }
+.plan-history ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.plan-history li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: #f9fafb; font-size: 14px; }
+.plan-history small { color: #6b7280; }

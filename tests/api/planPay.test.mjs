@@ -232,6 +232,27 @@ test("yearly: a custom monthly price stays; monthly pay keeps the shop monthly",
 test("yearly: not offered on top of an active AutoPay (it would charge twice)", async () => {
   withPlan(20000);
   db.shops[0].autopay_status = "ACTIVE";
+  db.shops[0].paid_until = "2099-01-01"; db.shops[0].suspended = false;
   assert.equal((await choicesOf()).json.yearly, null);
-  assert.equal((await pay({ cycle: "yearly" })).json.code, "noCycle");
+  assert.equal((await pay({ cycle: "yearly" })).json.code, "autopay", "no hand payment on top of AutoPay");
+  assert.equal((await pay({ cycle: "monthly" })).json.code, "autopay");
+  // plan ended (AutoPay failed): paying by hand is allowed again
+  db.shops[0].paid_until = "2020-01-01";
+  assert.equal((await pay({ cycle: "monthly" })).status, 200);
+});
+
+// ---- Owner's own Paytoken bills ----
+const bills = await import("../../app/api/shops/[shopId]/plan-bills/route.js");
+const billsOf = (token = "owner-token", q = "") => bills.GET(new Request(`https://x.test/api/shops/${SHOP}/plan-bills${q}`, { headers: { authorization: `Bearer ${token}` } }), { params: Promise.resolve({ shopId: SHOP }) });
+
+test("plan bills: the owner sees only their own shop's payments; staff can't", async () => {
+  db.client_payments.push({ id: "aaaaaaaa-1111-4111-8111-000000000001", shop_id: SHOP, amount: 799, paid_on: "2026-12-01", method: "upi", invoice_seq: 7, period_from: "2026-12-01", period_to: "2027-01-01", kind: "plan" },
+    { id: "aaaaaaaa-1111-4111-8111-000000000002", shop_id: "other-shop", amount: 999, paid_on: "2026-12-02", method: "upi", invoice_seq: 8, kind: "plan" });
+  const r = await res(await billsOf());
+  assert.equal(r.status, 200);
+  assert.equal(r.json.bills.length, 1);
+  assert.equal(r.json.bills[0].amount, 799);
+  assert.equal(r.json.bills[0].no, "PT-2026-0007");
+  assert.equal((await billsOf("cashier-token")).status, 403);
+  assert.equal((await billsOf("owner-token", "?id=aaaaaaaa-1111-4111-8111-000000000002")).status, 404, "another shop's bill is not found");
 });

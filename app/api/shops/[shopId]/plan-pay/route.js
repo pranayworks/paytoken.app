@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { indiaToday } from "@/lib/dates";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isUuid } from "@/lib/format";
 import { shopUser } from "@/lib/accounts";
@@ -22,6 +23,10 @@ export async function POST(req, { params }) {
   const shop = me.shop;
   if (isDeletedShop(shop)) return fail("This shop was closed.", 409);
   const b = await req.json().catch(() => ({}));
+  // AutoPay already pays the plan: no second payment by hand unless the plan has ended or the shop is paused.
+  const { data: ap, error: apErr } = await db.from("shops").select("autopay_status").eq("id", shopId).maybeSingle();
+  const ended = !shop.paid_until || shop.paid_until < indiaToday() || shop.suspended;
+  if (!apErr && ap?.autopay_status === "ACTIVE" && !ended) return fail("AutoPay is on, so your plan renews by itself. No need to pay by hand.", 409, "autopay");
   // Monthly or yearly: the owner picks; the price always comes from the server, never from the browser.
   const choices = await planChoices(db, shop);
   const want = b?.cycle === "yearly" || b?.cycle === "monthly" ? b.cycle : choices.cycle;

@@ -14,6 +14,7 @@ import DataExport from "@/components/owner/DataExport";
 import OnlinePayments from "@/components/owner/OnlinePayments";
 import WalletSettings from "@/components/owner/WalletSettings";
 import ShopSwitches from "@/components/owner/ShopSwitches";
+import PlanBilling from "@/components/owner/PlanBilling";
 import { hasFeature } from "@/lib/features";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import { useTr } from "@/components/owner/OwnerShell";
@@ -32,7 +33,7 @@ function Settings({ shop, reload }) {
   return (
     <div style={{ display: "grid", gap: 16, maxWidth: 980 }}>
       {(shop.role || "owner") === "owner" && <nav className="set-nav" aria-label={tr("Jump to")}>
-        {[["switches", "⚡ " + tr("All switches")], ["online-payments", "💳 " + tr("Online payments")], ["hours", "⏰ " + tr("Shop hours")], ["wallet", "👛 " + tr("Prepaid wallet")], ["bill", "🧾 " + tr("Bill & GST")], ["growth", "📈 " + tr("Customers & growth")], ["export", "📤 " + tr("Your data")]]
+        {[["plan", "💳 " + tr("Plan & billing")], ["switches", "⚡ " + tr("All switches")], ["online-payments", "🔗 " + tr("Online payments")], ["hours", "⏰ " + tr("Shop hours")], ["wallet", "👛 " + tr("Prepaid wallet")], ["bill", "🧾 " + tr("Bill & GST")], ["growth", "📈 " + tr("Customers & growth")], ["export", "📤 " + tr("Your data")]]
           .map(([id, label]) => <a key={id} href={`#${id}`} className="set-nav-a">{label}</a>)}
       </nav>}
       {(shop.role || "owner") !== "owner" && (
@@ -47,6 +48,7 @@ function Settings({ shop, reload }) {
         </span>
       </div>
       )}
+      <PlanBilling shop={shop} />
       <ShopSwitches shop={shop} onChange={reload} />
       {["owner", "manager"].includes(shop.role || "owner") && <OnlinePayments shop={shop} onChange={reload} />}
       {["owner", "manager"].includes(shop.role || "owner") && <ShopPhoto shop={shop} onChange={reload} />}
