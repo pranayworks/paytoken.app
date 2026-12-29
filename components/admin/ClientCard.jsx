@@ -165,7 +165,11 @@ export default function ClientCard({ c, api, reload, cashfree, cashfreeEnv = "sa
 
       <dl className="ad-facts">
         <div><dt>Plan</dt><dd>{c.plan_name || "—"}{c.plan_amount ? ` · ${rupees(c.plan_amount)}/${c.billing_cycle === "yearly" ? "year" : "month"}` : ""}</dd></div>
-        <div><dt>Features</dt><dd>{Array.isArray(c.features) ? (c.features.length === FEATURE_KEYS.length ? "All features" : c.features.length ? c.features.map((k) => FEATURES[k]?.label.split(" (")[0]).join(", ") : "Core only") : "All features"}</dd></div>
+        <div><dt>Features</dt><dd>{Array.isArray(c.features) && c.features.length < FEATURE_KEYS.length
+          ? (c.features.length
+            ? <span className="ad-feat" title={c.features.map((k) => FEATURES[k]?.label.split(" (")[0]).join(", ")}>{c.features.length} of {FEATURE_KEYS.length} <small>{c.features.slice(0, 2).map((k) => FEATURES[k]?.label.split(" (")[0]).join(", ")}{c.features.length > 2 ? ` +${c.features.length - 2}` : ""}</small></span>
+            : "Core only")
+          : "All features"}</dd></div>
         <div><dt>Paid until</dt><dd>{fmtDate(c.paid_until)}</dd></div>
         <div><dt>Received so far</dt><dd>{rupees(c.total_paid)}</dd></div>
         {"autopay_status" in c && <div><dt>AutoPay</dt><dd><AutopayChip c={c} /></dd></div>}

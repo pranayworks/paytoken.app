@@ -31,7 +31,12 @@ function Settings({ shop, reload }) {
   };
   return (
     <div style={{ display: "grid", gap: 16, maxWidth: 980 }}>
-      <div className="card row" style={{ justifyContent: "space-between" }}>
+      {(shop.role || "owner") === "owner" && <nav className="set-nav" aria-label={tr("Jump to")}>
+        {[["switches", "⚡ " + tr("All switches")], ["online-payments", "💳 " + tr("Online payments")], ["hours", "⏰ " + tr("Shop hours")], ["wallet", "👛 " + tr("Prepaid wallet")], ["bill", "🧾 " + tr("Bill & GST")], ["growth", "📈 " + tr("Customers & growth")], ["export", "📤 " + tr("Your data")]]
+          .map(([id, label]) => <a key={id} href={`#${id}`} className="set-nav-a">{label}</a>)}
+      </nav>}
+      {(shop.role || "owner") !== "owner" && (
+        <div className="card row" style={{ justifyContent: "space-between" }}>
         <label className="row" style={{ gap: 10, fontWeight: 700 }}>
           <input type="checkbox" checked={shop.accepting_orders} onChange={(e) => toggleOrders(e.target.checked)} style={{ width: 22, minHeight: 22 }} />
           {tr("Taking QR orders now")}
@@ -41,6 +46,7 @@ function Settings({ shop, reload }) {
           {shop.allow_cash ? tr(" · cash at counter allowed") : ""}
         </span>
       </div>
+      )}
       <ShopSwitches shop={shop} onChange={reload} />
       {["owner", "manager"].includes(shop.role || "owner") && <OnlinePayments shop={shop} onChange={reload} />}
       {["owner", "manager"].includes(shop.role || "owner") && <ShopPhoto shop={shop} onChange={reload} />}
@@ -50,10 +56,10 @@ function Settings({ shop, reload }) {
       {shop.role === "owner" && <LoyaltySettings shop={shop} onChange={reload} />}
       {shop.role === "owner" && <NightPrices shop={shop} onChange={reload} />}
       {shop.role === "owner" && hasFeature(shop, "wa_order") && <WhatsAppOrders shop={shop} onChange={reload} />}
-      <BillSettings shop={shop} onChange={reload} />
+      <div id="bill" className="set-anchor"><BillSettings shop={shop} onChange={reload} /></div>
       {(hasFeature(shop, "print") || hasFeature(shop, "tables")) && <PrinterPanel allowAuto={hasFeature(shop, "print")} />}
-      {items && <GrowthSettings shop={shop} items={items} onChange={reload} />}
-      <DataExport shop={shop} />
+      <div id="growth" className="set-anchor">{items && <GrowthSettings shop={shop} items={items} onChange={reload} />}</div>
+      <div id="export" className="set-anchor"><DataExport shop={shop} /></div>
       <p className="ad-muted" style={{ fontSize: 13 }}>{tr("Your shop agreement:")} <a href="/shop-agreement" target="_blank" rel="noreferrer">{tr("read it here")}</a>.</p>
     </div>
   );

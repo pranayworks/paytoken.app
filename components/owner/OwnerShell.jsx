@@ -49,7 +49,7 @@ function PayDownBanner({ shopId, base, lang }) {
 }
 
 // Frame for every shop page: sidebar with the pages this person's role can use, top bar with the page title.
-export default function OwnerShell({ shop, page, actions, children }) {
+export default function OwnerShell({ shop, page, actions, status = null, children }) {
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const [lang, setLang] = useState("en");
@@ -105,6 +105,7 @@ export default function OwnerShell({ shop, page, actions, children }) {
               <h1>{w.nav[page] || shop.name}</h1>
               {w.sub[page] && <p>{w.sub[page]}</p>}
             </div>
+            {status && <div className="ad-top-status">{status}</div>}
             <div className="ad-top-actions">{actions}</div>
             <HelpButton who="owner" shopId={shop.id} lang={lang} className="own-help" />
             <span className="own-role">{w.roles[role] || role}</span>

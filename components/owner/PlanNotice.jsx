@@ -22,7 +22,7 @@ const fmt = (d) => (d ? new Date(`${d}T12:00:00+05:30`).toLocaleDateString("en-I
 
 // Tells the owner when their Paytoken plan is paused or about to run out, with "Pay now" (UPI, straight to Paytoken).
 // Paying switches a paused shop back on by itself.
-export default function PlanNotice({ shop, reload }) {
+export default function PlanNotice({ shop, reload, page = "" }) {
   const tr = useTr();
   const raw = planState(shop.paid_until);
   // Owners hear about renewal only from 3 days before the end (the team sees "Renews soon" earlier).
@@ -36,6 +36,7 @@ export default function PlanNotice({ shop, reload }) {
   const [askPhone, setAskPhone] = useState(false);
   const [phone, setPhone] = useState("");
   const [choices, setChoices] = useState(null); // { cycle, monthly, yearly, saving } from the server
+  const [expanded, setExpanded] = useState(false); // "renews soon": a slim bar; the pay choices open on tap
 
   // Back from the payment page: ?planpay=<id>. Ask the server (it checks with Cashfree) a few times.
   useEffect(() => {
@@ -91,6 +92,13 @@ export default function PlanNotice({ shop, reload }) {
   };
 
   const bad = shop.suspended || state === "overdue";
+  // Renewal coming up (not late): one slim line on every page, so it never pushes the work down.
+  if (!bad && !expanded && !msg) return (
+    <div className="plan-slim no-print" role="status">
+      <span>{text}</span>
+      {canPay && <button type="button" className="btn btn-red plan-slim-btn" onClick={() => setExpanded(true)}>{tr("Renew now")}</button>}
+    </div>
+  );
   return (
     <div className="card no-print" role="status" style={{ marginBottom: 14, borderLeft: `6px solid ${bad ? "var(--red)" : "var(--tur)"}`, display: "grid", gap: 10 }}>
       <div style={{ display: "flex", gap: 12, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }}>

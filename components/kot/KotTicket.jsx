@@ -98,11 +98,16 @@ export default function KotTicket({ order, shopId, onPrint, onDone }) {
     setCashOffer(j.code === "refundFailed" ? j.amount : 0);
   };
 
-  const edge = cashDue ? "#f5b301" : ready ? "var(--ok)" : "var(--tur)";
+  const kind = order.payment_mode === "swiggy" ? "swiggy" : order.payment_mode === "zomato" ? "zomato" : cashDue ? "cash" : ready ? "ready" : "new";
+  const ago = order.paid_at ? Math.max(0, Math.round((Date.now() - new Date(order.paid_at).getTime()) / 60000)) : 0;
   return (
-    <div className="card" style={{ borderLeft: `8px solid ${edge}`, display: "flex", flexDirection: "column", gap: 10 }}>
-      <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
-        <span style={{ fontSize: 36, fontWeight: 800, color: "var(--red)" }}>#{order.token}</span>
+    <div className={`kot-tk ${kind}`} data-late={!ready && ago >= 15 ? "1" : undefined}>
+      <div className="kot-tk-head">
+        <span className="kot-tk-token">#{order.token}</span>
+        <span className={`kot-tk-state ${kind}`}>{ready ? `✓ ${tr("Ready")}` : cashDue ? `💵 ${tr("Cash")}` : kind === "swiggy" ? "Swiggy" : kind === "zomato" ? "Zomato" : tr("New")}</span>
+        {!ready && <span className={`kot-tk-age${ago >= 15 ? " late" : ago >= 8 ? " warm" : ""}`}>{ago < 1 ? tr("now") : tr("{n} min", { n: ago })}</span>}
+      </div>
+      <div className="kot-tk-meta">
         <span className="muted" style={{ fontSize: 14 }}>
           {indiaTime(order.paid_at)} · {tr(onTab ? "On table bill {amt}" : order.payment_mode === "table" ? "Table paid {amt}" : cashDue ? "Cash {amt}" : cash ? "Cash paid {amt}" : order.payment_mode === "swiggy" ? "Swiggy {amt}" : order.payment_mode === "zomato" ? "Zomato {amt}" : "Paid {amt}", { amt: rupees(order.amount) })}
         </span>
@@ -183,10 +188,10 @@ export default function KotTicket({ order, shopId, onPrint, onDone }) {
       {sent.length > 0 && <small className="muted">💬 {tr("{n} message(s) sent to the customer", { n: sent.length })}</small>}
       {msg && <p className={msg.startsWith("✓") || msg === tr("Cash received. You can hand it over now.") ? "okmsg" : "err"} style={{ margin: 0 }}>{translateServer(lang, msg)}</p>}
       <div className="kot-actions">
-        {onPrint && <button className="btn-soft" onClick={() => onPrint(order)} aria-label={`Print KOT for token ${order.token}`}>{tr("Print")}</button>}
-        {!ready && <button className="btn-tur" disabled={busy} onClick={() => rpc("mark_ready")}>{tr("Ready")}</button>}
-        {order.status === "paid" && <button className={onWay ? "btn-tur" : "btn-soft"} disabled={busy} onClick={() => setMsgOpen((v) => !v)}>💬 {tr("Message customer")}</button>}
-        {canRefund && !finish && <button className="btn-soft" disabled={busy} onClick={() => { setFinish({}); setMsg(""); }}>{tr("😔 Item finished?")}</button>}
+        {onPrint && <button className="btn-soft kot-sm" onClick={() => onPrint(order)} aria-label={`Print KOT for token ${order.token}`}>{tr("Print")}</button>}
+        {!ready && <button className="btn-tur kot-ready" disabled={busy} onClick={() => rpc("mark_ready")}>✓ {tr("Ready")}</button>}
+        {order.status === "paid" && <button className={`${onWay ? "btn-tur" : "btn-soft"} kot-sm`} disabled={busy} onClick={() => setMsgOpen((v) => !v)} aria-label={tr("Message customer")}>💬 {tr("Message")}</button>}
+        {canRefund && !finish && <button className="btn-soft kot-sm" disabled={busy} onClick={() => { setFinish({}); setMsg(""); }} aria-label={tr("😔 Item finished?")}>😔 {tr("Finished?")}</button>}
         {onTab && <button className="btn-soft" disabled={busy} onClick={cancel} aria-label={`Cancel unpaid token ${order.token}`}>{tr("Cancel")}</button>}
         {cashDue && <button className="btn-soft" disabled={busy} onClick={noShow} aria-label={`Customer didn't come for token ${order.token}`}>🚶 {tr("Didn't come")}</button>}
         {cashDue ? (

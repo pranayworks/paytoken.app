@@ -5,7 +5,7 @@ import { useTr } from "@/components/owner/OwnerShell";
 
 // "Problem? Pause it": the owner or manager can stop QR orders, or switch to cash only, in one tap,
 // and turn them back on just as fast. Customers are told clearly what to do.
-export default function QuickSwitches({ shop }) {
+export default function QuickSwitches({ shop, compact = false }) {
   const tr = useTr();
   const can = ["owner", "manager"].includes(shop.role || "owner");
   const [qr, setQr] = useState(shop.accepting_orders !== false);
@@ -29,6 +29,20 @@ export default function QuickSwitches({ shop }) {
     setBusy("");
   };
   const online = shop.payment_mode === "cashfree" || shop.payment_mode === "test";
+  // Compact: two small on/off pills in the Live orders top bar.
+  if (compact) return (
+    <>
+      <button type="button" className={`kot-chip sw-pill ${qr ? "ok" : "bad"}`} disabled={!!busy} onClick={() => set("qr", !qr)} title={qr ? tr("⏸️ Pause QR orders") : ""}>
+        <i aria-hidden="true" /> {qr ? tr("QR orders on") : tr("QR orders PAUSED")}
+      </button>
+      {online && qr && (
+        <button type="button" className={`kot-chip sw-pill ${upi ? "ok" : "warn"}`} disabled={!!busy} onClick={() => set("upi", !upi)} title={upi ? tr("💵 Cash only for now") : ""}>
+          <i aria-hidden="true" /> {upi ? tr("UPI on") : tr("Cash only")}
+        </button>
+      )}
+      {err && <span className="err" role="alert">{err}</span>}
+    </>
+  );
   return (
     <div className={`card quick-sw${!qr || !upi ? " paused" : ""}`}>
       {!qr && <p className="quick-sw-alert">⏸️ <strong>{tr("QR orders are PAUSED.")}</strong> {tr("Customers are asked to order at the counter.")}</p>}

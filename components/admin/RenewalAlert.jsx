@@ -29,7 +29,14 @@ export default function RenewalAlert() {
     let snooze = {};
     try { snooze = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch { /* ignore */ }
     const snoozedAll = snooze.day === r.today && pending.every((c) => (snooze.ids || []).includes(c.id));
-    if (pending.length && !snoozedAll) setOpen(true);
+    // Opens by itself only on the Overview page, once per visit; elsewhere the bell shows the count.
+    let shown = false;
+    try { shown = sessionStorage.getItem("pt_renewal_shown") === r.today; } catch { /* ignore */ }
+    const onOverview = typeof window !== "undefined" && /^\/admin\/?$/.test(window.location.pathname);
+    if (pending.length && !snoozedAll && onOverview && !shown) {
+      setOpen(true);
+      try { sessionStorage.setItem("pt_renewal_shown", r.today); } catch { /* ignore */ }
+    }
   }, [api]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => {

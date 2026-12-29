@@ -21,7 +21,7 @@ import * as thermal from "@/lib/thermal";
 import { kotLines } from "@/lib/receipt";
 import { useTr } from "@/components/owner/OwnerShell";
 
-export default function KotBoard({ shop }) {
+export default function KotBoard({ shop, switches = null, alerts = null, tools = null }) {
   const tr = useTr();
   const [orders, setOrders] = useState([]);
   const [unseen, setUnseen] = useState([]); // new paid tokens staff haven't acknowledged
@@ -99,66 +99,97 @@ export default function KotBoard({ shop }) {
 
   const [, tick] = useState(0);
   useEffect(() => { const id = setInterval(() => tick((n) => n + 1), 60000); return () => clearInterval(id); }, []); // later orders move up on time
-  const pending = orders.filter((o) => o.status === "paid" && !isUpcoming(o));
+  // Newest token on top (default) or oldest first; remembered on this device.
+  const [newest, setNewest] = useState(true);
+  useEffect(() => { try { setNewest(localStorage.getItem("pt_kot_sort") !== "old"); } catch {} }, []);
+  const flipSort = () => setNewest((v) => { try { localStorage.setItem("pt_kot_sort", v ? "old" : "new"); } catch {} return !v; });
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const pending = orders.filter((o) => o.status === "paid" && !isUpcoming(o))
+    .sort((a, b) => (isNight(b) - isNight(a)) || (newest ? b.token - a.token : a.token - b.token));
   const upcoming = orders.filter((o) => o.status === "paid" && isUpcoming(o)).sort((a, b) => new Date(a.pickup_at) - new Date(b.pickup_at));
-  const done = orders.filter((o) => o.status === "handed_over");
-  const stats = [[tr("Pending"), pending.length], ...(upcoming.length ? [[tr("For later today"), upcoming.length]] : []), [tr("Handed over today"), done.length], [tr("Paid today"), rupees(orders.filter((o) => !isNight(o)).reduce((s, o) => s + o.amount, 0))]];
+  const done = orders.filter((o) => o.status === "handed_over").sort((a, b) => b.token - a.token);
+  const making = pending.filter((o) => !o.ready_at).length;
+  const stats = [
+    { k: "pending", label: tr("To make"), value: making, tone: making ? "hot" : "" },
+    { k: "ready", label: tr("Ready"), value: pending.length - making, tone: "" },
+    ...(upcoming.length ? [{ k: "later", label: tr("For later today"), value: upcoming.length, tone: "" }] : []),
+    { k: "done", label: tr("Handed over today"), value: done.length, tone: "" },
+    { k: "paid", label: tr("Paid today"), value: rupees(orders.filter((o) => !isNight(o)).reduce((s, o) => s + o.amount, 0)), tone: "money" },
+  ];
+  const rush = Number(shop.busy_alert) > 0 && making >= Number(shop.busy_alert);
 
   return (
     <>
-      <div className="no-print">
-        {offline && (
-          <div className="kot-offline" role="alert">
-            📡 {tr("No internet. Showing orders saved at {time}. New orders will appear as soon as the internet is back.", { time: new Date(offline).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" }) })}
+      <div className="no-print kot-page">
+        <div className="kot-bar">
+          <div className="kot-stats">
+            {stats.map((x) => <div key={x.k} className={`kot-stat ${x.tone}`}><b>{x.value}</b><span>{x.label}</span></div>)}
           </div>
-        )}
-        {canPrint && <PrinterPanel compact allowAuto />}
-        <CashCount shop={shop} />
-        <NewOrderAlert pending={unseen} onSeen={() => setUnseen([])} />
-        {hasFeature(shop, "tables") && Number(shop.table_count || 0) > 0 && <WaiterCalls shopId={shop.id} />}
-        {shop.delivery_on === true && (
-          <div className="kot-delivery-add">
-            <a className="btn btn-swiggy" href={`/dashboard/${shop.id}/counter?delivery=swiggy`}>🛵 {tr("+ Swiggy order")}</a>
-            <a className="btn btn-zomato" href={`/dashboard/${shop.id}/counter?delivery=zomato`}>🍽️ {tr("+ Zomato order")}</a>
+          <div className="kot-bar-actions">
+            {switches}
+            {shop.delivery_on === true && <>
+              <a className="kot-chip swiggy" href={`/dashboard/${shop.id}/counter?delivery=swiggy`}>🛵 {tr("+ Swiggy order")}</a>
+              <a className="kot-chip zomato" href={`/dashboard/${shop.id}/counter?delivery=zomato`}>🍽️ {tr("+ Zomato order")}</a>
+            </>}
+            <button type="button" className="kot-chip" onClick={flipSort} aria-label={tr("Change order")}>{newest ? `⬆ ${tr("Newest first")}` : `⬇ ${tr("Oldest first")}`}</button>
+            <button type="button" className={`kot-chip kot-tools-btn${toolsOpen ? " on" : ""}`} onClick={() => setToolsOpen((v) => !v)} aria-expanded={toolsOpen}>🧰 {tr("Tools")}</button>
           </div>
-        )}
-        <TokenMatch shopId={shop.id} onDone={load} />
-        <FindPayment shopId={shop.id} onFound={load} />
-        <SoldOutPanel shopId={shop.id} />
-        <StockReminder shop={shop} />
-        {Number(shop.busy_alert) > 0 && pending.filter((o) => !o.ready_at).length >= Number(shop.busy_alert) && (
-          <div className="kot-rush" role="alert">
-            <strong>🔥 {tr("Rush: {n} orders waiting", { n: pending.filter((o) => !o.ready_at).length })}</strong>
-            <span>{tr("Customers see the longer wait on the menu.")}</span>
-            {shop.accepting_orders && ["owner", "manager"].includes(shop.role || "owner") && (
-              <button type="button" onClick={async () => { if (!confirm(tr("Pause QR orders for now? Customers will see \"Please order at the counter\". Turn it back on in Settings."))) return; const { data: sd } = await supabaseBrowser().auth.getSession(); await fetch(`/api/shops/${shop.id}/pause`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${sd.session?.access_token || ""}` }, body: JSON.stringify({ qr: false }) }).catch(() => {}); location.reload(); }}>⏸ {tr("Pause QR orders")}</button>
-            )}
-          </div>
-        )}
-        <MakeNow orders={pending.filter((o) => !o.ready_at)} />
-        <Leaderboard shopId={shop.id} />
-        <div className="row" style={{ gap: 32, margin: "8px 0 18px" }}>
-          {stats.map(([label, value]) => (
-            <div key={label}><div style={{ fontSize: 30, fontWeight: 800 }}>{value}</div><div className="muted" style={{ fontSize: 14 }}>{label}</div></div>
-          ))}
         </div>
-        {pending.length === 0 ? (
-          <p className="card muted">{tr("No pending orders. Paid orders appear here with their token number.")}</p>
-        ) : (
-          <div className="grid">{pending.map((o) => <KotTicket key={o.id} order={o} shopId={shop.id} onPrint={canPrint ? print : null} onDone={load} />)}</div>
-        )}
-        {upcoming.length > 0 && (
-          <>
-            <h3 style={{ margin: "28px 0 4px" }}>⏰ {tr("For later today")}</h3>
-            <p className="muted" style={{ margin: "0 0 10px", fontSize: 14 }}>{tr("Already paid. Each one moves up to the list above 20 minutes before its time.")}</p>
-            <div className="grid">{upcoming.map((o) => <KotTicket key={o.id} order={o} shopId={shop.id} onPrint={canPrint ? print : null} onDone={load} />)}</div>
-          </>
-        )}
-        <h3 style={{ margin: "28px 0 8px" }}>{tr("Handed over today")}</h3>
-        <div className="row" style={{ gap: 6 }}>
-          {done.length ? done.map((o) => (
-            <span key={o.id} className="btn-soft" style={{ padding: "4px 10px", borderRadius: 8, fontWeight: 600 }}>#{o.token} · {rupees(o.amount)}</span>
-          )) : <span className="muted">{tr("None yet.")}</span>}
+
+        <div className="kot-alerts">
+          {offline && (
+            <div className="kot-offline" role="alert">
+              📡 {tr("No internet. Showing orders saved at {time}. New orders will appear as soon as the internet is back.", { time: new Date(offline).toLocaleTimeString("en-IN", { timeZone: "Asia/Kolkata", hour: "numeric", minute: "2-digit" }) })}
+            </div>
+          )}
+          <NewOrderAlert pending={unseen} onSeen={() => setUnseen([])} />
+          {hasFeature(shop, "tables") && Number(shop.table_count || 0) > 0 && <WaiterCalls shopId={shop.id} />}
+          {rush && (
+            <div className="kot-rush" role="alert">
+              <strong>🔥 {tr("Rush: {n} orders waiting", { n: making })}</strong>
+              <span>{tr("Customers see the longer wait on the menu.")}</span>
+              {shop.accepting_orders && ["owner", "manager"].includes(shop.role || "owner") && (
+                <button type="button" onClick={async () => { if (!confirm(tr("Pause QR orders for now? Customers will see \"Please order at the counter\". Turn it back on in Settings."))) return; const { data: sd } = await supabaseBrowser().auth.getSession(); await fetch(`/api/shops/${shop.id}/pause`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${sd.session?.access_token || ""}` }, body: JSON.stringify({ qr: false }) }).catch(() => {}); location.reload(); }}>⏸ {tr("Pause QR orders")}</button>
+              )}
+            </div>
+          )}
+          {alerts}
+        </div>
+
+        <div className={`kot-cols${toolsOpen ? " tools-open" : ""}`}>
+          <section className="kot-orders" aria-label={tr("Orders")}>
+            {pending.length === 0 ? (
+              <div className="kot-empty">
+                <div aria-hidden="true">☕</div>
+                <b>{tr("No orders right now")}</b>
+                <span>{tr("No pending orders. Paid orders appear here with their token number.")}</span>
+              </div>
+            ) : (
+              <div className="kot-grid">{pending.map((o) => <KotTicket key={o.id} order={o} shopId={shop.id} onPrint={canPrint ? print : null} onDone={load} />)}</div>
+            )}
+            {upcoming.length > 0 && (
+              <>
+                <h3 className="kot-h">⏰ {tr("For later today")}</h3>
+                <p className="muted" style={{ margin: "0 0 10px", fontSize: 14 }}>{tr("Already paid. Each one moves up to the list above 20 minutes before its time.")}</p>
+                <div className="kot-grid">{upcoming.map((o) => <KotTicket key={o.id} order={o} shopId={shop.id} onPrint={canPrint ? print : null} onDone={load} />)}</div>
+              </>
+            )}
+            <h3 className="kot-h">{tr("Handed over today")} <small>{done.length}</small></h3>
+            <div className="kot-done">
+              {done.length ? done.map((o) => <span key={o.id}>#{o.token}<small>{rupees(o.amount)}</small></span>) : <span className="muted">{tr("None yet.")}</span>}
+            </div>
+          </section>
+          <aside className="kot-rail" aria-label={tr("Tools")}>
+            <MakeNow orders={pending.filter((o) => !o.ready_at)} />
+            <CashCount shop={shop} />
+            <TokenMatch shopId={shop.id} onDone={load} />
+            <FindPayment shopId={shop.id} onFound={load} />
+            <SoldOutPanel shopId={shop.id} />
+            <StockReminder shop={shop} />
+            <Leaderboard shopId={shop.id} />
+            {canPrint && <PrinterPanel compact allowAuto />}
+            {tools}
+          </aside>
         </div>
       </div>
       <KotSlip order={printing} shopName={shop.name} />

@@ -47,7 +47,7 @@ export default function NewOrderAlert({ pending, onSeen }) {
   return (
     <>
       {!(soundOn && soundReady()) ? (
-        <button onClick={turnOn} className="btn-tur" style={{ width: "100%", minHeight: 56, fontSize: 18, marginBottom: 12 }}>
+        <button onClick={turnOn} className="kot-sound-btn">
           🔔 {tr("Turn on order sound")}
         </button>
       ) : (

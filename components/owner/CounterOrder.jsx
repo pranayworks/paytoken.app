@@ -17,6 +17,8 @@ export default function CounterOrder({ shop }) {
   const [busy, setBusy] = useState(false);
   const [pay, setPay] = useState(null); // { orderId, code, amount, qr, mode, token?, paid? }
   const [confirmCash, setConfirmCash] = useState(false);
+  const [cat, setCat] = useState("All");
+  const [cartOpen, setCartOpen] = useState(false);
   // Swiggy / Zomato order typed in by staff: already paid on the app, so it goes straight to the kitchen.
   const [platform, setPlatform] = useState(null); // "swiggy" | "zomato" | null
   const [ref, setRef] = useState("");
@@ -120,68 +122,105 @@ export default function CounterOrder({ shop }) {
     );
   }
 
-  return (
-    <section className="counter">
-      {deliveryOn && (
-        <div className="counter-platform" role="group" aria-label={tr("Order type")}>
-          <button type="button" className={!platform ? "on" : ""} onClick={() => setPlatform(null)}>🧑 {tr("Customer here")}</button>
-          <button type="button" className={platform === "swiggy" ? "on swiggy" : "swiggy"} onClick={() => setPlatform("swiggy")}>🛵 Swiggy</button>
-          <button type="button" className={platform === "zomato" ? "on zomato" : "zomato"} onClick={() => setPlatform("zomato")}>🍽️ Zomato</button>
+  const allCats = [...new Set((menu || []).map((m) => m.category || "Other"))];
+  const tiles = shown.filter((m) => q.trim() || cat === "All" || (m.category || "Other") === cat);
+  const lineRows = lines.map((l) => ({ ...l, item: byId.get(l.itemId) }));
+  const kindLabel = platform === "swiggy" ? "Swiggy" : platform === "zomato" ? "Zomato" : tr("Customer here");
+
+  const actions = platform ? (
+    <>
+      <input className="pos-input" value={ref} onChange={(e) => setRef(e.target.value.replace(/[^A-Za-z0-9#-]/g, "").slice(0, 30))} placeholder={platform === "swiggy" ? tr("Swiggy order number") : tr("Zomato order number")} aria-label={tr("App order number")} autoCapitalize="characters" />
+      <button type="button" className={`pos-pay ${platform === "swiggy" ? "btn-swiggy" : "btn-zomato"}`} disabled={busy || !count || ref.trim().length < 3} onClick={() => start(platform)}>
+        {busy ? tr("Please wait…") : platform === "swiggy" ? `🛵 ${tr("Add Swiggy order")}` : `🍽️ ${tr("Add Zomato order")}`}
+      </button>
+    </>
+  ) : (
+    <>
+      <input className="pos-input" type="tel" inputMode="numeric" maxLength={10} placeholder={tr("Customer mobile (optional)")} value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))} aria-label={tr("Customer mobile (optional)")} />
+      {confirmCash ? (
+        <div className="pos-btns">
+          <button type="button" className="pos-pay btn-ok" disabled={busy} onClick={() => start("cash")}>{tr("Yes, I took ₹{amount}", { amount: fmtINR(total) })}</button>
+          <button type="button" className="btn-soft" onClick={() => setConfirmCash(false)}>{tr("Back")}</button>
+        </div>
+      ) : (
+        <div className="pos-btns">
+          <button type="button" className="pos-pay btn-red" disabled={busy || !count || (phone && phone.length !== 10)} onClick={() => start("qr")}>{busy ? tr("Please wait…") : `📲 ${tr("Show payment QR")}`}</button>
+          <button type="button" className="pos-cash" disabled={busy || !count || (phone && phone.length !== 10)} onClick={() => setConfirmCash(true)}>💵 {tr("Cash")}</button>
         </div>
       )}
-      <p className="muted" style={{ margin: 0 }}>{platform ? tr("Swiggy/Zomato order: tap the same items as on the app's tablet, type the app's order number, and add it. It goes to the kitchen with a token.") : tr("For customers who can't scan the menu QR. Tap the items, then show them the payment QR.")}</p>
-      <input type="search" placeholder={tr("Search items")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={tr("Search items")} />
-      {err && <p className="err" role="alert">{err}</p>}
-      {!menu && !err && <p className="muted">{tr("Loading…")}</p>}
-      {menu && !shown.length && <p className="muted">{tr("No items found.")}</p>}
-      {cats.map((c) => (
-        <div key={c} className="counter-cat">
-          <h3>{tr(c)}</h3>
-          {shown.filter((m) => (m.category || "Other") === c).map((m) => {
+    </>
+  );
+
+  return (
+    <section className="pos">
+      <div className="pos-menu">
+        {deliveryOn && (
+          <div className="pos-seg" role="tablist" aria-label={tr("Order type")}>
+            <button type="button" role="tab" aria-selected={!platform} className={!platform ? "on" : ""} onClick={() => setPlatform(null)}>🧑 {tr("Customer here")}</button>
+            <button type="button" role="tab" aria-selected={platform === "swiggy"} className={platform === "swiggy" ? "on swiggy" : ""} onClick={() => setPlatform("swiggy")}>🛵 Swiggy</button>
+            <button type="button" role="tab" aria-selected={platform === "zomato"} className={platform === "zomato" ? "on zomato" : ""} onClick={() => setPlatform("zomato")}>🍽️ Zomato</button>
+          </div>
+        )}
+        <div className="pos-search">
+          <input type="search" placeholder={tr("Search items")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={tr("Search items")} />
+        </div>
+        {!q.trim() && allCats.length > 1 && (
+          <div className="pos-cats" role="tablist" aria-label={tr("Categories")}>
+            {["All", ...allCats].map((c) => (
+              <button key={c} type="button" role="tab" aria-selected={cat === c} className={cat === c ? "on" : ""} onClick={() => setCat(c)}>{c === "All" ? tr("All") : tr(c)}</button>
+            ))}
+          </div>
+        )}
+        {err && <p className="err" role="alert">{err}</p>}
+        {!menu && !err && <p className="muted">{tr("Loading…")}</p>}
+        {menu && !tiles.length && <p className="muted">{tr("No items found.")}</p>}
+        <div className="pos-tiles">
+          {tiles.map((m) => {
             const n = cart[m.id] || 0;
             return (
-              <div key={m.id} className={`counter-item${n ? " on" : ""}`}>
-                <button type="button" className="counter-name" onClick={() => add(m.id, 1)}>
-                  <span>{m.name}</span><small>₹{fmtINR(m.price)}</small>
-                </button>
-                {n > 0 && (
-                  <span className="counter-step">
-                    <button type="button" className="btn-soft" onClick={() => add(m.id, -1)} aria-label={tr("One less {name}", { name: m.name })}>−</button>
-                    <b aria-label={tr("{n} in order", { n })}>{n}</b>
-                    <button type="button" className="btn-soft" onClick={() => add(m.id, 1)} aria-label={tr("One more {name}", { name: m.name })}>+</button>
-                  </span>
-                )}
-              </div>
+              <button key={m.id} type="button" className={`pos-tile${n ? " on" : ""}`} onClick={() => add(m.id, 1)} aria-label={`${m.name} ₹${fmtINR(m.price)}${n ? `, ${n}` : ""}`}>
+                {n > 0 && <span className="pos-tile-n">{n}</span>}
+                <span className="pos-tile-name">{m.name}</span>
+                <span className="pos-tile-price">₹{fmtINR(m.price)}</span>
+              </button>
             );
           })}
         </div>
-      ))}
-      {count > 0 && (
-        <div className="counter-bar">
-          <div className="counter-sum"><span>{tr("{n} items", { n: count })}</span><strong>₹{fmtINR(total)}</strong></div>
-          {platform && (
-            <input value={ref} onChange={(e) => setRef(e.target.value.replace(/[^A-Za-z0-9#-]/g, "").slice(0, 30))} placeholder={platform === "swiggy" ? tr("Swiggy order number") : tr("Zomato order number")} aria-label={tr("App order number")} autoCapitalize="characters" />
-          )}
-          {!platform && <input type="tel" inputMode="numeric" maxLength={10} placeholder={tr("Customer mobile (optional)")} value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))} aria-label={tr("Customer mobile (optional)")} />}
-          {platform ? (
-            <div className="counter-actions">
-              <button type="button" className={`counter-big ${platform === "swiggy" ? "btn-swiggy" : "btn-zomato"}`} disabled={busy || ref.trim().length < 3} onClick={() => start(platform)}>
-                {busy ? tr("Please wait…") : platform === "swiggy" ? `🛵 ${tr("Add Swiggy order")}` : `🍽️ ${tr("Add Zomato order")}`}
-              </button>
-            </div>
-          ) : confirmCash ? (
-            <div className="counter-actions">
-              <button type="button" className="btn-ok counter-big" disabled={busy} onClick={() => start("cash")}>{tr("Yes, I took ₹{amount}", { amount: fmtINR(total) })}</button>
-              <button type="button" className="btn-soft" onClick={() => setConfirmCash(false)}>{tr("Back")}</button>
-            </div>
+      </div>
+
+      <aside className={`pos-cart${cartOpen ? " open" : ""}`} aria-label={tr("Order")}>
+        <button type="button" className="pos-cart-peek" onClick={() => setCartOpen((v) => !v)} aria-expanded={cartOpen}>
+          <span>{count ? tr("{n} items", { n: count }) : tr("No items yet")}</span>
+          <strong>₹{fmtINR(total)}</strong>
+          <em>{cartOpen ? "▾" : "▴"}</em>
+        </button>
+        <div className="pos-cart-body">
+          <div className="pos-cart-head">
+            <b>{tr("Order")}</b>
+            <span className={`pos-kind ${platform || "here"}`}>{kindLabel}</span>
+            {count > 0 && <button type="button" className="pos-clear" onClick={() => setCart({})}>{tr("Clear")}</button>}
+          </div>
+          {!count ? (
+            <p className="pos-empty">{platform ? tr("Swiggy/Zomato order: tap the same items as on the app's tablet, type the app's order number, and add it. It goes to the kitchen with a token.") : tr("For customers who can't scan the menu QR. Tap the items, then show them the payment QR.")}</p>
           ) : (
-            <div className="counter-actions">
-              <button type="button" className="btn-red counter-big" disabled={busy || (phone && phone.length !== 10)} onClick={() => start("qr")}>{busy ? tr("Please wait…") : tr("Show payment QR")}</button>
-              <button type="button" className="btn-soft" disabled={busy || (phone && phone.length !== 10)} onClick={() => setConfirmCash(true)}>💵 {tr("Cash")}</button>
-            </div>
+            <ul className="pos-lines">
+              {lineRows.map((l) => (
+                <li key={l.itemId}>
+                  <span className="pos-line-name">{l.item.name}<small>₹{fmtINR(l.item.price)}</small></span>
+                  <span className="pos-step">
+                    <button type="button" onClick={() => add(l.itemId, -1)} aria-label={tr("One less {name}", { name: l.item.name })}>−</button>
+                    <b>{l.qty}</b>
+                    <button type="button" onClick={() => add(l.itemId, 1)} aria-label={tr("One more {name}", { name: l.item.name })}>+</button>
+                  </span>
+                  <span className="pos-line-sum">₹{fmtINR(l.qty * l.item.price)}</span>
+                </li>
+              ))}
+            </ul>
           )}
+          <div className="pos-total"><span>{tr("Total")}</span><strong>₹{fmtINR(total)}</strong></div>
+          {actions}
         </div>
-      )}
+      </aside>
     </section>
   );
 }

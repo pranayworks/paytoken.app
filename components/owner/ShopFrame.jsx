@@ -50,9 +50,8 @@ export default function ShopFrame({ shopId, page = "kot", actions, children }) {
   if (!shop || shop.role === "none") return <NoAccess user={user} shopId={shopId} />;
   const allowed = canSee(shop.role, page);
   const body = (
-    <OwnerShell shop={shop} page={page} actions={allowed ? actions : null}>
-      {shop.role === "owner" && <PlanNotice shop={shop} reload={reload} />}
-      {allowed && <OpenStatus shop={shop} />}
+    <OwnerShell shop={shop} page={page} actions={allowed ? actions : null} status={allowed ? <OpenStatus shop={shop} compact /> : null}>
+      {shop.role === "owner" && <PlanNotice shop={shop} reload={reload} page={page} />}
       {shop.is_demo && <DemoBar shop={shop} />}
       {!allowed ? <div className="card">{OWNER_TEXT.en.notForRole}</div> : shop.is_demo && DEMO_LOCKED_PAGES[page] ? <DemoLocked page={page} /> : children(shop, reload)}
     </OwnerShell>
