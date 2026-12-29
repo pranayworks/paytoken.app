@@ -81,10 +81,11 @@ export default function ClientCard({ c, api, reload, cashfree, cashfreeEnv = "sa
 
   const act = async (body, ok) => {
     setBusy(true);
+    notify({ tone: "info", text: "Working…" }); // shows at once, before the server answers
     const r = await api("POST", { shopId: c.id, ...body });
     setBusy(false);
     if (!r.ok) { notify({ tone: "error", text: r.error || "Something went wrong" }); return null; }
-    if (ok) notify({ tone: "ok", text: ok(r) });
+    notify({ tone: "ok", text: ok ? ok(r) : "Done." });
     reload();
     return r;
   };

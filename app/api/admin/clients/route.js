@@ -91,20 +91,29 @@ async function ownerEmails(db) {
 export async function GET(req) {
   if (!(await isPlatformAdmin(req))) return fail("Not allowed", 403);
   const db = supabaseAdmin();
-  const usageReq = db.rpc("client_usage").then((r) => r.data || [], () => []);
-  const { data: shops, error } = await selectCompat((c) => db.from("shops").select(c).order("created_at", { ascending: false }).limit(1000), COLS, NEW_SHOP_COLS);
+  // Everything at once (one trip to the database each, in parallel), not one after another.
+  const gwQuery = async () => {
+    const r = await db.from("shop_gateways").select("shop_id, client_id, status, issue, detail, checked_at, down_since").limit(5000);
+    return r.error ? db.from("shop_gateways").select("shop_id, client_id, status, issue, checked_at, down_since").limit(5000) : r; // before update 055
+  };
+  const [shopsRes, paysRes, emails, agreedRes, usageRows, gwRes] = await Promise.all([
+    selectCompat((c) => db.from("shops").select(c).order("created_at", { ascending: false }).limit(1000), COLS, NEW_SHOP_COLS),
+    selectCompat((c) => db.from("client_payments").select(c).order("paid_on", { ascending: false }).limit(5000),
+      "id, shop_id, amount, paid_on, method, note, invoice_seq, period_from, period_to, kind", ["invoice_seq", "period_from", "period_to", "kind"]),
+    ownerEmails(db),
+    // Shop agreement acceptances (skipped quietly until the database update adds the table).
+    db.from("agreement_acceptances").select("shop_id, version, signer_name, accepted_at").order("accepted_at", { ascending: false }).limit(5000),
+    db.rpc("client_usage").then((r) => r.data || [], () => []),
+    // Shops' own Cashfree accounts (only status, never keys). Empty until database update 030.
+    gwQuery(),
+  ]);
+  const { data: shops, error } = shopsRes;
   if (error) return fail("Could not load clients", 500);
-  const { data: pays } = await selectCompat((c) => db.from("client_payments").select(c).order("paid_on", { ascending: false }).limit(5000),
-    "id, shop_id, amount, paid_on, method, note, invoice_seq, period_from, period_to, kind", ["invoice_seq", "period_from", "period_to", "kind"]);
-  const emails = await ownerEmails(db);
-  // Shop agreement acceptances (skipped quietly until the database update adds the table).
-  const { data: agreed } = await db.from("agreement_acceptances").select("shop_id, version, signer_name, accepted_at").order("accepted_at", { ascending: false }).limit(5000);
+  const pays = paysRes.data;
   const agreement = {};
-  for (const a of agreed || []) if (!agreement[a.shop_id]) agreement[a.shop_id] = a;
-  const usage = Object.fromEntries((await usageReq).map((u) => [u.shop_id, u]));
-  // Shops' own Cashfree accounts (only status, never keys). Empty until database update 030.
-  let { data: gws, error: gwErr } = await db.from("shop_gateways").select("shop_id, client_id, status, issue, detail, checked_at, down_since").limit(5000);
-  if (gwErr) ({ data: gws } = await db.from("shop_gateways").select("shop_id, client_id, status, issue, checked_at, down_since").limit(5000)); // before update 055
+  for (const a of agreedRes.data || []) if (!agreement[a.shop_id]) agreement[a.shop_id] = a;
+  const usage = Object.fromEntries((usageRows || []).map((u) => [u.shop_id, u]));
+  const gws = gwRes.data;
   const gateway = Object.fromEntries((gws || []).map((g) => [g.shop_id, { status: g.status, issue: g.issue, detail: g.detail || "", checked_at: g.checked_at, down_since: g.down_since, client_id: maskId(g.client_id) }]));
   const byShop = {};
   for (const p of pays || []) (byShop[p.shop_id] ||= []).push(p);

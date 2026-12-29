@@ -1729,3 +1729,4 @@ html.pt-dark .cust-wait.long { background: #431407; color: #ffedd5; }
 .plan-qr { display: grid; justify-items: start; gap: 4px; }
 .plan-qr img { border-radius: 12px; border: 1px solid #e5e7eb; background: #fff; padding: 6px; }
 .plan-qr small { color: #6b7280; font-size: 12px; }
+.ad-toast.tone-info { background: #111827; color: #fff; }
