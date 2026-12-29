@@ -1447,3 +1447,6 @@ html.pt-dark .upi-wait-no { background: #3a0f12; border-color: #7f1d1d; color: #
 .kot-upi strong { font-size: 16px; }
 .kot-upi span { font-size: 13px; }
 .btn-upi { background: #2563eb; color: #fff; font-weight: 800; }
+.upi-any { width: 100%; min-height: 54px; font-size: 17px; font-weight: 800; margin-bottom: 10px; }
+.upi-app-last { border-color: var(--ok, #16a34a) !important; }
+.upi-app small { display: block; font-size: 11px; font-weight: 600; opacity: .7; }
