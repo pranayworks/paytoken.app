@@ -1780,3 +1780,11 @@ html.pt-dark .cust-wait.long { background: #431407; color: #ffedd5; }
 .kyc-adm-photos figure { margin: 0; display: grid; gap: 4px; text-align: center; font-size: 13px; color: #6b7280; }
 .kyc-adm-photos img, .kyc-adm-photos .kyc-ph { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 10px; border: 1px solid #e5e7eb; }
 @media (max-width: 560px) { .kyc-adm-photos { grid-template-columns: 1fr 1fr; } }
+
+/* Popups drawn on top of the whole page (outside the console layout) still get the console colours and font. */
+.ad-modal-wrap { --ad-bg: #f5f6f8; --ad-card: #ffffff; --ad-ink: #111827; --ad-mute: #6b7280; --ad-line: #e5e7eb; --ad-soft: #f3f4f6; --ad-accent: #cc1f3c; --ad-green: #047857; --ad-amber: #b45309; --ad-blue: #1d4ed8;
+  color: var(--ad-ink); font-family: Figtree, system-ui, sans-serif; color-scheme: light; z-index: 1000; }
+.ad-modal-list .ad-snoozed { opacity: .6; }
+@media (max-width: 640px) { .ad-modal-list li { flex-wrap: wrap; } .ad-modal-list .ad-actions { width: 100%; justify-content: flex-start !important; } }
+.ad-modal-wrap .ad-btn { border-radius: 10px; min-height: 36px; } .ad-modal-wrap .ad-btn.small { min-height: 34px; }
+.ad-modal-wrap .ad-modal-foot { flex-wrap: wrap; gap: 10px; } .ad-modal-wrap .ad-modal-foot > span { flex: 1 1 240px; }
