@@ -19,8 +19,8 @@ export default async function BillPage({ params, searchParams }) {
   if (!isUuid(orderId) || typeof c !== "string" || c.length > 64) notFound();
   const db = supabaseAdmin();
   const { data: o } = await selectCompat((cols) => db.from("orders").select(cols).eq("id", orderId).maybeSingle(),
-    "id, shop_id, token, day, items, amount, discount, status, payment_mode, payment_ref, paid_at, cash_received_at, access_code, refunded_amount",
-    ["discount", "refunded_amount", "cash_received_at"]);
+    "id, shop_id, token, day, items, amount, discount, status, payment_mode, payment_ref, paid_at, cash_received_at, access_code, refunded_amount, tip",
+    ["discount", "refunded_amount", "cash_received_at", "tip"]);
   if (!o || !safeEqual(o.access_code, c) || !["paid", "handed_over"].includes(o.status)) notFound();
   if (o.payment_mode === "cash" && !o.cash_received_at && o.status !== "handed_over") notFound(); // not paid yet
   const { data: s } = await selectCompat((cols) => db.from("shops").select(cols).eq("id", o.shop_id).maybeSingle(),
@@ -30,7 +30,8 @@ export default async function BillPage({ params, searchParams }) {
   const when = new Date(o.paid_at || Date.now()).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
   const billNo = `PT-${o.day?.replace(/-/g, "") || ""}-${o.token}`;
   // GST bill: the shop has a GSTIN and a GST rate. QR counter prices include GST, so the tax is shown inside what was paid.
-  const net = Math.max(0, (Number(o.amount) || 0) - (Number(o.refunded_amount) || 0));
+  const tip = Number(o.tip) || 0; // the staff's tip is not food: no GST on it
+  const net = Math.max(0, (Number(o.amount) || 0) - (Number(o.refunded_amount) || 0) - tip);
   const gst = s?.gstin && Number(s?.gst_percent) > 0 && o.payment_mode !== "table" ? gstInside(net, s.gst_percent) : null;
   return (
     <main className="bill-page">
@@ -60,6 +61,7 @@ export default async function BillPage({ params, searchParams }) {
           <div className="bill-row"><span>CGST @ {gst.rate / 2}%</span><span>{money(gst.cgst)}</span></div>
           <div className="bill-row"><span>SGST @ {gst.rate / 2}%</span><span>{money(gst.sgst)}</span></div>
         </>}
+        {tip > 0 && <div className="bill-row"><span>Tip for the staff (no GST)</span><span>{money(tip)}</span></div>}
         <div className="bill-row bill-total"><span>Total paid{gst ? " (incl. GST)" : ""}</span><b>{money(o.amount)}</b></div>
         <div className="bill-row"><span>Paid by</span><span>{PAID[o.payment_mode] || o.payment_mode}{o.payment_ref && !["CASH", "REWARD"].includes(o.payment_ref) ? ` · Ref ${o.payment_ref}` : ""}</span></div>
         {o.refunded_amount > 0 && <div className="bill-row"><span>Refunded</span><span>{money(o.refunded_amount)}</span></div>}

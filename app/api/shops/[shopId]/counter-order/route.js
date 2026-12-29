@@ -30,7 +30,11 @@ export async function POST(req, { params }) {
   const body = await req.json().catch(() => null);
   const lines = validateLines(body?.lines);
   const pay = body?.pay;
-  if (!lines || (pay !== "qr" && pay !== "cash")) return fail("Please add items first.", 400, "invalid");
+  if (!lines || !["qr", "cash", "swiggy", "zomato"].includes(pay)) return fail("Please add items first.", 400, "invalid");
+  // Swiggy / Zomato: the customer already paid on the app; staff type the app's order number.
+  const delivery = pay === "swiggy" || pay === "zomato";
+  const ref = delivery ? String(body?.platformRef || "").trim().replace(/[^A-Za-z0-9#-]/g, "").slice(0, 30) : "";
+  if (delivery && ref.length < 3) return fail(`Type the ${pay === "swiggy" ? "Swiggy" : "Zomato"} order number (at least 3 letters or numbers).`, 400, "ref");
   if (body?.phone !== undefined && body.phone !== "" && !isMobile(body.phone)) return fail("Please enter a valid 10-digit mobile number, or leave it empty.", 400, "phone");
 
   const db = supabaseAdmin();
@@ -60,6 +64,19 @@ export async function POST(req, { params }) {
   const client = clientHash(req);
   const phone = isMobile(body?.phone) ? body.phone : "";
   const base = { shop_id: shopId, items, amount, client_hash: client, ...(phone ? { notify_phone: phone } : {}) };
+
+  if (delivery) {
+    const { data: dup } = await db.from("orders").select("id, token").eq("shop_id", shopId).eq("payment_mode", pay).eq("platform_ref", ref)
+      .gte("created_at", new Date(Date.now() - 24 * 3600000).toISOString()).limit(1);
+    if (dup?.length) return fail(`This ${pay === "swiggy" ? "Swiggy" : "Zomato"} order (${ref}) is already on the screen as token #${dup[0].token}.`, 409, "duplicate");
+    const { data: o, error } = await db.from("orders").insert({ ...base, payment_mode: pay, platform_ref: ref }).select("id, access_code").single();
+    if (error) return fail(/platform_ref|payment_mode/.test(error.message || "") ? "Swiggy/Zomato orders need database update 064. Ask Paytoken to run it." : "Could not create the order. Please try again.", 503, "failed");
+    const { error: tokErr } = await db.rpc("mark_order_paid", { p_order_id: o.id, p_mode: pay, p_ref: `${pay.toUpperCase()} ${ref}` });
+    if (tokErr) { await db.from("orders").update({ status: "cancelled" }).eq("id", o.id); return fail("Could not create the order. Please try again.", 500, "failed"); }
+    alertStaffLater(db, o.id, after);
+    const { data: t } = await db.from("orders").select("token").eq("id", o.id).maybeSingle();
+    return NextResponse.json({ orderId: o.id, code: o.access_code, mode: pay, amount, items, token: t?.token ?? null, platformRef: ref });
+  }
 
   if (pay === "cash") {
     const { data: o, error } = await writeCompat((row) => db.from("orders").insert(row).select("id, access_code").single(),

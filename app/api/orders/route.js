@@ -17,7 +17,7 @@ import { loyaltyReward } from "@/lib/order";
 import { DEMO_SHOP_ID } from "@/lib/site";
 import { nightPrice } from "@/lib/nightPrice";
 import { cleanSub } from "@/lib/push";
-import { loyaltyFor } from "@/lib/loyalty";
+import { loyaltyFor, comebackFor } from "@/lib/loyalty";
 import { cleanRequests, cleanRequestNote } from "@/lib/requests";
 
 export const dynamic = "force-dynamic";
@@ -35,7 +35,7 @@ export async function POST(req) {
 
   const db = supabaseAdmin();
   const { data: shop, error: shopError } = await selectCompat((c) => db.from("shops").select(c).eq("id", shopId).maybeSingle(),
-    "id, name, owner_id, payment_mode, accepting_orders, opens_at, closes_at, closed_days, suspended, cf_vendor_id, cf_vendor_status, split_percent, allow_cash, features, table_count, geo_guard, geo_lat, geo_lng, geo_radius_m, loyalty_every, loyalty_cap, night_price, upi_paused, wallet_on", ["allow_cash", "features", "table_count", "geo_guard", "geo_lat", "geo_lng", "geo_radius_m", "loyalty_every", "loyalty_cap", "night_price", "upi_paused", "wallet_on"]);
+    "id, name, owner_id, payment_mode, accepting_orders, opens_at, closes_at, closed_days, suspended, cf_vendor_id, cf_vendor_status, split_percent, allow_cash, features, table_count, geo_guard, geo_lat, geo_lng, geo_radius_m, loyalty_every, loyalty_cap, night_price, upi_paused, wallet_on, comeback_off, comeback_days, tips_on", ["comeback_off", "comeback_days", "tips_on", "allow_cash", "features", "table_count", "geo_guard", "geo_lat", "geo_lng", "geo_radius_m", "loyalty_every", "loyalty_cap", "night_price", "upi_paused", "wallet_on"]);
   if (shopError) return fail("Could not load the shop", 500, "failed");
   if (!shop) return fail("Shop not found", 404, "invalid");
   if (shop.suspended) return fail("This shop is not taking QR orders right now. Please order at the counter.", 400, "paused");
@@ -125,6 +125,9 @@ export async function POST(req) {
   if (amount > 0 && !(tableNo && !pickupAt)) {
     const l = await loyaltyFor(db, shop, rewardPhone).catch(() => null);
     if (l) reward = { discount: Math.min(amount, loyaltyReward(items, l.every, l.cap, l.count)), key: l.key };
+    // Comeback offer (the bigger of the two, never both).
+    const cb = await comebackFor(db, shop, rewardPhone).catch(() => null);
+    if (cb) reward = { discount: Math.max(reward.discount, Math.min(amount, cb.off)), key: reward.key || cb.key };
   }
   const rewardCols = reward.key ? { discount: reward.discount, loyalty_key: reward.key } : {};
   // The phone's "ready" alert address, if the customer allowed alerts when they tapped Pay.
@@ -171,6 +174,10 @@ export async function POST(req) {
       return NextResponse.json({ orderId: tabOrder.id, code: tabOrder.access_code, mode: "table", amount, items });
     }
   }
+
+  // Tip for the staff (if the shop turned tips on): ₹5, ₹10 or ₹20 on top of the bill, never on a table bill.
+  const tip = shop.tips_on === true && [5, 10, 20].includes(Number(body?.tip)) && !(tableNo && !pickupAt) ? Number(body.tip) : 0;
+  if (tip) { amount += tip; rewardCols.tip = tip; }
 
   // Cash at the counter: a token right away; staff collect the cash before handing over.
   const payCash = body?.pay === "cash";

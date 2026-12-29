@@ -13,6 +13,7 @@ import KotSlip from "@/components/kot/KotSlip";
 import NewOrderAlert from "@/components/kot/NewOrderAlert";
 import SoldOutPanel from "@/components/kot/SoldOutPanel";
 import WaiterCalls from "@/components/kot/WaiterCalls";
+import Leaderboard from "@/components/kot/Leaderboard";
 import { isUpcoming } from "@/lib/schedule";
 import PrinterPanel from "@/components/owner/PrinterPanel";
 import CashCount from "@/components/owner/CashCount";
@@ -49,7 +50,7 @@ export default function KotBoard({ shop }) {
       const r = await Promise.race([
         selectCompat((c) => supabaseBrowser().from("orders").select(c)
           .eq("shop_id", shop.id).or(todayOrNight()).in("status", ["paid", "handed_over"]).order("token"),
-          "id, day, token, items, amount, status, paid_at, payment_ref, ready_at, payment_mode, cash_received_at, table_no, pickup_at, requests, request_note, parent_id, shop_msgs", ["cash_received_at", "table_no", "pickup_at", "requests", "request_note", "parent_id", "shop_msgs"]),
+          "id, day, token, items, amount, status, paid_at, payment_ref, ready_at, payment_mode, cash_received_at, table_no, pickup_at, requests, request_note, parent_id, shop_msgs, platform_ref, tip", ["platform_ref", "tip", "cash_received_at", "table_no", "pickup_at", "requests", "request_note", "parent_id", "shop_msgs"]),
         new Promise((resolve) => setTimeout(() => resolve({ error: { message: "timeout" } }), 8000)),
       ]);
       if (r.error) failed = true; else data = r.data;
@@ -115,11 +116,27 @@ export default function KotBoard({ shop }) {
         <CashCount shop={shop} />
         <NewOrderAlert pending={unseen} onSeen={() => setUnseen([])} />
         {hasFeature(shop, "tables") && Number(shop.table_count || 0) > 0 && <WaiterCalls shopId={shop.id} />}
+        {shop.delivery_on === true && (
+          <div className="kot-delivery-add">
+            <a className="btn btn-swiggy" href={`/dashboard/${shop.id}/counter?delivery=swiggy`}>🛵 {tr("+ Swiggy order")}</a>
+            <a className="btn btn-zomato" href={`/dashboard/${shop.id}/counter?delivery=zomato`}>🍽️ {tr("+ Zomato order")}</a>
+          </div>
+        )}
         <TokenMatch shopId={shop.id} onDone={load} />
         <FindPayment shopId={shop.id} onFound={load} />
         <SoldOutPanel shopId={shop.id} />
         <StockReminder shop={shop} />
+        {Number(shop.busy_alert) > 0 && pending.filter((o) => !o.ready_at).length >= Number(shop.busy_alert) && (
+          <div className="kot-rush" role="alert">
+            <strong>🔥 {tr("Rush: {n} orders waiting", { n: pending.filter((o) => !o.ready_at).length })}</strong>
+            <span>{tr("Customers see the longer wait on the menu.")}</span>
+            {shop.accepting_orders && ["owner", "manager"].includes(shop.role || "owner") && (
+              <button type="button" onClick={async () => { if (!confirm(tr("Pause QR orders for now? Customers will see \"Please order at the counter\". Turn it back on in Settings."))) return; const { data: sd } = await supabaseBrowser().auth.getSession(); await fetch(`/api/shops/${shop.id}/pause`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${sd.session?.access_token || ""}` }, body: JSON.stringify({ qr: false }) }).catch(() => {}); location.reload(); }}>⏸ {tr("Pause QR orders")}</button>
+            )}
+          </div>
+        )}
         <MakeNow orders={pending.filter((o) => !o.ready_at)} />
+        <Leaderboard shopId={shop.id} />
         <div className="row" style={{ gap: 32, margin: "8px 0 18px" }}>
           {stats.map(([label, value]) => (
             <div key={label}><div style={{ fontSize: 30, fontWeight: 800 }}>{value}</div><div className="muted" style={{ fontSize: 14 }}>{label}</div></div>

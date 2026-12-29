@@ -97,7 +97,7 @@ test("settlements: money sent to the bank, newest first, odd field names handled
   ] });
   const s = await cf.getSettlements({ id: "a", secret: "b" }, "2026-12-01", "2026-12-28");
   assert.deepEqual(s.map((x) => x.id), ["2", "1"]);
-  assert.deepEqual(s[1], { id: "1", amount: 980.5, collected: 1000, charges: 19.5, status: "SETTLED", utr: "UTR1", at: "2026-12-26T10:00:00" });
+  assert.deepEqual(s[1], { id: "1", amount: 980.5, collected: 1000, charges: 19.5, status: "SETTLED", utr: "UTR1", at: "2026-12-26T10:00:00", from: null, till: null });
   assert.equal(s[0].collected, 500);
   assert.deepEqual(calls[0].body.filters, { start_date: "2026-12-01", end_date: "2026-12-28" });
   answer = () => json([]);

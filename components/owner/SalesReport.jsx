@@ -58,6 +58,8 @@ export default function SalesReport({ shop }) {
     ["Average bill", rupees(t.orders ? Math.round(t.revenue / t.orders) : 0), "Per paid order"],
     ["Feedback", `👍 ${r.feedback?.up || 0}  👎 ${r.feedback?.down || 0}`, "From customers today"],
     ...(r.split ? [["Cash vs UPI", `💵 ${rupees(r.split.cash)} · 📲 ${rupees(r.split.online)}`, "Cash counts only after staff tap \"Cash received\""]] : []),
+    ...(r.split && (r.split.swiggy > 0 || r.split.zomato > 0) ? [["Swiggy / Zomato", `🛵 ${rupees(r.split.swiggy || 0)} · 🍽️ ${rupees(r.split.zomato || 0)}`, "Paid on the apps; the apps send this money to you"]] : []),
+    ...(r.split?.tips > 0 ? [["Tips", rupees(r.split.tips), "Added by customers on top of their bill"]] : []),
     ...(r.cash_pending?.orders ? [["Cash not collected", rupees(r.cash_pending.amount), `${r.cash_pending.orders} cash order(s) still waiting at the counter`]] : []),
   ];
 

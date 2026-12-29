@@ -266,6 +266,7 @@ export default function CustomerMenu({ params }) {
               <span className={`cust-open ${hours && !hours.open ? "is-closed" : shop.accepting_orders ? "is-open" : "is-paused"}`}>
                 <i aria-hidden="true" />{hours && !hours.open ? t.closed : shop.accepting_orders ? t.openNow : t.pausedShort}
               </span>
+              {shop.wait && !browse && <span className={`cust-wait${shop.wait.min >= 15 ? " long" : ""}`}>⏱️ {shop.wait.orders ? t.waitMin(shop.wait.min) : t.waitNone}</span>}
               <span className="verified-chip" title={t.verifyPay(shop.name)}>✓ {t.verified}</span>
               <ByPaytoken label={t.by} />
             </div>

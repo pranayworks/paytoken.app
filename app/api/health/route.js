@@ -87,6 +87,7 @@ export async function GET() {
     ["059 Wallet money back", "wallet_refunds", "bonus_void"],
     ["060 Shop messages", "orders", "shop_msgs"],
     ["061 WhatsApp alerts", "shops", "wa_alerts"],
+    ["064 Extras (Swiggy/Zomato, tips, comeback)", "shops", "tips_on"],
   ];
   const missing = [];
   await Promise.all(UPDATES.map(async ([name, tbl, col]) => {

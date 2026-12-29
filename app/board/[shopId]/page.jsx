@@ -8,6 +8,12 @@ export default function Board({ params }) {
   const [d, setD] = useState(null);
   const [started, setStarted] = useState(false);
   const [fresh, setFresh] = useState([]);
+  // Voice language for "Token 14 ready" (saved on this screen). Telugu / Hindi use the phone's voice for that
+  // language when it has one, else the words are read by the English voice.
+  const [lang, setLang] = useState("en");
+  const langRef = useRef("en");
+  useEffect(() => { try { const l = localStorage.getItem("pt_board_lang"); if (["en", "te", "hi"].includes(l)) { setLang(l); langRef.current = l; } } catch {} }, []);
+  const pickLang = (l) => { setLang(l); langRef.current = l; try { localStorage.setItem("pt_board_lang", l); } catch {} };
   const seen = useRef(null);
   const ctx = useRef(null);
 
@@ -40,9 +46,17 @@ export default function Board({ params }) {
       [0, 0.22, 0.44].forEach((at, i) => { const o = c.createOscillator(); const g = c.createGain(); g.gain.value = 0.25; o.frequency.value = [660, 880, 1100][i]; o.connect(g); g.connect(c.destination); o.start(c.currentTime + at); o.stop(c.currentTime + at + 0.18); });
     } catch {}
     try {
-      const u = new SpeechSynthesisUtterance(`Token ${tokens.join(", ")} ready`);
-      u.lang = "en-IN"; u.rate = 0.9;
-      setTimeout(() => speechSynthesis.speak(u), 800);
+      const l = langRef.current;
+      const list = tokens.join(", ");
+      const text = l === "te" ? `టోకెన్ ${list} రెడీ` : l === "hi" ? `टोकन ${list} तैयार है` : `Token ${list} ready`;
+      const code = l === "te" ? "te-IN" : l === "hi" ? "hi-IN" : "en-IN";
+      const voices = speechSynthesis.getVoices();
+      const v = voices.find((x) => x.lang === code) || voices.find((x) => x.lang?.startsWith(code.slice(0, 2)));
+      // No voice for that language on this TV: say it in English so it is never silent.
+      const u = new SpeechSynthesisUtterance(v || l === "en" ? text : `Token ${list} ready`);
+      u.lang = v ? v.lang : "en-IN"; if (v) u.voice = v; u.rate = 0.9;
+      const again = new SpeechSynthesisUtterance(u.text); again.lang = u.lang; if (v) again.voice = v; again.rate = 0.9;
+      setTimeout(() => { speechSynthesis.speak(u); speechSynthesis.speak(again); }, 800); // said twice, one after the other
     } catch {}
   };
   const start = async () => {
@@ -65,7 +79,16 @@ export default function Board({ params }) {
         <h2>⏳ Being made · తయారవుతోంది</h2>
         <div className="board-tokens small">{d?.making?.length ? d.making.map((t) => <span key={t}>{t}</span>) : <em>—</em>}</div>
       </section>
-      {!started && <button type="button" className="board-start" onClick={start}>▶ Tap to start the screen (with sound)</button>}
+      {!started && (
+        <div className="board-start-box">
+          <div className="board-langs" role="group" aria-label="Voice language">
+            {[["en", "English"], ["te", "తెలుగు"], ["hi", "हिन्दी"]].map(([k, label]) => (
+              <button key={k} type="button" className={lang === k ? "on" : ""} onClick={() => pickLang(k)}>{label}</button>
+            ))}
+          </div>
+          <button type="button" className="board-start" onClick={start}>▶ Tap to start the screen (with sound)</button>
+        </div>
+      )}
       <footer>by Paytoken</footer>
     </main>
   );

@@ -104,7 +104,7 @@ export default function KotTicket({ order, shopId, onPrint, onDone }) {
       <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
         <span style={{ fontSize: 36, fontWeight: 800, color: "var(--red)" }}>#{order.token}</span>
         <span className="muted" style={{ fontSize: 14 }}>
-          {indiaTime(order.paid_at)} · {tr(onTab ? "On table bill {amt}" : order.payment_mode === "table" ? "Table paid {amt}" : cashDue ? "Cash {amt}" : cash ? "Cash paid {amt}" : "Paid {amt}", { amt: rupees(order.amount) })}
+          {indiaTime(order.paid_at)} · {tr(onTab ? "On table bill {amt}" : order.payment_mode === "table" ? "Table paid {amt}" : cashDue ? "Cash {amt}" : cash ? "Cash paid {amt}" : order.payment_mode === "swiggy" ? "Swiggy {amt}" : order.payment_mode === "zomato" ? "Zomato {amt}" : "Paid {amt}", { amt: rupees(order.amount) })}
         </span>
       </div>
       {(order.table_no || order.pickup_at || order.parent_id || isNight(order)) && (
@@ -134,6 +134,13 @@ export default function KotTicket({ order, shopId, onPrint, onDone }) {
           {order.paid_at && <small className="muted">{tr("Cancels by itself if nobody comes within 30 minutes.")}</small>}
         </div>
       )}
+      {(order.payment_mode === "swiggy" || order.payment_mode === "zomato") && (
+        <div className={`kot-platform ${order.payment_mode}`} role="note">
+          <strong>{order.payment_mode === "swiggy" ? "🛵 SWIGGY" : "🍽️ ZOMATO"}{order.platform_ref ? ` · #${order.platform_ref}` : ""}</strong>
+          <span>{tr("Paid on the app. Pack it for the delivery partner.")}</span>
+        </div>
+      )}
+      {order.tip > 0 && <span className="kot-tip">💚 {tr("Tip {amt}", { amt: rupees(order.tip) })}</span>}
       {cash && !cashDue && <span className="okmsg" style={{ fontSize: 14 }}>✓ {tr("Cash {amt} received", { amt: rupees(order.amount) })}</span>}
       {ready && <span className="okmsg" style={{ fontSize: 14 }}>{tr("Ready · customer notified")}</span>}
       <ul style={{ margin: 0, paddingLeft: 20 }}>
@@ -170,7 +177,7 @@ export default function KotTicket({ order, shopId, onPrint, onDone }) {
       )}
       {msgOpen && (
         <div className="kot-msgs" role="group" aria-label={tr("Message customer")}>
-          {SHOP_MSGS.map((m) => <button key={m.key} type="button" className="btn-soft" disabled={busy} onClick={() => sendMsg(m.key)}>{tr(m.en)}</button>)}
+          {SHOP_MSGS.filter((m) => !m.rescue).map((m) => <button key={m.key} type="button" className="btn-soft" disabled={busy} onClick={() => sendMsg(m.key)}>{tr(m.en)}</button>)}
         </div>
       )}
       {sent.length > 0 && <small className="muted">💬 {tr("{n} message(s) sent to the customer", { n: sent.length })}</small>}

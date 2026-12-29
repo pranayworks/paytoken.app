@@ -45,7 +45,9 @@ export default function CartSheet({ shop, table = null, remote = false, lines, t
   const [names, setNames] = useState({});
   const [naming, setNaming] = useState("");
   // Rewards (if the shop has them): progress for this phone, and the free item on the Nth order.
-  const rewardsOn = !dineIn && Number(shop.loyalty_every) > 0;
+  const loyaltyOn = !dineIn && Number(shop.loyalty_every) > 0;
+  const comebackOn = !dineIn && Number(shop.comeback_off) > 0;
+  const rewardsOn = loyaltyOn || comebackOn;
   const [reward, setReward] = useState(null);
   useEffect(() => {
     if (!rewardsOn || !isMobile(phone)) { setReward(null); return; }
@@ -54,8 +56,13 @@ export default function CartSheet({ shop, table = null, remote = false, lines, t
     return () => { live = false; };
   }, [rewardsOn, phone, shop.id]);
   const cheapest = Math.min(...lines.map((l) => l.item.price).filter((p) => p > 0));
-  const discount = reward?.freeNow && Number.isFinite(cheapest) ? Math.min(subtotal, reward.cap > 0 ? Math.min(cheapest, reward.cap) : cheapest) : 0;
-  const total = subtotal - discount;
+  const freeItem = reward?.freeNow && Number.isFinite(cheapest) ? Math.min(subtotal, reward.cap > 0 ? Math.min(cheapest, reward.cap) : cheapest) : 0;
+  const comebackOff = reward?.comeback > 0 ? Math.min(subtotal, reward.comeback) : 0;
+  const discount = Math.max(freeItem, comebackOff); // same rule as the server: the bigger one, never both
+  // Tip for the staff (shop's choice): ₹5 / ₹10 / ₹20 on top, never on a table bill.
+  const tipsOn = shop.tips_on === true && !dineIn;
+  const [tip, setTip] = useState(0);
+  const total = subtotal - discount + (tipsOn && subtotal - discount > 0 ? tip : 0);
   // Order for later (some plans): pick a time later today. Not for table orders: those are eaten now.
   // Orders from WhatsApp (remote): the customer is away, so "On my way" is picked for them (they can change it).
   const canLater = !table && (hasFeature(shop, "schedule") || (remote && hasFeature(shop, "wa_order")));
@@ -144,6 +151,7 @@ export default function CartSheet({ shop, table = null, remote = false, lines, t
           ...(payWallet ? { wallet: { phone, pin: wPin } } : {}),
           phone: needsPhone ? phone : undefined,
           rewardPhone: !needsPhone && rewardsOn && isMobile(phone) ? phone : undefined,
+          ...(tipsOn && tip ? { tip } : {}),
           notifyPhone: !needsPhone && !rewardsOn && shop.waReady && isMobile(phone) ? phone : undefined,
           table: table || undefined,
           pickupAt: later ? slot : undefined,
@@ -228,7 +236,13 @@ export default function CartSheet({ shop, table = null, remote = false, lines, t
       <div className="row" style={{ justifyContent: "space-between", fontWeight: 800, fontSize: 20, margin: "14px 0 6px" }}>
         <span>{t.total}</span><span>{discount > 0 ? <><s className="muted" style={{ fontWeight: 400, fontSize: 16 }}>{rupees(subtotal)}</s> {rupees(total)}</> : rupees(total)}</span>
       </div>
-      {discount > 0 && <p className="reward-free" role="status">🎉 {t.rewardFree(rupees(discount))}</p>}
+      {tipsOn && subtotal - discount > 0 && (
+        <div className="tip-row" role="group" aria-label={t.tipQ}>
+          <span>💚 {t.tipQ}</span>
+          {[0, 5, 10, 20].map((v) => <button key={v} type="button" className={tip === v ? "on" : ""} onClick={() => setTip(v)}>{v ? `₹${v}` : t.tipNo}</button>)}
+        </div>
+      )}
+      {discount > 0 && <p className="reward-free" role="status">🎉 {comebackOff >= freeItem ? t.comebackFree(rupees(discount)) : t.rewardFree(rupees(discount))}</p>}
       {canLater && (
         <fieldset className="when-choice" disabled={busy}>
           <legend>{t.whenReady}</legend>
@@ -318,7 +332,8 @@ export default function CartSheet({ shop, table = null, remote = false, lines, t
           ) : <input type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={10} value={phone} disabled={busy}
             onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))} placeholder="9876543210"
             style={{ width: "100%", marginTop: 4, fontSize: 18, letterSpacing: 1 }} />}
-          {rewardsOn && <span className="reward-note">{reward ? (reward.freeNow ? t.rewardNow : t.rewardProgress(reward.count, reward.every)) : t.rewardHow(shop.loyalty_every)}</span>}
+          {loyaltyOn && <span className="reward-note">{reward?.every ? (reward.freeNow ? t.rewardNow : t.rewardProgress(reward.count, reward.every)) : t.rewardHow(shop.loyalty_every)}</span>}
+          {comebackOn && !comebackOff && <span className="reward-note">{t.comebackHow(rupees(shop.comeback_off), shop.comeback_days || 14)}</span>}
         </label>
       )}
       <p className="muted" style={{ fontSize: 14, margin: "0 0 12px" }}>{dineIn ? t.payAtEnd : <>{later ? `${t.laterNote(slotLabel(slot))} ` : ""}{payCash ? t.cashNote : payWallet ? t.tokenNote : shop.payment_mode === "test" ? t.testPay : t.tokenNote}</>}</p>

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { shopUser } from "@/lib/accounts";
 import { isUuid, indiaToday } from "@/lib/format";
+import { moneyCheck } from "@/lib/moneyCheck";
 import { shopSettlements } from "@/lib/shopGateway";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +22,14 @@ export async function GET(req, { params }) {
   try {
     const list = await shopSettlements(db, shopId, from.toISOString().replace(/\.\d+Z$/, "Z"), to.toISOString().replace(/\.\d+Z$/, "Z"));
     if (list === null) return NextResponse.json({ mode: "cashfree", online, settlements: [], note: "noAccount" });
-    return NextResponse.json({ mode: "cashfree", online, settlements: list.slice(0, 10) }, { headers: { "Cache-Control": "no-store" } });
+    // Daily money check: yesterday's UPI collected vs what Cashfree says it collected and sent for that day.
+    const yDay = new Date(`${indiaToday()}T12:00:00Z`); yDay.setUTCDate(yDay.getUTCDate() - 1);
+    const y = yDay.toISOString().slice(0, 10);
+    const { data: yo } = await db.from("orders").select("amount").eq("shop_id", shopId).eq("day", y).eq("payment_mode", "cashfree").in("status", ["paid", "handed_over"]);
+    const { data: yw, error: ywErr } = await db.from("wallet_topups").select("amount, mode, paid_at").eq("shop_id", shopId).eq("status", "paid")
+      .gte("paid_at", `${y}T00:00:00+05:30`).lt("paid_at", `${indiaToday()}T00:00:00+05:30`);
+    const collected = (yo || []).reduce((n, o) => n + o.amount, 0) + (ywErr ? 0 : (yw || []).filter((t) => t.mode === "cashfree").reduce((n, t) => n + t.amount, 0));
+    return NextResponse.json({ mode: "cashfree", online, settlements: list.slice(0, 10), check: moneyCheck(y, collected, list) }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return NextResponse.json({ mode: "cashfree", online, settlements: [], note: "cashfreeDown" });
   }

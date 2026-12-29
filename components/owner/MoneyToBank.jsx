@@ -19,6 +19,17 @@ export default function MoneyToBank({ shop }) {
     <div className="card money-bank" style={{ display: "grid", gap: 10 }}>
       <h3 style={{ margin: 0 }}>🏦 Money to your bank</h3>
       <p style={{ margin: 0 }}>UPI collected today: <b>{rupees(d.online)}</b>. Cashfree sends it to your bank, usually the next working day.</p>
+      {d.check && d.check.status !== "none" && (
+        <div className={`money-check ${d.check.status}`} role="status">
+          <b>{d.check.status === "ok" ? "✅" : d.check.status === "onWay" ? "⏳" : d.check.status === "pending" ? "🕐" : "⚠️"} Yesterday&apos;s UPI: {rupees(d.check.collected)}</b>
+          <span>
+            {d.check.status === "ok" && <>Cashfree collected {rupees(d.check.cashfree)} and sent {rupees(Math.round(d.check.toBank))} to your bank (fee {rupees(Math.round(d.check.fee))}). All of it came. {d.check.utr ? <small>UTR {d.check.utr}</small> : null}</>}
+            {d.check.status === "onWay" && <>Cashfree collected {rupees(d.check.cashfree)}. {rupees(Math.round(d.check.toBank))} is on the way to your bank (after fee {rupees(Math.round(d.check.fee))}).</>}
+            {d.check.status === "pending" && <>Cashfree hasn&apos;t sent it yet. It usually reaches your bank the next working day.</>}
+            {d.check.status === "diff" && <>Cashfree shows {rupees(d.check.cashfree)}, Paytoken shows {rupees(d.check.collected)} ({d.check.diff > 0 ? "+" : ""}{rupees(d.check.diff)}). Usually this is a payment just before or after midnight. If it doesn&apos;t match tomorrow, check Settlements in your Cashfree dashboard.</>}
+          </span>
+        </div>
+      )}
       {d.note === "noAccount" && <p className="ad-muted" style={{ margin: 0 }}>Connect your own Cashfree account (Settings → Online payments) to see bank transfers here.</p>}
       {d.note === "cashfreeDown" && <p className="ad-muted" style={{ margin: 0 }}>Couldn&apos;t reach Cashfree right now. Check again later, or see Settlements in your Cashfree dashboard.</p>}
       {d.settlements?.length > 0 ? (

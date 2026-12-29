@@ -17,6 +17,14 @@ export default function CounterOrder({ shop }) {
   const [busy, setBusy] = useState(false);
   const [pay, setPay] = useState(null); // { orderId, code, amount, qr, mode, token?, paid? }
   const [confirmCash, setConfirmCash] = useState(false);
+  // Swiggy / Zomato order typed in by staff: already paid on the app, so it goes straight to the kitchen.
+  const [platform, setPlatform] = useState(null); // "swiggy" | "zomato" | null
+  const [ref, setRef] = useState("");
+  const deliveryOn = shop.delivery_on !== false && "delivery_on" in shop;
+  useEffect(() => {
+    const p = new URLSearchParams(window.location.search).get("delivery");
+    if (deliveryOn && (p === "swiggy" || p === "zomato")) setPlatform(p);
+  }, [deliveryOn]);
   const poll = useRef(null);
 
   const loadMenu = useCallback(async () => {
@@ -38,7 +46,7 @@ export default function CounterOrder({ shop }) {
   const cats = [...new Set(shown.map((m) => m.category || "Other"))];
   const add = (id, d) => setCart((c) => ({ ...c, [id]: Math.max(0, Math.min(50, (c[id] || 0) + d)) }));
 
-  const reset = () => { clearInterval(poll.current); setPay(null); setCart({}); setPhone(""); setErr(""); setQ(""); };
+  const reset = () => { clearInterval(poll.current); setPay(null); setCart({}); setPhone(""); setErr(""); setQ(""); setRef(""); };
 
   const watch = (o) => {
     clearInterval(poll.current);
@@ -66,7 +74,7 @@ export default function CounterOrder({ shop }) {
       const r = await fetch(`/api/shops/${shop.id}/counter-order`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session?.access_token || ""}` },
-        body: JSON.stringify({ lines, pay: how, ...(phone ? { phone } : {}) }),
+        body: JSON.stringify({ lines, pay: how, ...(phone ? { phone } : {}), ...(how === "swiggy" || how === "zomato" ? { platformRef: ref } : {}) }),
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) {
@@ -74,7 +82,7 @@ export default function CounterOrder({ shop }) {
         setErr(tr(j.error || "Something went wrong. Please try again."));
         return;
       }
-      if (how === "cash") setPay({ ...j, paid: true });
+      if (how === "cash" || how === "swiggy" || how === "zomato") setPay({ ...j, paid: true });
       else { setPay(j); watch(j); }
     } catch {
       setErr(tr("No internet. Please check and try again."));
@@ -93,7 +101,7 @@ export default function CounterOrder({ shop }) {
         {pay.paid ? (
           <>
             <div className="counter-done">✅</div>
-            <h2>{pay.mode === "cash" ? tr("Cash order placed") : tr("Paid ₹{amount}", { amount: fmtINR(pay.amount) })}</h2>
+            <h2>{pay.mode === "cash" ? tr("Cash order placed") : pay.mode === "swiggy" ? `🛵 ${tr("Swiggy order added")}` : pay.mode === "zomato" ? `🍽️ ${tr("Zomato order added")}` : tr("Paid ₹{amount}", { amount: fmtINR(pay.amount) })}</h2>
             <p className="counter-token">{tr("Token")} <strong>{pay.token}</strong></p>
             <p className="muted">{tr("Tell the customer their token number. The order is on the kitchen screen.")}</p>
             <button type="button" className="btn-red counter-big" onClick={reset}>{tr("New order")}</button>
@@ -114,7 +122,14 @@ export default function CounterOrder({ shop }) {
 
   return (
     <section className="counter">
-      <p className="muted" style={{ margin: 0 }}>{tr("For customers who can't scan the menu QR. Tap the items, then show them the payment QR.")}</p>
+      {deliveryOn && (
+        <div className="counter-platform" role="group" aria-label={tr("Order type")}>
+          <button type="button" className={!platform ? "on" : ""} onClick={() => setPlatform(null)}>🧑 {tr("Customer here")}</button>
+          <button type="button" className={platform === "swiggy" ? "on swiggy" : "swiggy"} onClick={() => setPlatform("swiggy")}>🛵 Swiggy</button>
+          <button type="button" className={platform === "zomato" ? "on zomato" : "zomato"} onClick={() => setPlatform("zomato")}>🍽️ Zomato</button>
+        </div>
+      )}
+      <p className="muted" style={{ margin: 0 }}>{platform ? tr("Swiggy/Zomato order: tap the same items as on the app's tablet, type the app's order number, and add it. It goes to the kitchen with a token.") : tr("For customers who can't scan the menu QR. Tap the items, then show them the payment QR.")}</p>
       <input type="search" placeholder={tr("Search items")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={tr("Search items")} />
       {err && <p className="err" role="alert">{err}</p>}
       {!menu && !err && <p className="muted">{tr("Loading…")}</p>}
@@ -144,8 +159,17 @@ export default function CounterOrder({ shop }) {
       {count > 0 && (
         <div className="counter-bar">
           <div className="counter-sum"><span>{tr("{n} items", { n: count })}</span><strong>₹{fmtINR(total)}</strong></div>
-          <input type="tel" inputMode="numeric" maxLength={10} placeholder={tr("Customer mobile (optional)")} value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))} aria-label={tr("Customer mobile (optional)")} />
-          {confirmCash ? (
+          {platform && (
+            <input value={ref} onChange={(e) => setRef(e.target.value.replace(/[^A-Za-z0-9#-]/g, "").slice(0, 30))} placeholder={platform === "swiggy" ? tr("Swiggy order number") : tr("Zomato order number")} aria-label={tr("App order number")} autoCapitalize="characters" />
+          )}
+          {!platform && <input type="tel" inputMode="numeric" maxLength={10} placeholder={tr("Customer mobile (optional)")} value={phone} onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))} aria-label={tr("Customer mobile (optional)")} />}
+          {platform ? (
+            <div className="counter-actions">
+              <button type="button" className={`counter-big ${platform === "swiggy" ? "btn-swiggy" : "btn-zomato"}`} disabled={busy || ref.trim().length < 3} onClick={() => start(platform)}>
+                {busy ? tr("Please wait…") : platform === "swiggy" ? `🛵 ${tr("Add Swiggy order")}` : `🍽️ ${tr("Add Zomato order")}`}
+              </button>
+            </div>
+          ) : confirmCash ? (
             <div className="counter-actions">
               <button type="button" className="btn-ok counter-big" disabled={busy} onClick={() => start("cash")}>{tr("Yes, I took ₹{amount}", { amount: fmtINR(total) })}</button>
               <button type="button" className="btn-soft" onClick={() => setConfirmCash(false)}>{tr("Back")}</button>

@@ -27,7 +27,7 @@ export default function Feedback({ orderId, code, reviewUrl, t }) {
       body: JSON.stringify({ code, rating, note: text }),
     }).catch(() => {});
     setBusy(false);
-    setStep(rating === "up" ? "done-up" : "done");
+    setStep(rating === "up" ? "done-up" : "done-down");
   };
 
   const big = { fontSize: 30, width: 72, minHeight: 60, background: "var(--soft)", border: "1px solid var(--line)" };
@@ -71,6 +71,7 @@ export default function Feedback({ orderId, code, reviewUrl, t }) {
         </>
       )}
       {step === "done" && <p style={{ margin: 0, fontWeight: 700 }}>{t.thanks}</p>}
+      {step === "done-down" && <p style={{ margin: 0, fontWeight: 700 }}>🙏 {t.sorryTold}</p>}
     </div>
   );
 }

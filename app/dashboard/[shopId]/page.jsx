@@ -1,6 +1,7 @@
 "use client";
 import CashChecks from "@/components/owner/CashChecks";
 import MoneyToBank from "@/components/owner/MoneyToBank";
+import UnhappyCustomers from "@/components/owner/UnhappyCustomers";
 import StockReminder from "@/components/owner/StockReminder";
 import TodaysSpecial from "@/components/owner/TodaysSpecial";
 import { WalletOverview } from "@/components/owner/WalletReports";
@@ -79,6 +80,7 @@ function Overview({ shop }) {
         )}
       </div>
       <StockReminder shop={shop} />
+      <UnhappyCustomers shop={shop} />
       <WalletOverview shop={shop} />
       {hasFeature(shop, "wa_order") && <TodaysSpecial shop={shop} />}
       <MoneyToBank shop={shop} />

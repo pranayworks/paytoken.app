@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { minutesPerOrder, estimateMinutes } from "@/lib/waitTime";
 import { topupRoute } from "@/lib/wallet";
 import { takesBookings } from "@/lib/booking";
 import { guardOn } from "@/lib/geo";
@@ -21,7 +22,7 @@ export async function GET(_req, { params }) {
   if (!isUuid(shopId)) return NextResponse.json({ error: "Shop not found" }, { status: 404 });
   const db = supabaseAdmin();
   const { data: shop, error: shopError } = await selectCompat((c) => db.from("shops").select(c).eq("id", shopId).maybeSingle(),
-    "id, name, area, owner_id, payment_mode, accepting_orders, upsell_item_id, opens_at, closes_at, closed_days, suspended, business_type, allow_cash, features, table_count, cf_vendor_id, cf_vendor_status, menu_filters, bill_name, bill_address, bill_phone, owner_phone, geo_guard, geo_lat, geo_lng, instagram, show_diet_filter, show_cat_filter, loyalty_every, loyalty_cap, night_price, cover_url, bookings_on, upi_paused, wallet_on, wallet_bonus", ["wallet_on", "wallet_bonus", "upi_paused", "cover_url", "bookings_on", "night_price", "loyalty_every", "loyalty_cap", "show_diet_filter", "show_cat_filter", "allow_cash", "features", "table_count", "menu_filters", "bill_name", "bill_address", "bill_phone", "owner_phone", "geo_guard", "geo_lat", "geo_lng", "instagram"]);
+    "id, name, area, owner_id, payment_mode, accepting_orders, upsell_item_id, opens_at, closes_at, closed_days, suspended, business_type, allow_cash, features, table_count, cf_vendor_id, cf_vendor_status, menu_filters, bill_name, bill_address, bill_phone, owner_phone, geo_guard, geo_lat, geo_lng, instagram, show_diet_filter, show_cat_filter, loyalty_every, loyalty_cap, night_price, cover_url, bookings_on, upi_paused, wallet_on, wallet_bonus, show_wait, tips_on, comeback_off, comeback_days, delivery_on", ["show_wait", "tips_on", "comeback_off", "comeback_days", "delivery_on", "wallet_on", "wallet_bonus", "upi_paused", "cover_url", "bookings_on", "night_price", "loyalty_every", "loyalty_cap", "show_diet_filter", "show_cat_filter", "allow_cash", "features", "table_count", "menu_filters", "bill_name", "bill_address", "bill_phone", "owner_phone", "geo_guard", "geo_lat", "geo_lng", "instagram"]);
   if (shop) shop.allow_cash = shop.allow_cash === true; // cash option only once the database supports it
   if (shop) shop.menu_filters = Array.isArray(shop.menu_filters) ? shop.menu_filters : [];
   if (shopError) return NextResponse.json({ error: "Could not load the shop" }, { status: 500 });
@@ -40,7 +41,7 @@ export async function GET(_req, { params }) {
   // "Popular today" badges from today's paid orders.
   const { data: today } = await db
     .from("orders")
-    .select("items")
+    .select("items, status, ready_at, handed_over_at, pickup_at, paid_at")
     .eq("shop_id", shopId)
     .eq("day", indiaToday())
     .in("status", ["paid", "handed_over"])
@@ -54,6 +55,16 @@ export async function GET(_req, { params }) {
     .gte("paid_at", new Date(Date.now() - 14 * 86400000).toISOString())
     .order("paid_at", { ascending: false })
     .limit(1500);
+  // "About 6 min wait right now": orders still being made × how fast this shop is finishing them today.
+  if (shop.show_wait !== false) {
+    // Only orders paid in the last hour: an old ticket nobody marked Ready shouldn't scare customers away.
+    const hourAgo = Date.now() - 60 * 60000;
+    const live = (today || []).filter((o) => o.status === "paid" && !o.ready_at && new Date(o.paid_at || 0).getTime() > hourAgo
+      && !(o.pickup_at && new Date(o.pickup_at).getTime() - Date.now() > 20 * 60000));
+    const per = minutesPerOrder((today || []).map((o) => o.ready_at || o.handed_over_at).filter(Boolean));
+    shop.wait = { orders: live.length, min: live.length ? estimateMinutes({ ahead: live.length, perOrder: per }) : 0 };
+  }
+  delete shop.delivery_on;
   const now = new Date();
   const suggest = suggestForHour(recent || [], items, Math.floor(indiaClock(now).min / 60));
   // The website's demo shop is always open (people try it at any hour).
