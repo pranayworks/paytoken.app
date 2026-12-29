@@ -25,6 +25,7 @@ beforeEach(() => {
   db.shops.push({ id: SHOP, name: "Ravi Tea", area: "", owner_id: "owner-1", owner_phone: "9876543210", plan_name: "Chai", plan_amount: 2000, billing_cycle: "monthly", paid_until: addDays(today, -5), suspended: false });
   db.shop_members.push({ id: "m1", shop_id: SHOP, user_id: "cashier-1", role: "cashier" });
   db.plan_orders = [];
+  db.plan_upi_claims = [];
 });
 const res = async (r) => ({ status: r.status, json: await r.json() });
 const cron = () => renewals.GET(new Request("https://x.test/api/cron/renewals", { headers: { authorization: "Bearer cron-secret-123456" } })).then(res);
@@ -255,4 +256,37 @@ test("plan bills: the owner sees only their own shop's payments; staff can't", a
   assert.equal(r.json.bills[0].no, "PT-2026-0007");
   assert.equal((await billsOf("cashier-token")).status, 403);
   assert.equal((await billsOf("owner-token", "?id=aaaaaaaa-1111-4111-8111-000000000002")).status, 404, "another shop's bill is not found");
+});
+
+
+// ---- Plan paid straight to Paytoken's UPI ID; the team confirms ----
+const { confirmUpiClaim } = await import("../../lib/planPay.js");
+const claim = (body) => pay({ action: "upiClaim", ...body });
+
+test("UPI to Paytoken: needs the UPI ID set; a real 12-digit UTR; then the team confirms and the plan extends", async () => {
+  assert.equal((await claim({ cycle: "monthly", utr: "123456789012" })).json.code, "noUpi");
+  db.admin_settings.push({ key: "plan_upi_id", value: "paytoken@okaxis" }, { key: "plan_upi_name", value: "Paytoken" });
+  const c = await choicesOf();
+  assert.deepEqual(c.json.upi, { vpa: "paytoken@okaxis", name: "Paytoken" });
+  assert.equal((await claim({ cycle: "monthly", utr: "12345" })).json.code, "utr");
+  const r = await claim({ cycle: "monthly", utr: "1234 5678 9012", amount: 1 });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.equal(r.json.amount, 2000, "price from the server");
+  assert.equal(db.plan_upi_claims.length, 1);
+  assert.equal(db.plan_upi_claims[0].status, "pending");
+  assert.equal((await choicesOf()).json.pendingUpi.amount, 2000);
+  assert.equal((await claim({ cycle: "monthly", utr: "123456789012" })).json.code, "dupUtr", "same UTR twice refused");
+  assert.equal((await pay({ action: "upiClaim", cycle: "monthly", utr: "999999999999" }, "cashier-token")).status, 403, "only the owner");
+  // the shop is not paused automatically while it waits
+  db.shops[0].paid_until = addDays(today, -10);
+  await cron();
+  assert.equal(db.shops[0].suspended, false);
+  // team confirms → plan extends 1 month from today (it had ended), bill recorded, only once
+  const ok = await confirmUpiClaim((await import("./fakeDb.mjs")).supabaseAdmin(), db.plan_upi_claims[0].id, "team@x");
+  assert.equal(ok.ok, true);
+  const { addMonths } = await import("../../lib/dates.js");
+  assert.equal(db.shops[0].paid_until, addMonths(today, 1));
+  assert.equal(db.client_payments.filter((p) => p.ref === "UPI-123456789012").length, 1);
+  assert.equal((await confirmUpiClaim((await import("./fakeDb.mjs")).supabaseAdmin(), db.plan_upi_claims[0].id)).already, true);
+  assert.equal(db.client_payments.filter((p) => p.ref === "UPI-123456789012").length, 1, "confirm twice = one bill");
 });

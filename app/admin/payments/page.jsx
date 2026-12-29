@@ -12,6 +12,7 @@ import { rupees } from "@/lib/format";
 import { downloadCsv } from "@/lib/csv";
 import { daysLeft, whenText, niceDate, invoiceNo, renewalMessage } from "@/lib/renewal";
 import { monthlyValue, PAYMENT_KINDS } from "@/lib/plans";
+import PlanUpiPanel from "@/components/admin/PlanUpiPanel";
 
 const FILTERS = [["all", "All"], ["overdue", "Overdue"], ["week", "Due in 7 days"], ["month", "Due this month"], ["monthly", "Pays monthly"], ["yearly", "Pays yearly"], ["nodate", "No plan date"], ["paused", "Paused"]];
 const monthName = (ym) => new Date(`${ym}-15T12:00:00+05:30`).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
@@ -112,6 +113,7 @@ export default function PaymentsPage() {
             <Stat icon={AlertTriangle} label="Overdue" value={rupees(stats.overdue.reduce((n, r) => n + (r.plan_amount || 0), 0))} hint={`${stats.overdue.length} shop${stats.overdue.length === 1 ? "" : "s"} not paid`} tone={stats.overdue.length ? "red" : undefined} />
           </div>
 
+          <PlanUpiPanel onChange={load} />
           <div className="ad-toolbar">
             <div className="ad-seg" role="tablist" aria-label="View">
               <button type="button" role="tab" aria-pressed={tab === "shops"} onClick={() => setTab("shops")}>Who pays what</button>

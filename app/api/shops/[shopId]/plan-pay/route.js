@@ -4,11 +4,13 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isUuid } from "@/lib/format";
 import { shopUser } from "@/lib/accounts";
 import { createCashfreeOrder, cashfreeConfigured, cashfreeEnv } from "@/lib/cashfree";
-import { confirmPlanOrder, planChoices } from "@/lib/planPay";
+import { confirmPlanOrder, planChoices, planUpi } from "@/lib/planPay";
+import { sendTeamEmail } from "@/lib/teamEmail";
 import { isDeletedShop } from "@/lib/deletedShop";
 
 export const dynamic = "force-dynamic";
 const fail = (error, status = 400, code = "") => NextResponse.json({ error, ...(code ? { code } : {}) }, { status });
+const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const isMobile = (p) => typeof p === "string" && /^[6-9]\d{9}$/.test(p);
 const COLS = "id, name, owner_id, plan_name, plan_key, plan_amount, billing_cycle, owner_phone, paid_until, suspended, admin_note";
 
@@ -23,6 +25,29 @@ export async function POST(req, { params }) {
   const shop = me.shop;
   if (isDeletedShop(shop)) return fail("This shop was closed.", 409);
   const b = await req.json().catch(() => ({}));
+  // Paid straight to Paytoken's UPI ID: the owner sends the 12-digit UPI reference; the team confirms it.
+  if (b?.action === "upiClaim") {
+    const upi = await planUpi(db).catch(() => null);
+    if (!upi) return fail("UPI payment to Paytoken isn't set up yet. Please contact Paytoken.", 400, "noUpi");
+    const utr = String(b.utr || "").replace(/\D/g, "");
+    if (!/^\d{12}$/.test(utr)) return fail("Type the 12-digit UPI reference number (UTR) from your UPI app.", 400, "utr");
+    const ch = await planChoices(db, shop);
+    const cyc = b.cycle === "yearly" ? "yearly" : "monthly";
+    const amt = ch[cyc];
+    if (!Number.isInteger(amt) || amt <= 0) return fail("This plan length isn't available. Please contact Paytoken.", 400, "noCycle");
+    const { data: same } = await db.from("plan_upi_claims").select("id").eq("utr", utr).in("status", ["pending", "confirmed"]).limit(1);
+    if (same?.length) return fail("This UPI reference number was already sent.", 409, "dupUtr");
+    const { count: open } = await db.from("plan_upi_claims").select("id", { count: "exact", head: true }).eq("shop_id", shopId).eq("status", "pending");
+    if ((open || 0) >= 2) return fail("Your earlier UPI payment is still being checked. Please wait for it.", 429, "pending");
+    const { data: claim, error: cErr } = await db.from("plan_upi_claims").insert({ shop_id: shopId, months: cyc === "yearly" ? 12 : 1, amount: amt, utr, status: "pending" }).select("id").single();
+    if (cErr) {
+      if (/duplicate|unique/i.test(cErr.message || "")) return fail("This UPI reference number was already sent.", 409, "dupUtr");
+      return fail(/plan_upi_claims/.test(cErr.message || "") ? "Please ask Paytoken to run the latest database update (065)." : "Could not save. Please try again.", 503);
+    }
+    await sendTeamEmail({ key: `planupi-${claim.id}`, subject: `💰 UPI plan payment to check: ₹${amt} · ${shop.name}`,
+      html: `<p><b>${esc(shop.name)}</b> says they paid <b>₹${amt}</b> (${cyc === "yearly" ? "1 year" : "1 month"}) by UPI to ${upi.vpa}.</p><p>UPI reference (UTR): <b>${utr}</b></p><p>Check it in your bank / UPI app, then open Team console → Payments → <b>UPI payments to confirm</b>.</p>` }).catch(() => {});
+    return NextResponse.json({ ok: true, claimId: claim.id, amount: amt });
+  }
   // AutoPay already pays the plan: no second payment by hand unless the plan has ended or the shop is paused.
   const { data: ap, error: apErr } = await db.from("shops").select("autopay_status").eq("id", shopId).maybeSingle();
   const ended = !shop.paid_until || shop.paid_until < indiaToday() || shop.suspended;
@@ -71,7 +96,9 @@ export async function GET(req, { params }) {
     const db = supabaseAdmin();
     const me = await shopUser(req, db, shopId, COLS);
     if (!me || me.role !== "owner") return fail("Not allowed", 403);
-    return NextResponse.json(await planChoices(db, me.shop));
+    const upi = await planUpi(db).catch(() => null);
+    const { data: pend, error: pendErr } = await db.from("plan_upi_claims").select("id, months, amount, created_at").eq("shop_id", shopId).eq("status", "pending").order("created_at", { ascending: false }).limit(1);
+    return NextResponse.json({ ...(await planChoices(db, me.shop)), upi, upiReady: !pendErr, pendingUpi: pendErr ? null : pend?.[0] || null });
   }
   const id = url.searchParams.get("po") || "";
   if (!isUuid(shopId) || !isUuid(id)) return fail("Invalid request");

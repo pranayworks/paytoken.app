@@ -115,7 +115,10 @@ export async function GET(req) {
   try {
     const grace = graceDays();
     const cutoff = addDays(today, -grace);
-    const toPause = (data || []).filter((s) => !s.suspended && s.paid_until && s.paid_until < cutoff && !isDeletedShop(s) && !isTeamOwner(s.owner_id));
+    // A shop that says it paid by UPI to Paytoken (waiting for the team to confirm) is not paused meanwhile.
+    const { data: claims, error: clErr } = await db.from("plan_upi_claims").select("shop_id").eq("status", "pending");
+    const claimed = new Set(clErr ? [] : (claims || []).map((c) => c.shop_id));
+    const toPause = (data || []).filter((s) => !s.suspended && s.paid_until && s.paid_until < cutoff && !isDeletedShop(s) && !isTeamOwner(s.owner_id) && !claimed.has(s.id));
     const paused = [];
     for (const s of toPause) {
       const { error: pErr } = await writeCompat((row) => db.from("shops").update(row).eq("id", s.id).eq("suspended", false), { suspended: true, auto_paused_at: new Date().toISOString() }, ["auto_paused_at"]);
