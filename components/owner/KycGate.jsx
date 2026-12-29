@@ -100,11 +100,14 @@ export default function KycGate({ shop, children }) {
   const [open, setOpen] = useState(false);
 
   const check = useCallback(async () => {
-    try {
-      // Never leave the owner on an empty loading screen: give up after 8 seconds and open the shop.
+    const open = { needed: false, locked: false, status: "none" };
+    // Never leave the owner on a loading screen: whatever is slow (sign-in, network, server), open the shop after 8 seconds.
+    const limit = new Promise((resolve) => setTimeout(() => resolve(open), 8000));
+    const ask = (async () => {
       const r = await fetch(`/api/shops/${shop.id}/kyc`, { headers: { Authorization: `Bearer ${await token()}` }, signal: AbortSignal.timeout(8000) });
-      setState(r.ok ? await r.json() : { needed: false, locked: false, status: "none" });
-    } catch { setState({ needed: false, locked: false, status: "none" }); } // offline: never lock the owner out
+      return r.ok ? await r.json() : open;
+    })().catch(() => open);
+    setState(await Promise.race([ask, limit]));
   }, [shop.id, setState]);
   useEffect(() => { if (!known.get(shop.id)) check(); }, [check, shop.id]);
 

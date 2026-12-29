@@ -29,7 +29,9 @@ export default function AgreementGate({ shop, children }) {
   const [error, setError] = useState("");
 
   const check = useCallback(async () => {
-    try { setState(await call(shop.id, "GET")); } catch { setState({ needed: false }); }
+    // Whatever is slow (sign-in, network, server), the dashboard opens after 8 seconds.
+    const limit = new Promise((resolve) => setTimeout(() => resolve({ needed: false }), 8000));
+    setState(await Promise.race([call(shop.id, "GET").catch(() => ({ needed: false })), limit]));
   }, [shop.id]);
   useEffect(() => { if (!agreed.get(shop.id)) check(); }, [check, shop.id]); // once accepted, not asked again on every tab
 
