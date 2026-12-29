@@ -1,8 +1,10 @@
 "use client";
+import PasswordInput from "@/components/PasswordInput";
 import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, AlertTriangle, Link2, RefreshCw, Trash2 } from "lucide-react";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import { useTr } from "@/components/owner/OwnerShell";
+import { whatsappSalesLink } from "@/lib/site";
 
 export const ISSUE_HELP = {
   keys: "Cashfree did not accept your saved keys. Open Cashfree → Developers → API Keys, copy the LIVE App ID and Secret Key again, and paste them below.",
@@ -35,6 +37,16 @@ export default function OnlinePayments({ shop, onChange }) {
   const [msg, setMsg] = useState(null);
   const [steps, setSteps] = useState(null); // the last full check, step by step
   const host = typeof window !== "undefined" ? window.location.host : "paytoken-app.vercel.app";
+  // Setup guide: which step the owner reached (kept on this phone), so they can stop and continue later.
+  const stepKey = `pt_cf_step_${shop.id}`;
+  const [step, setStep] = useState(1);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => { try { const v = Number(localStorage.getItem(stepKey)); if (v >= 1 && v <= 4) setStep(v); } catch {} }, [stepKey]);
+  const goStep = (n) => { setStep(n); try { localStorage.setItem(stepKey, String(n)); } catch {} };
+  const copyHost = async () => { try { await navigator.clipboard.writeText(host); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch {} };
+  const helpLink = whatsappSalesLink(`Hi Paytoken, this is ${shop.name}. Please help me set up Cashfree online payments. I'm at step ${step} of 4.`);
+  // TEST keys pasted by mistake: they never take real money.
+  const testKeys = /^test/i.test(form.clientId) || /_test_/i.test(form.clientSecret) || /^cfsk_ma_test/i.test(form.clientSecret);
 
   const load = useCallback(() => call(shop.id, "GET").then(setG).catch((e) => setMsg({ ok: false, text: e.message })), [shop.id]);
   useEffect(() => { load(); }, [load]);
@@ -66,7 +78,7 @@ export default function OnlinePayments({ shop, onChange }) {
 
   if (!g) return <section className="card own-gw" id="online-payments"><h3 className="own-gw-h">{tr("Online payments")}</h3><p className="ad-muted">{msg ? msg.text : tr("Loading…")}</p></section>;
   const down = g.connected && g.status === "down";
-  const showForm = owner && (!g.connected || editing);
+  const showForm = owner && ((!g.connected && step === 4) || editing);
 
   return (
     <section className="card own-gw" id="online-payments">
@@ -86,22 +98,68 @@ export default function OnlinePayments({ shop, onChange }) {
         </div>
       )}
 
-      {!g.connected && (
-        <ol className="own-gw-steps">
-          <li>{tr("Open merchant.cashfree.com and sign up with your own phone number. It's free.")}</li>
-          <li>{tr("Finish KYC with your PAN, Aadhaar and bank account. Cashfree usually approves in 1–2 working days.")}</li>
-          <li>{tr("In Cashfree, open Developers → Whitelisting and add this website: {host}", { host })}</li>
-          <li>{tr("Open Developers → API Keys → Live (Production), copy the App ID and Secret Key, and paste them below.")}</li>
-        </ol>
+      {!g.connected && owner && (
+        <div className="cf-wizard">
+          <div className="cf-progress" aria-label={tr("Step {n} of 4", { n: step })}>
+            {[1, 2, 3, 4].map((n) => <button type="button" key={n} className={n < step ? "done" : n === step ? "on" : ""} onClick={() => goStep(n)} aria-label={tr("Step {n} of 4", { n })}>{n < step ? "✓" : n}</button>)}
+          </div>
+          {step === 1 && (
+            <div className="cf-step">
+              <b>{tr("1. Make your free Cashfree account")}</b>
+              <p>{tr("Sign up with your own phone number and email. Keep these ready:")}</p>
+              <ul className="cf-docs">
+                <li>🪪 {tr("PAN card (yours, or the shop's)")}</li>
+                <li>🆔 {tr("Aadhaar (for the OTP check)")}</li>
+                <li>🏦 {tr("Bank account number + IFSC (the account where you want the money)")}</li>
+                <li>📄 {tr("Shop proof if you have one: GST, Udyam or shop licence (helps approval)")}</li>
+              </ul>
+              <div className="row" style={{ gap: 8 }}>
+                <a className="btn btn-red" href="https://merchant.cashfree.com" target="_blank" rel="noreferrer">{tr("Open Cashfree sign-up")} ↗</a>
+                <button type="button" className="btn-soft" onClick={() => goStep(2)}>{tr("I've signed up →")}</button>
+              </div>
+            </div>
+          )}
+          {step === 2 && (
+            <div className="cf-step">
+              <b>{tr("2. Finish KYC in Cashfree")}</b>
+              <p>{tr("In the Cashfree dashboard, complete every KYC step (PAN, Aadhaar OTP, bank account). Approval usually takes 1–2 working days. Cashfree may call you for a short video check: answer it.")}</p>
+              <p className="cf-tip">💡 {tr("Business type: choose \"Individual / Proprietor\" for a small shop. Website: use your Paytoken menu link")} <code>{host}/s/{shop.id.slice(0, 8)}…</code></p>
+              <div className="row" style={{ gap: 8 }}>
+                <a className="btn-soft btn" href="https://merchant.cashfree.com" target="_blank" rel="noreferrer">{tr("Open Cashfree")} ↗</a>
+                <button type="button" className="btn btn-red" onClick={() => goStep(3)}>{tr("My account is approved →")}</button>
+              </div>
+            </div>
+          )}
+          {step === 3 && (
+            <div className="cf-step">
+              <b>{tr("3. Allow the Paytoken website in Cashfree")}</b>
+              <p>{tr("In Cashfree open Developers → Whitelisting → Add domain, and paste this:")}</p>
+              <div className="cf-copy"><code>{host}</code><button type="button" className="btn-soft" onClick={copyHost}>{copied ? `✓ ${tr("Copied")}` : tr("Copy")}</button></div>
+              <p className="cf-tip">💡 {tr("Without this, Cashfree blocks payments from Paytoken even when everything else is ready.")}</p>
+              <div className="row" style={{ gap: 8 }}>
+                <button type="button" className="btn-soft" onClick={() => goStep(2)}>{tr("← Back")}</button>
+                <button type="button" className="btn btn-red" onClick={() => goStep(4)}>{tr("Done, next →")}</button>
+              </div>
+            </div>
+          )}
+          {step === 4 && (
+            <div className="cf-step">
+              <b>{tr("4. Copy your two keys from Cashfree")}</b>
+              <p>{tr("In Cashfree open Developers → API Keys → choose LIVE (Production) → Generate / View. Copy the App ID and the Secret Key and paste them here. Paytoken checks them at once.")}</p>
+            </div>
+          )}
+          <a className="cf-help" href={helpLink || "/contact"} target="_blank" rel="noreferrer">🙋 {tr("Stuck? Get help from Paytoken on WhatsApp")}</a>
+        </div>
       )}
 
       {showForm && (
         <div className="own-gw-form">
           <label>{tr("App ID (Client ID)")}<input value={form.clientId} onChange={(e) => setForm({ ...form, clientId: e.target.value.trim() })} autoComplete="off" spellCheck={false} disabled={!!busy} /></label>
-          <label>{tr("Secret Key")}<input type="password" value={form.clientSecret} onChange={(e) => setForm({ ...form, clientSecret: e.target.value.trim() })} autoComplete="new-password" spellCheck={false} disabled={!!busy} /></label>
+          <label>{tr("Secret Key")}<PasswordInput value={form.clientSecret} onChange={(e) => setForm({ ...form, clientSecret: e.target.value.trim() })} autoComplete="new-password" spellCheck={false} disabled={!!busy} /></label>
+          {testKeys && <p className="err" role="alert" style={{ margin: 0 }}>⚠️ {tr("These look like TEST keys. They never take real money. In Cashfree switch to LIVE (Production) and copy those keys.")}</p>}
           <p className="ad-muted" style={{ fontSize: 13, margin: 0 }}>{tr("Your Secret Key is locked before it is saved. Never share it on WhatsApp or with anyone.")}</p>
           <div className="row" style={{ gap: 8 }}>
-            <button className="btn" onClick={save} disabled={!!busy || !form.clientId || !form.clientSecret}>{busy === "save" ? tr("Checking with Cashfree…") : tr("Connect")}</button>
+            <button className="btn" onClick={save} disabled={!!busy || !form.clientId || !form.clientSecret || testKeys}>{busy === "save" ? tr("Checking with Cashfree…") : tr("Connect")}</button>
             {editing && <button className="btn-soft" onClick={() => setEditing(false)} disabled={!!busy}>{tr("Cancel")}</button>}
           </div>
         </div>

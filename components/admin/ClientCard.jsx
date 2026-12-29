@@ -1,4 +1,5 @@
 "use client";
+import PasswordInput from "@/components/PasswordInput";
 import { useEffect, useState } from "react";
 import { IndianRupee, Pause, Play, KeyRound, Pencil, Landmark, ExternalLink, MessageCircle, RefreshCw, MapPin, Mail, Phone, ChevronDown, ChevronUp, FileText, Share2, BellRing, History, TrendingUp, TrendingDown, Repeat, Copy, XCircle, Trash2, SlidersHorizontal, LogOut } from "lucide-react";
 import { BUSINESS_TYPES, TYPE_KEYS, typeLabel } from "@/lib/businessTypes";
@@ -242,7 +243,7 @@ function GatewayPanel({ c, act, busy, close }) {
           : <>Customer money goes straight to the shop&apos;s own Cashfree account. In the <b>shop&apos;s</b> Cashfree dashboard: Developers → API Keys → <b>Live (Production)</b> → copy App ID and Secret Key.</>}
       </p>
       <label>App ID (Client ID)<input required value={f.clientId} onChange={(e) => setF({ ...f, clientId: e.target.value.trim() })} spellCheck={false} autoComplete="off" /></label>
-      <label>Secret Key<input required type="password" value={f.clientSecret} onChange={(e) => setF({ ...f, clientSecret: e.target.value.trim() })} spellCheck={false} autoComplete="new-password" /></label>
+      <label>Secret Key<PasswordInput required value={f.clientSecret} onChange={(e) => setF({ ...f, clientSecret: e.target.value.trim() })} spellCheck={false} autoComplete="new-password" /></label>
       <div className="ad-form-actions">
         <button className="ad-btn primary" disabled={busy}>{busy ? "Checking with Cashfree…" : "Check & save keys"}</button>
         {c.gateway && <button type="button" className="ad-btn" disabled={busy} onClick={() => act({ action: "gatewayCheck" }, (r) => (r.gateway?.status === "ok" ? `Ready for UPI ✓  ${checkText(r)}` : `NOT ready: ${checkText(r)}`))}>Full payment check</button>}

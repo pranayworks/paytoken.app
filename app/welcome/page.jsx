@@ -1,4 +1,5 @@
 "use client";
+import PasswordInput from "@/components/PasswordInput";
 import Logo from "@/components/brand/Logo";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -49,8 +50,8 @@ export default function Welcome() {
       {(state === "ready" || state === "saving") && (
         <form onSubmit={save} className="card" style={{ display: "grid", gap: 12 }}>
           <p style={{ margin: 0 }}>Set a password for <strong>{email}</strong>. You&apos;ll use it to sign in to your shop.</p>
-          <label>New password<input type="password" required minLength={8} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" style={{ width: "100%" }} /></label>
-          <label>Type it again<input type="password" required minLength={8} value={pw2} onChange={(e) => setPw2(e.target.value)} autoComplete="new-password" style={{ width: "100%" }} /></label>
+          <label>New password<PasswordInput required minLength={8} value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="new-password" style={{ width: "100%" }} /></label>
+          <label>Type it again<PasswordInput required minLength={8} value={pw2} onChange={(e) => setPw2(e.target.value)} autoComplete="new-password" style={{ width: "100%" }} /></label>
           {msg && <p className="err" role="alert" style={{ margin: 0 }}>{msg}</p>}
           <button className="btn-red" disabled={state === "saving"}>{state === "saving" ? "Saving…" : "Save and open my shop"}</button>
         </form>

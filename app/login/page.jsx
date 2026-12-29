@@ -1,4 +1,5 @@
 "use client";
+import PasswordInput from "@/components/PasswordInput";
 import HelpButton from "@/components/HelpButton";
 import Logo from "@/components/brand/Logo";
 import { useState } from "react";
@@ -69,7 +70,7 @@ export default function Login() {
       ) : (
       <form onSubmit={submit} className="card" style={{ display: "grid", gap: 12 }}>
         <label>Email or mobile number<input type="text" inputMode="email" required value={email} onChange={(e) => setEmail(e.target.value)} style={{ width: "100%" }} autoComplete="username" placeholder="Owners: email · Staff: mobile number" /></label>
-        <label>Password<input type="password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} style={{ width: "100%" }}
+        <label>Password<PasswordInput required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} style={{ width: "100%" }}
           autoComplete="current-password" /></label>
         {msg && <p role="status" className="err" style={{ margin: 0 }}>{msg}</p>}
         <button className="btn-red" disabled={busy}>{busy ? "Please wait…" : "Sign in"}</button>

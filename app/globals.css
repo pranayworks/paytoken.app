@@ -1730,3 +1730,27 @@ html.pt-dark .cust-wait.long { background: #431407; color: #ffedd5; }
 .plan-qr img { border-radius: 12px; border: 1px solid #e5e7eb; background: #fff; padding: 6px; }
 .plan-qr small { color: #6b7280; font-size: 12px; }
 .ad-toast.tone-info { background: #111827; color: #fff; }
+
+/* Cashfree setup guide */
+.cf-wizard { display: grid; gap: 12px; margin: 6px 0 4px; }
+.cf-progress { display: flex; gap: 6px; align-items: center; }
+.cf-progress button { width: 34px; height: 34px; min-height: 0; padding: 0; border-radius: 50%; border: 2px solid #e5e7eb; background: #fff; font-weight: 800; color: #6b7280; }
+.cf-progress button.on { border-color: #CC1F3C; color: #CC1F3C; }
+.cf-progress button.done { border-color: #16a34a; background: #16a34a; color: #fff; }
+.cf-step { display: grid; gap: 8px; padding: 14px; border-radius: 14px; background: #f9fafb; border: 1px solid #eef0f3; }
+.cf-step b { font-size: 16px; }
+.cf-step p { margin: 0; font-size: 14px; color: #374151; }
+.cf-docs { margin: 0; padding-left: 4px; list-style: none; display: grid; gap: 4px; font-size: 14px; }
+.cf-tip { background: #fffbeb; border-radius: 10px; padding: 8px 10px; color: #78350f !important; font-size: 13px !important; overflow-wrap: anywhere; }
+.cf-tip code, .cf-copy code { background: #fff; border: 1px solid #e5e7eb; border-radius: 6px; padding: 1px 6px; }
+.cf-copy { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.cf-copy code { font-size: 15px; padding: 8px 10px; }
+.cf-help { font-size: 14px; font-weight: 700; color: #15803d; text-decoration: none; }
+
+/* Password box with show / hide eye */
+.pw-wrap { position: relative; display: block; width: 100%; }
+.pw-wrap input { width: 100%; padding-right: 46px !important; }
+.pw-eye { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 38px; height: 38px; min-height: 0; padding: 0; display: grid; place-items: center;
+  border: 0; border-radius: 8px; background: transparent; color: #6b7280; cursor: pointer; }
+.pw-eye:hover { background: #f3f4f6; color: #111827; }
+.pw-eye:focus-visible { outline: 2px solid #CC1F3C; }

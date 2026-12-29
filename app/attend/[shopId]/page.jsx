@@ -1,4 +1,5 @@
 "use client";
+import PasswordInput from "@/components/PasswordInput";
 import { use, useCallback, useEffect, useState } from "react";
 import Logo from "@/components/brand/Logo";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
@@ -80,7 +81,7 @@ export default function Attend({ params }) {
         <form className="card" onSubmit={signIn} style={{ display: "grid", gap: 10, textAlign: "left" }}>
           <h1 style={{ fontSize: 20, margin: 0 }}>{L("signInTitle")}</h1>
           <label>{L("phone")}<input type="text" inputMode="tel" required autoComplete="username" value={login.id} onChange={(e) => setLogin({ ...login, id: e.target.value })} placeholder="9876543210" style={{ width: "100%" }} /></label>
-          <label>{L("password")}<input type="password" required autoComplete="current-password" value={login.pw} onChange={(e) => setLogin({ ...login, pw: e.target.value })} style={{ width: "100%" }} /></label>
+          <label>{L("password")}<PasswordInput required autoComplete="current-password" value={login.pw} onChange={(e) => setLogin({ ...login, pw: e.target.value })} style={{ width: "100%" }} /></label>
           {login.err && <p className="err" role="alert" style={{ margin: 0 }}>{login.err}</p>}
           <button className="btn-red" disabled={login.busy}>{login.busy ? "…" : L("signIn")}</button>
         </form>
