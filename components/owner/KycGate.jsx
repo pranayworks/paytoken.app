@@ -101,7 +101,8 @@ export default function KycGate({ shop, children }) {
 
   const check = useCallback(async () => {
     try {
-      const r = await fetch(`/api/shops/${shop.id}/kyc`, { headers: { Authorization: `Bearer ${await token()}` } });
+      // Never leave the owner on an empty loading screen: give up after 8 seconds and open the shop.
+      const r = await fetch(`/api/shops/${shop.id}/kyc`, { headers: { Authorization: `Bearer ${await token()}` }, signal: AbortSignal.timeout(8000) });
       setState(r.ok ? await r.json() : { needed: false, locked: false, status: "none" });
     } catch { setState({ needed: false, locked: false, status: "none" }); } // offline: never lock the owner out
   }, [shop.id, setState]);

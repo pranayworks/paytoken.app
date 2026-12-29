@@ -10,6 +10,7 @@ const call = async (shopId, method, body) => {
   const r = await fetch(`/api/shops/${shopId}/agreement`, {
     method, headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session?.access_token || ""}` },
     body: body ? JSON.stringify(body) : undefined,
+    signal: method === "GET" ? AbortSignal.timeout(8000) : undefined, // a slow check never leaves an empty screen
   });
   return { ok: r.ok, ...(await r.json().catch(() => ({}))) };
 };
@@ -38,7 +39,7 @@ export default function AgreementGate({ shop, children }) {
   const submit = async (e) => {
     e.preventDefault();
     setBusy(true); setError("");
-    const r = await call(shop.id, "POST", { name, agree, version: state.version });
+    const r = await call(shop.id, "POST", { name, agree, version: state.version }).catch(() => ({ ok: false, error: "No internet. Please try again." }));
     setBusy(false);
     if (r.ok) setState({ ...state, needed: false });
     else setError(r.error || "Could not save. Please try again.");
