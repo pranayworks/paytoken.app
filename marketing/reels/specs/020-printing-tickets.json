@@ -1,0 +1,18 @@
+{
+  "id": "020-printing-tickets",
+  "title": "Shocking-number hook: 200 orders a day, nobody can remember them all; KOT ticket print at the counter (Busy plan)",
+  "scenes": [
+    { "type": "hook", "emoji": "🗣️", "main": "రోజుకు 200 orders…\nఅన్నీ గుర్తుంటాయా?", "sub": "Kitchen కి అరిచి చెప్తున్నారా? 👇",
+      "voice": "Shop అన్నా! రోజుకు రెండు వందల orders. అన్నీ గుర్తుంటాయా?" },
+    { "type": "phone", "screen": "menu-te.png", "screen2": "cart-te.png", "main": "Customer phone లోనే\norder + UPI pay", "sub": "QR scan → pay",
+      "voice": "Customer QR scan చేసి, phone లోనే order చేసి pay చేస్తాడు." },
+    { "type": "card", "image": "kot-ticket.png", "main": "Paid ✓ అవ్వగానే\nKOT ticket print 🖨️", "sub": "Token # + items, paper మీద", "sfx": "ding",
+      "voice": "Paid అవ్వగానే, token number తో KOT ticket print చేయండి." },
+    { "type": "list", "bg": "cream", "main": "అరవాల్సిన పని లేదు", "items": ["🧾 Ticket చూసి చేయండి", "🔢 Token చూసి ఇవ్వండి", "🖨️ Printing: Busy plan లో"],
+      "voice": "అరవాల్సిన పని లేదు. Ticket చూసి చేయండి, token చూసి ఇవ్వండి." },
+    { "type": "cta", "main": "Rush ఉన్న shop\nఅన్న కి send చేయండి 👇", "pill": "FREE demo", "sub": "Hyderabad shops కోసం",
+      "voice": "మీకు తెలిసిన tiffin center అన్న కి ఈ video send చేయండి!" }
+  ],
+  "caption": "రోజుకు 200 orders… అన్నీ నోటితో గుర్తుంటాయా? 🗣️\nPaytoken: customer phone లో order + UPI pay → Paid ✓ అవ్వగానే token number తో KOT ticket print (Busy plan).\n\nమీ kitchen కి orders ఎలా చెప్తారు? Comment చేయండి 👇\nRush ఉన్న shop అన్న కి share చేయండి 🙏\nFree demo కోసం WhatsApp: 80749 35169",
+  "hashtags": "#Paytoken #KOT #TiffinCenter #TeaStall #Hyderabad #SmallBusiness #QROrdering #UPI #TeluguReels #Telangana"
+}
