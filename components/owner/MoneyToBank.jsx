@@ -28,6 +28,7 @@ export default function MoneyToBank({ shop }) {
             {d.check.status === "pending" && <>Cashfree hasn&apos;t sent it yet. It usually reaches your bank the next working day.</>}
             {d.check.status === "diff" && <>Cashfree shows {rupees(d.check.cashfree)}, Paytoken shows {rupees(d.check.collected)} ({d.check.diff > 0 ? "+" : ""}{rupees(d.check.diff)}). Usually this is a payment just before or after midnight. If it doesn&apos;t match tomorrow, check Settlements in your Cashfree dashboard.</>}
           </span>
+          {d.check.shared?.length > 0 && <small style={{ display: "block", marginTop: 4 }}>🏬 One Cashfree account for this shop and {d.check.shared.join(", ")}: these amounts are for all of them together.</small>}
         </div>
       )}
       {d.note === "noAccount" && <p className="ad-muted" style={{ margin: 0 }}>Connect your own Cashfree account (Settings → Online payments) to see bank transfers here.</p>}

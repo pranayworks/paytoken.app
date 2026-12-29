@@ -73,3 +73,22 @@ test("money to bank: today's UPI total and Cashfree's transfers; staff can't see
   const r = await call("own-c");
   assert.equal(r.json.online, 40);
 });
+
+test("money check: one Cashfree account for 2 shops of the same owner adds both shops together", async () => {
+  const { indiaToday } = await import("../../lib/format.js");
+  const SHOP2 = "aaaaaaaa-1111-4222-8333-444444444444";
+  db.shops.push({ ...db.shops.find((s) => s.id === SHOP), id: SHOP2, name: "Branch Two" });
+  const { lockSecret } = await import("../../lib/secretBox.js");
+  const box = lockSecret("cfsk_ma_prod_secret_value_123");
+  db.shop_gateways = [{ shop_id: SHOP, client_id: "same-id", secret_enc: box, status: "ok" }, { shop_id: SHOP2, client_id: "same-id", secret_enc: box, status: "ok" }];
+  const t = new Date(`${indiaToday()}T12:00:00Z`); t.setUTCDate(t.getUTCDate() - 1);
+  const y = t.toISOString().slice(0, 10);
+  db.orders.push({ id: "y1", shop_id: SHOP, day: y, payment_mode: "cashfree", status: "paid", amount: 60, token: 5 });
+  db.orders.push({ id: "y2", shop_id: SHOP2, day: y, payment_mode: "cashfree", status: "handed_over", amount: 40, token: 6 });
+  globalThis.cashfreeSettlements = [{ id: "s9", collected: 100, charges: 2, amount: 98, status: "SUCCESS", utr: "UTR9", from: `${y}T00:30:00+05:30`, till: `${y}T23:59:00+05:30`, at: new Date().toISOString() }];
+  const r = await settle.GET(new Request("https://x.test/r", { headers: { authorization: "Bearer own-c" } }), { params: Promise.resolve({ shopId: SHOP }) }).then((x) => x.json());
+  assert.ok(r.check, JSON.stringify(r));
+  assert.equal(r.check.collected, 100, JSON.stringify(r.check));
+  assert.equal(r.check.status, "ok");
+  assert.deepEqual(r.check.shared, ["Branch Two"]);
+});
