@@ -64,7 +64,7 @@ function TokenView({ orderId }) {
       const data = await r.json();
       setO(data);
       tries++;
-      if (data.status === "awaiting_payment" && tries < (data.upi ? 300 : 60)) timer = setTimeout(load, data.upi ? 4000 : 3000); // UPI to the shop: up to 15 min for staff to confirm
+      if (data.status === "awaiting_payment" && tries < 60) timer = setTimeout(load, 3000);
       else if (data.tableBill && (data.tableBill.paying || (billReturn && data.tableBill.status !== "paid")) && tries < 90) timer = setTimeout(load, 3000);
       else if (data.status === "paid") timer = setTimeout(load, data.ready ? (document.hidden ? 60000 : 15000) : document.hidden ? 15000 : tries < 24 ? 5000 : 10000);
       else if (data.dineIn && data.tableBill && !["paid", "closed"].includes(data.tableBill.status)) timer = setTimeout(load, 20000); // bill can still be paid from here
@@ -160,7 +160,7 @@ function TokenView({ orderId }) {
         </div>
       )}
 
-      {o.status === "awaiting_payment" && o.upi && <UpiWait o={o} t={t} />}
+      {o.status === "paid" && o.upi?.pending && <UpiWait o={o} t={t} />}
       {o.status === "cancelled" && o.upi && !o.refund && (
         <div className="upi-wait upi-wait-no" role="alert">
           <b>{o.upi.rejected ? `❌ ${t.upiNotGot(o.shopName)}` : `⌛ ${t.upiTimeUp}`}</b>
@@ -168,7 +168,7 @@ function TokenView({ orderId }) {
           <a className="btn" href={`/s/${o.shopId}`}>{t.upiOrderAgain}</a>
         </div>
       )}
-      {o.status === "awaiting_payment" && !o.upi && (
+      {o.status === "awaiting_payment" && (
         <div className="pay-check" role="status">
           <b>⏳ {t.payChecking}</b>
           <span>{t.payDontAgain}</span>
@@ -294,22 +294,17 @@ export default function TokenPage({ params }) {
   );
 }
 
-// Paid straight to the shop's UPI ID: the shop checks its soundbox / UPI app and taps Received.
+// Paid straight to the shop's UPI ID: the token is already here; the shop checks the money before handing over.
 function UpiWait({ o, t }) {
-  const [, tick] = useState(0);
-  useEffect(() => { const id = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(id); }, []);
-  const left = Math.max(0, Math.round((new Date(o.upi.waitUntil).getTime() - Date.now()) / 1000));
-  const mm = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
   const open = (url) => { try { window.location.href = url; } catch {} };
+  const to = o.upi.links?.default ? new URLSearchParams(o.upi.links.default.split("?")[1] || "").get("pa") || "" : "";
   return (
     <div className="upi-wait" role="status">
-      <b>⏳ {t.upiWaiting(o.shopName)}</b>
-      <span className="upi-wait-code">{t.upiCode} <strong>{o.upi.code}</strong> · {rupees(o.amount)}</span>
-      {o.upi.links?.default && <span className="upi-wait-to">{t.upiPayTo(new URLSearchParams(o.upi.links.default.split("?")[1] || "").get("pa") || "")}</span>}
-      <span className="muted">{t.upiWaitNote(mm)}</span>
+      <b>💳 {t.upiPaidNote(o.upi.code)}</b>
       {o.upi.links && (
         <details className="upi-wait-again">
           <summary>{t.upiNotPaid}</summary>
+          {to && <span className="upi-wait-to">{t.upiPayTo(to)} · {rupees(o.amount)}</span>}
           <div className="upi-grid">
             {[["gpay", "GPay"], ["phonepe", "PhonePe"], ["paytm", "Paytm"], ["default", t.otherUpi]].filter(([k]) => o.upi.links[k]).map(([k, label]) => (
               <button key={k} type="button" className="upi-app" onClick={() => open(o.upi.links[k])}>{label}</button>

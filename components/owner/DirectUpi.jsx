@@ -18,7 +18,7 @@ export default function DirectUpi({ shop, onChange }) {
   const save = async (turnOn) => {
     const v = cleanVpa(vpa);
     if (turnOn && !isVpa(v)) return setMsg({ ok: false, text: tr("That doesn't look like a UPI ID. It looks like name@bank, e.g. ravitea@ybl.") });
-    if (turnOn && !confirm(tr("Customers will pay straight to {vpa}. Staff must tap Received on the kitchen screen for every UPI payment. Turn on?", { vpa: v }))) return;
+    if (turnOn && !confirm(tr("Customers will pay straight to {vpa}. Staff must tap UPI received on each order before handing over. Turn on?", { vpa: v }))) return;
     setBusy(true); setMsg(null);
     try {
       const { data } = await supabaseBrowser().auth.getSession();
@@ -42,8 +42,9 @@ export default function DirectUpi({ shop, onChange }) {
       </p>
       <ul className="own-upi-how">
         <li>{tr("The customer's UPI app opens with your UPI ID, the amount and a note like \"Paytoken 4821\".")}</li>
-        <li>{tr("The kitchen screen shows \"UPI payments to check\". When your soundbox or UPI app shows the money, tap ✅ Received. Then the token is given.")}</li>
-        <li>{tr("Not confirmed in 15 minutes? The order is dropped by itself.")}</li>
+        <li>{tr("The customer gets the token straight away. The kitchen starts at once.")}</li>
+        <li>{tr("The order shows \"💳 UPI to check\". When your soundbox or UPI app shows the money, tap UPI received, then hand over (like a cash order).")}</li>
+        <li>{tr("Not ticked within 30 minutes? The token is cancelled by itself.")}</li>
       </ul>
       <label className="own-upi-field"><span>{tr("Your UPI ID")}</span>
         <input value={vpa} onChange={(e) => setVpa(e.target.value.replace(/\s+/g, "").toLowerCase().slice(0, 80))} placeholder="ravitea@ybl" autoCapitalize="none" autoCorrect="off" spellCheck={false} inputMode="email" />

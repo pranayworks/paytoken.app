@@ -1,8 +1,7 @@
 import { NextResponse, after } from "next/server";
 import { alertStaffLater } from "@/lib/orderAlert";
 import { randomInt } from "node:crypto";
-import { upiOn, upiPayLinks, UPI_WAIT_MIN } from "@/lib/upiDirect";
-import { upiCheckAlert } from "@/lib/upiCheck";
+import { upiOn, upiPayLinks } from "@/lib/upiDirect";
 import { findWallet, checkPin, isPin as isWalletPin } from "@/lib/wallet";
 import { hasFeature, canPickTime } from "@/lib/features";
 import { selectCompat, writeCompat, missingColumn } from "@/lib/dbCompat";
@@ -234,12 +233,12 @@ export async function POST(req) {
   const mode = shop.payment_mode;
   if (upiOff) return fail("This shop is taking cash only right now. Please choose Pay at counter.", 503, "payDown");
 
-  // "Use my own UPI ID": the customer pays straight to the shop's UPI ID; staff confirm it, then the token comes.
+  // "Use my own UPI ID": the customer pays straight to the shop's UPI ID and gets the token at once (no waiting).
+  // Staff tick "UPI received" (soundbox / UPI app) before handing over, like a cash order.
   if (upiOn(shop)) {
-    const since15 = new Date(Date.now() - UPI_WAIT_MIN * 60000).toISOString();
-    const { count: waiting } = await db.from("orders").select("id", { count: "exact", head: true })
-      .eq("client_hash", client).eq("shop_id", shopId).eq("payment_mode", "upi").eq("status", "awaiting_payment").gte("created_at", since15);
-    if ((waiting || 0) >= 3) return fail("You have UPI payments waiting for the shop to confirm. Please wait a minute or ask at the counter.", 429, "upiWaiting");
+    const { count: open } = await db.from("orders").select("id", { count: "exact", head: true })
+      .eq("client_hash", client).eq("shop_id", shopId).eq("payment_mode", "upi").eq("status", "paid").is("upi_ok_at", null);
+    if ((open || 0) >= 3) return fail("You have UPI orders the shop hasn't checked yet. Please collect them first.", 429, "upiWaiting");
     const upiCode = String(randomInt(0, 10000)).padStart(4, "0");
     const { data: uo, error: uErr } = await writeCompat((row) => db.from("orders").insert(row).select("id, access_code").single(),
       { shop_id: shopId, items, amount, payment_mode: "upi", upi_code: upiCode, client_hash: client, ...extra, ...rewardCols }, ["table_no", "pickup_at", "push_sub", "discount", "loyalty_key", "notify_phone", "requests", "request_note", "parent_id"]);
@@ -248,12 +247,15 @@ export async function POST(req) {
       if (/upi|payment_mode/i.test(uErr.message || "")) return fail("Online payment is not set up yet. Please pay at the counter.", 503, "notSetUp");
       return fail("Could not create the order", 500, "failed");
     }
-    after(() => upiCheckAlert(db, shopId, { id: uo.id, amount, code: upiCode }).catch(() => {}));
+    const { error: tokErr } = await db.rpc("mark_order_paid", { p_order_id: uo.id, p_mode: "upi", p_ref: `UPI ${upiCode}` });
+    if (tokErr) { await db.from("orders").update({ status: "cancelled" }).eq("id", uo.id); return fail("Could not create the order", 500, "failed"); }
+    alertStaffLater(db, uo.id, after);
     return NextResponse.json({
       orderId: uo.id, code: uo.access_code, mode: "upi", amount, items, upiCode, discount: reward.discount,
       links: upiPayLinks({ vpa: shop.upi_vpa, payee: shop.upi_payee || shop.name, amount, code: upiCode }),
     });
   }
+
   if (mode === "phonepe" && !phonepeConfigured()) return fail("Online payment is not set up yet. Please pay at the counter.", 503, "notSetUp");
   if (mode === "cashfree" && route?.down) return fail("Online payment is not working at this shop right now. Please choose Pay at counter.", 503, "payDown");
   if (mode === "cashfree" && !isMobile(body?.phone)) return fail("Please enter a valid 10-digit mobile number.", 400, "phone");

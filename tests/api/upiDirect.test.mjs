@@ -38,7 +38,6 @@ async function call(mod, method, url, body, params = {}, token = "") {
 }
 const place = (body) => call(orders, "POST", "/api/orders", body);
 const getOrder = (id, c) => call(status, "GET", `/api/orders/${id}?c=${encodeURIComponent(c)}`, undefined, { orderId: id });
-const list = (token = "waiter-token") => call(check, "GET", `/api/shops/${SHOP}/upi-check`, undefined, { shopId: SHOP }, token);
 const answer = (orderId, received, token = "waiter-token") => call(check, "POST", `/api/shops/${SHOP}/upi-check`, { orderId, received }, { shopId: SHOP }, token);
 
 test("UPI links carry the shop's UPI ID, the exact amount and the note", () => {
@@ -55,7 +54,7 @@ test("UPI links carry the shop's UPI ID, the exact amount and the note", () => {
   for (const bad of ["ravitea", "@ybl", "a@", "a@1bank", "ravi@tea@ybl", "javascript:alert(1)@x"]) assert.equal(isVpa(bad), false, bad);
 });
 
-test("order → waiting (no token, no phone asked) → staff tap Received → token given", async () => {
+test("order → token at once (no waiting, no phone asked) → staff tick UPI received", async () => {
   const m = await call(menu, "GET", `/api/shops/${SHOP}/menu`, undefined, { shopId: SHOP });
   assert.equal(m.json.shop.upi_own, true);
   assert.equal(m.json.shop.upi_vpa, undefined, "UPI ID isn't in the public menu");
@@ -67,79 +66,66 @@ test("order → waiting (no token, no phone asked) → staff tap Received → to
   assert.match(r.json.links.default, /pa=ravitea%40ybl/);
   assert.match(r.json.links.default, /am=30\.00/);
   const row = db.orders.find((o) => o.id === r.json.orderId);
-  assert.equal(row.status, "awaiting_payment");
+  assert.equal(row.status, "paid", "token straight away");
+  assert.ok(row.token >= 1);
   assert.equal(row.payment_mode, "upi");
-  assert.equal(row.token ?? null, null, "no token before the shop confirms");
+  assert.equal(row.upi_ok_at ?? null, null);
 
   let s = await getOrder(r.json.orderId, r.json.code);
-  assert.equal(s.json.status, "awaiting_payment");
+  assert.equal(s.json.token, row.token);
+  assert.equal(s.json.upi.pending, true);
   assert.equal(s.json.upi.code, r.json.upiCode);
-  assert.ok(s.json.upi.links.phonepe);
-
-  const l = await list();
-  assert.equal(l.status, 200);
-  assert.equal(l.json.checks.length, 1);
-  assert.equal(l.json.checks[0].amount, 30);
-  assert.equal(l.json.checks[0].code, r.json.upiCode);
-  assert.equal(l.json.checks[0].items, "2× Tea");
+  assert.ok(s.json.upi.links.phonepe, "can still pay from the token page");
 
   const ok = await answer(r.json.orderId, true);
   assert.equal(ok.status, 200, JSON.stringify(ok.json));
-  assert.ok(ok.json.token >= 1);
-  assert.equal(row.status, "paid");
-  assert.equal(row.payment_mode, "upi");
+  assert.equal(ok.json.token, row.token);
+  assert.ok(row.upi_ok_at);
   assert.match(row.upi_checked_by, /^✓ 📱 9123456780/);
   s = await getOrder(r.json.orderId, r.json.code);
-  assert.equal(s.json.token, ok.json.token);
-  assert.equal(s.json.upi.links, undefined, "no pay buttons after paying");
-  assert.equal((await list()).json.checks.length, 0);
-  // tapping again is harmless
-  const again = await answer(r.json.orderId, true);
-  assert.equal(again.json.token, ok.json.token);
-  assert.equal(db.token_counters[0].last_token, ok.json.token, "one token only");
+  assert.equal(s.json.upi.pending, false);
+  assert.equal(s.json.upi.ok, true);
+  assert.equal(s.json.upi.links, undefined);
+  assert.equal((await answer(r.json.orderId, true)).json.already, true, "tapping again is harmless");
+  assert.equal((await answer(r.json.orderId, false)).status, 409, "can't un-receive");
 });
 
-test("staff tap Not received → order dropped, customer told; it can't then be marked received", async () => {
+test("staff tap Not received → token cancelled, stock back, customer told; can't then be received", async () => {
+  db.menu_items[0].stock = 10;
   const r = await place({ shopId: SHOP, lines: [{ itemId: "tea", qty: 1 }] });
+  const row = db.orders.find((o) => o.id === r.json.orderId);
+  db.menu_items[0].stock = 9; // the order took one
   const no = await answer(r.json.orderId, false);
   assert.equal(no.status, 200);
+  assert.equal(row.status, "cancelled");
+  assert.equal(db.menu_items[0].stock, 10, "stock back");
   const s = await getOrder(r.json.orderId, r.json.code);
   assert.equal(s.json.status, "cancelled");
   assert.equal(s.json.upi.rejected, true);
   assert.equal((await answer(r.json.orderId, true)).status, 409);
 });
 
-test("not confirmed in 15 minutes → dropped; staff can still confirm it within the hour if the money came", async () => {
+test("not ticked in 30 minutes → cancelled; staff can still tick it within the hour if the money came", async () => {
   const r = await place({ shopId: SHOP, lines: [{ itemId: "tea", qty: 1 }] });
   const row = db.orders.find((o) => o.id === r.json.orderId);
-  row.created_at = new Date(Date.now() - 16 * 60000).toISOString();
+  row.created_at = new Date(Date.now() - 31 * 60000).toISOString();
   assert.equal(await expireUpi((await import("./fakeDb.mjs")).supabaseAdmin()), 1);
   assert.equal(row.status, "cancelled");
-  const s = await getOrder(r.json.orderId, r.json.code);
-  assert.equal(s.json.upi.rejected, false);
-  const l = await list();
-  assert.equal(l.json.checks[0].late, true);
+  assert.equal((await getOrder(r.json.orderId, r.json.code)).json.upi.rejected, false);
   const ok = await answer(r.json.orderId, true);
   assert.equal(ok.status, 200, JSON.stringify(ok.json));
   assert.equal(row.status, "paid");
-  assert.ok(row.token >= 1);
+  assert.ok(row.upi_ok_at);
 });
 
-test("customer's own page drops it after 15 minutes too (no sweep needed)", async () => {
+test("only this shop's staff can tick UPI payments", async () => {
   const r = await place({ shopId: SHOP, lines: [{ itemId: "tea", qty: 1 }] });
-  db.orders.find((o) => o.id === r.json.orderId).created_at = new Date(Date.now() - 20 * 60000).toISOString();
-  assert.equal((await getOrder(r.json.orderId, r.json.code)).json.status, "cancelled");
-});
-
-test("only this shop's staff can see or confirm UPI payments", async () => {
-  const r = await place({ shopId: SHOP, lines: [{ itemId: "tea", qty: 1 }] });
-  assert.equal((await list("stranger-token")).status, 401);
   assert.equal((await answer(r.json.orderId, true, "stranger-token")).status, 401);
   assert.equal((await answer(r.json.orderId, true, "")).status, 401);
-  assert.equal(db.orders.find((o) => o.id === r.json.orderId).status, "awaiting_payment");
+  assert.equal(db.orders.find((o) => o.id === r.json.orderId).upi_ok_at ?? null, null);
 });
 
-test("a phone can't pile up more than 3 waiting UPI orders", async () => {
+test("a phone can't pile up more than 3 unchecked UPI orders", async () => {
   for (let i = 0; i < 3; i++) assert.equal((await place({ shopId: SHOP, lines: [{ itemId: "tea", qty: 1 }] })).status, 200);
   const r = await place({ shopId: SHOP, lines: [{ itemId: "tea", qty: 1 }] });
   assert.equal(r.status, 429);

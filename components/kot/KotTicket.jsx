@@ -42,6 +42,19 @@ export default function KotTicket({ order, shopId, onPrint, onDone }) {
   const cash = order.payment_mode === "cash";
   const cashDue = cash && !order.cash_received_at;
   const onTab = order.payment_mode === "table" && !order.cash_received_at; // dine-in: on the table's bill, paid at the end
+  // Paid to the shop's own UPI ID: tick "UPI received" (soundbox / UPI app) before handing over.
+  const upi = order.payment_mode === "upi";
+  const upiDue = upi && !order.upi_ok_at;
+  const upiAnswer = async (received) => {
+    if (!received && !confirm(tr("Mark ₹{amount} (code {code}) as NOT received? Token #{t} is cancelled.", { amount: order.amount, code: order.upi_code || "", t: order.token }))) return;
+    setBusy(true); setMsg("");
+    const { data } = await supabaseBrowser().auth.getSession();
+    const r = await fetch(`/api/shops/${shopId}/upi-check`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session?.access_token || ""}` }, body: JSON.stringify({ orderId: order.id, received }) }).catch(() => null);
+    const j = r ? await r.json().catch(() => ({})) : {};
+    setBusy(false);
+    setMsg(r?.ok ? (received ? tr("UPI received. You can hand it over now.") : tr("Marked not received. Token cancelled.")) : tr(j.error || "Something went wrong."));
+    onDone();
+  };
 
   const rpc = async (name, okMsg = "") => {
     setBusy(true);
@@ -98,13 +111,13 @@ export default function KotTicket({ order, shopId, onPrint, onDone }) {
     setCashOffer(j.code === "refundFailed" ? j.amount : 0);
   };
 
-  const edge = cashDue ? "#f5b301" : ready ? "var(--ok)" : "var(--tur)";
+  const edge = cashDue ? "#f5b301" : upiDue ? "#2563eb" : ready ? "var(--ok)" : "var(--tur)";
   return (
     <div className="card" style={{ borderLeft: `8px solid ${edge}`, display: "flex", flexDirection: "column", gap: 10 }}>
       <div className="row" style={{ justifyContent: "space-between", alignItems: "baseline" }}>
         <span style={{ fontSize: 36, fontWeight: 800, color: "var(--red)" }}>#{order.token}</span>
         <span className="muted" style={{ fontSize: 14 }}>
-          {indiaTime(order.paid_at)} · {tr(onTab ? "On table bill {amt}" : order.payment_mode === "table" ? "Table paid {amt}" : cashDue ? "Cash {amt}" : cash ? "Cash paid {amt}" : "Paid {amt}", { amt: rupees(order.amount) })}
+          {indiaTime(order.paid_at)} · {tr(onTab ? "On table bill {amt}" : order.payment_mode === "table" ? "Table paid {amt}" : upiDue ? "UPI to check {amt}" : cashDue ? "Cash {amt}" : cash ? "Cash paid {amt}" : "Paid {amt}", { amt: rupees(order.amount) })}
         </span>
       </div>
       {(order.table_no || order.pickup_at || order.parent_id || isNight(order)) && (
@@ -134,6 +147,13 @@ export default function KotTicket({ order, shopId, onPrint, onDone }) {
           {order.paid_at && <small className="muted">{tr("Cancels by itself if nobody comes within 30 minutes.")}</small>}
         </div>
       )}
+      {upiDue && (
+        <div className="kot-upi" role="note">
+          <strong>💳 {tr("UPI {amt} to your UPI ID · note Paytoken {code}", { amt: rupees(order.amount), code: order.upi_code || "" })}</strong>
+          <span>{tr("Check your soundbox or UPI app, then tap UPI received. Never trust the customer's phone screen.")}</span>
+        </div>
+      )}
+      {upi && !upiDue && <span className="okmsg" style={{ fontSize: 14 }}>✓ {tr("UPI {amt} received", { amt: rupees(order.amount) })}</span>}
       {cash && !cashDue && <span className="okmsg" style={{ fontSize: 14 }}>✓ {tr("Cash {amt} received", { amt: rupees(order.amount) })}</span>}
       {ready && <span className="okmsg" style={{ fontSize: 14 }}>{tr("Ready · customer notified")}</span>}
       <ul style={{ margin: 0, paddingLeft: 20 }}>
@@ -174,7 +194,7 @@ export default function KotTicket({ order, shopId, onPrint, onDone }) {
         </div>
       )}
       {sent.length > 0 && <small className="muted">💬 {tr("{n} message(s) sent to the customer", { n: sent.length })}</small>}
-      {msg && <p className={msg.startsWith("✓") || msg === tr("Cash received. You can hand it over now.") ? "okmsg" : "err"} style={{ margin: 0 }}>{translateServer(lang, msg)}</p>}
+      {msg && <p className={msg.startsWith("✓") || msg === tr("Cash received. You can hand it over now.") || msg === tr("UPI received. You can hand it over now.") ? "okmsg" : "err"} style={{ margin: 0 }}>{translateServer(lang, msg)}</p>}
       <div className="kot-actions">
         {onPrint && <button className="btn-soft" onClick={() => onPrint(order)} aria-label={`Print KOT for token ${order.token}`}>{tr("Print")}</button>}
         {!ready && <button className="btn-tur" disabled={busy} onClick={() => rpc("mark_ready")}>{tr("Ready")}</button>}
@@ -182,7 +202,10 @@ export default function KotTicket({ order, shopId, onPrint, onDone }) {
         {canRefund && !finish && <button className="btn-soft" disabled={busy} onClick={() => { setFinish({}); setMsg(""); }}>{tr("😔 Item finished?")}</button>}
         {onTab && <button className="btn-soft" disabled={busy} onClick={cancel} aria-label={`Cancel unpaid token ${order.token}`}>{tr("Cancel")}</button>}
         {cashDue && <button className="btn-soft" disabled={busy} onClick={noShow} aria-label={`Customer didn't come for token ${order.token}`}>🚶 {tr("Didn't come")}</button>}
-        {cashDue ? (
+        {upiDue && <button className="btn-soft" disabled={busy} onClick={() => upiAnswer(false)} aria-label={`UPI not received for token ${order.token}`}>❌ {tr("Not received")}</button>}
+        {upiDue ? (
+          <button className="btn-upi kot-main" disabled={busy} onClick={() => upiAnswer(true)}>💳 {tr("UPI received {amt}", { amt: rupees(order.amount) })}</button>
+        ) : cashDue ? (
           <button className="btn-cash kot-main" disabled={busy} onClick={() => rpc("mark_cash_received", tr("Cash received. You can hand it over now."))}>
             💵 {tr("Cash received {amt}", { amt: rupees(order.amount) })}
           </button>

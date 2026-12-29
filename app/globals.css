@@ -1443,3 +1443,7 @@ html.pt-dark .upi-wait-no { background: #3a0f12; border-color: #7f1d1d; color: #
 .own-upi-field { display: grid; gap: 4px; }
 .own-upi-field span { font-weight: 600; font-size: 14px; }
 .own-upi-tip { margin: 0; font-size: 13px; background: #fef3c7; color: #78350f; padding: 8px 10px; border-radius: 10px; }
+.kot-upi { display: grid; gap: 4px; padding: 10px 12px; border-radius: 10px; background: #eff6ff; border: 2px solid #2563eb; color: #1e3a8a; }
+.kot-upi strong { font-size: 16px; }
+.kot-upi span { font-size: 13px; }
+.btn-upi { background: #2563eb; color: #fff; font-weight: 800; }
