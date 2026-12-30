@@ -243,7 +243,7 @@ export default function CustomerMenu({ params }) {
 
   // New menu: the owner's dark look by default (a customer's own 🌙/☀️ choice on this phone wins).
   const ownerDark = menuOpt(data?.shop, "dark");
-  useShopTheme(!!data, ownerDark);
+  useShopTheme(!!data, embed ? true : ownerDark, embed);
 
   // Live info: an item in the cart that just went off the menu (sold out) is taken out, with a short note.
   const liveOn = menuOpt(data?.shop, "live");
@@ -356,8 +356,8 @@ export default function CustomerMenu({ params }) {
 
   return (
     <main className={`cust dyn${anim ? " anim" : ""}`} style={{ paddingBottom: 110 }}>
-      <header className={`dyn-hero${shop.cover_url ? " has-cover" : ""}`}>
-        {shop.cover_url && <img className="dyn-cover" src={shop.cover_url} alt="" loading="eager" decoding="async" onError={(e) => { e.currentTarget.style.display = "none"; }} />}
+      <header className={`dyn-hero${shop.cover_url && !embed ? " has-cover" : ""}`}>
+        {shop.cover_url && !embed && <img className="dyn-cover" src={shop.cover_url} alt="" loading="eager" decoding="async" onError={(e) => { e.currentTarget.style.display = "none"; }} />}
         <div className="dyn-hero-shade" aria-hidden="true" />
         <div className="wrap dyn-hero-in">
           <div className="dyn-icons">
@@ -387,8 +387,8 @@ export default function CustomerMenu({ params }) {
       {table && <TableBar shopId={shopId} table={table} t={t} />}
       <div className="wrap dyn-wrap">
         {O("tod") && !browse && <div className="dyn-greet"><b>{t.dyn.greet[slot]}</b><span>{t.dyn.ask}</span></div>}
-        {!table && <MyToken shopId={shopId} t={t} />}
-        {!table && (shop.can_book || shop.wallet_on || shop.wallet_closed) && (
+        {!table && !embed && <MyToken shopId={shopId} t={t} />}
+        {!table && !embed && (shop.can_book || shop.wallet_on || shop.wallet_closed) && (
           <div className="cust-tiles">
             {(shop.wallet_on || shop.wallet_closed) && <WalletButton shop={shop} t={t} returnTopup={walletReturn} />}
             {shop.can_book && <ReserveTable shop={shop} t={t} lang={lang} />}
