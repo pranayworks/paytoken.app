@@ -11,7 +11,14 @@ import { useLang } from "@/lib/i18n";
 import { lineKey, hasOptions } from "@/lib/options";
 import LangToggle from "@/components/customer/LangToggle";
 import ThemeToggle from "@/components/customer/ThemeToggle";
-import ItemCard from "@/components/customer/ItemCard";
+import DynCard from "@/components/customer/dyn/DynCard";
+import ItemSheet from "@/components/customer/dyn/ItemSheet";
+import CrowdMeter from "@/components/customer/dyn/CrowdMeter";
+import { useVoice } from "@/components/customer/dyn/useVoice";
+import { flyToCart } from "@/components/customer/dyn/flyToCart";
+import { foodIcon } from "@/components/customer/dyn/foodIcon";
+import { menuOpt, daySlot, orderCategories } from "@/lib/menuOpts";
+import { useShopTheme } from "@/components/customer/useShopTheme";
 import CartBar from "@/components/customer/CartBar";
 import CartSheet from "@/components/customer/CartSheet";
 import CustomizeSheet from "@/components/customer/CustomizeSheet";
@@ -29,6 +36,7 @@ import { parseSpecials } from "@/lib/waOrder";
 import PaytokenLoader from "@/components/brand/PaytokenLoader";
 
 const usualKey = (shopId) => `nk_usual_${shopId}`;
+const favKey = (shopId) => `pt_fav_${shopId}`;
 
 export default function CustomerMenu({ params }) {
   const { shopId } = use(params);
@@ -47,6 +55,22 @@ export default function CustomerMenu({ params }) {
   const [tableParam, setTableParam] = useState(null);
   const [diet, setDiet] = useState(""); // "" | "veg" | "nonveg"
   const [tag, setTag] = useState(""); // the shop's own filter ("Bestseller", "Jain"…), or ""
+  const [quickF, setQuickF] = useState(""); // new menu quick filter: "" | "under" | "spicy" | "best"
+  const [favs, setFavs] = useState([]); // ❤️ item ids, on this phone
+  const [sheetAt, setSheetAt] = useState(null); // { list, index }: item details sheet
+  const [toast, setToast] = useState("");
+  const [activeCat, setActiveCat] = useState("");
+  const [slot, setSlot] = useState("morning");
+  useEffect(() => { setSlot(daySlot()); const t = setInterval(() => setSlot(daySlot()), 5 * 60000); return () => clearInterval(t); }, []);
+  useEffect(() => { try { const v = JSON.parse(localStorage.getItem(favKey(shopId)) || "[]"); if (Array.isArray(v)) setFavs(v.slice(0, 50)); } catch {} }, [shopId]);
+  const toggleFav = (item) => setFavs((cur) => {
+    const next = cur.includes(item.id) ? cur.filter((x) => x !== item.id) : [item.id, ...cur].slice(0, 50);
+    try { localStorage.setItem(favKey(shopId), JSON.stringify(next)); } catch {}
+    return next;
+  });
+  const toastTimer = useRef(null);
+  const say = (text) => { setToast(text); clearTimeout(toastTimer.current); toastTimer.current = setTimeout(() => setToast(""), 2600); };
+  const voice = useVoice(lang, (text) => setQuery(text));
 
   // WhatsApp ordering links open /s/<shop>?via=wa: the customer is away from the shop, so the cart asks
   // when they'll come. Remembered for 2 hours on this phone, so "Order more" keeps it.
@@ -217,6 +241,38 @@ export default function CustomerMenu({ params }) {
     else router.push(`/s/${shopId}/o/${order.orderId}?c=${order.code}`);
   };
 
+  // New menu: the owner's dark look by default (a customer's own 🌙/☀️ choice on this phone wins).
+  const ownerDark = menuOpt(data?.shop, "dark");
+  useShopTheme(!!data, ownerDark);
+
+  // Live info: an item in the cart that just went off the menu (sold out) is taken out, with a short note.
+  const liveOn = menuOpt(data?.shop, "live");
+  const knownNames = useRef(new Map()); // names of items seen on the menu, so "X just sold out" can name them
+  items.forEach((i) => knownNames.current.set(i.id, i.name));
+  useEffect(() => {
+    if (!data || !liveOn) return;
+    const gone = [...new Set(Object.values(cart).map((c) => c.itemId))].filter((id) => !byId.has(id));
+    if (!gone.length) return;
+    const names = gone.map((id) => knownNames.current.get(id) || "").filter(Boolean);
+    setCart((c) => Object.fromEntries(Object.entries(c).filter(([, v]) => !gone.includes(v.itemId))));
+    say(t.dyn.soldOut(names.join(", ") || t.dyn.items(gone.length)));
+  }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Categories that follow the scroll: the chip of the section on screen lights up.
+  const secRefs = useRef({});
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return;
+    const els = Object.values(secRefs.current).filter(Boolean);
+    if (!els.length) return;
+    const io = new IntersectionObserver((entries) => {
+      const vis = entries.filter((e) => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0];
+      if (vis) setActiveCat(vis.target.dataset.cat || "");
+    }, { rootMargin: "-140px 0px -55% 0px" });
+    els.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, [data, query, diet, quickF, tag, cat, lang]);
+  useEffect(() => { document.querySelector(".dyn-cats .on")?.scrollIntoView?.({ block: "nearest", inline: "center", behavior: "smooth" }); }, [activeCat]);
+
   if (error) return <main className="wrap" style={{ padding: 40 }}><p className="err">{error === "notfound" ? t.shopNotFound : t.err.failed}</p></main>;
   if (!data) return <PaytokenLoader label={t.loading} />;
   const { shop, popular = [], suggest, hours } = data;
@@ -245,43 +301,92 @@ export default function CustomerMenu({ params }) {
     : pairFor(lines.map((l) => l.item), items, (i) => orderable(i) && !(withOptions && hasOptions(i.enCat, i.en, !!i.spice)));
   const shareUrl = whatsappMenuLink(shop, items, t.shareLine, `${(process.env.NEXT_PUBLIC_SITE_URL || window.location.origin).replace(/\/+$/, "")}/s/${shopId}`);
 
+  // ---------- New dynamic menu (each part can be turned off by the owner: Settings → Customer menu) ----------
+  const O = (k) => menuOpt(shop, k);
+  const big = O("photos"), quick = O("quick"), anim = O("anim"), useSheet = O("sheet"), favOn = O("favs"), filtersOn = O("filters");
+  const pairsFor = (item) => {
+    if (!O("combo")) return [];
+    const out = [];
+    for (let k = 0; k < 3; k++) {
+      const got = new Set([item.id, ...out.map((x) => x.id)]);
+      const p = pairFor([item, ...out], items, (i) => orderable(i) && !got.has(i.id) && !(withOptions && hasOptions(i.enCat, i.en, !!i.spice)));
+      if (!p || got.has(p.id)) break;
+      out.push(p);
+    }
+    return out;
+  };
+  const addFx = (item, el, qty = 1) => { if (anim && el) flyToCart(el, `+${qty}`); say(t.dyn.added(item.name)); };
+  const addOne = (item, el) => { onAdd(item); addFx(item, el); };
+  const popSet = new Set(popular);
+  const qf = (i) => !quickF || (quickF === "under" ? i.price > 0 && i.price <= 50 : quickF === "spicy" ? !!i.spice : popSet.has(i.id));
+  const pool = (query.trim() ? searchItems(items, query) : items).filter(dietOk).filter(tagOk).filter(qf);
+  const catOrder = O("tod") ? orderCategories(cats.slice(1), items, slot) : cats.slice(1);
+  const sectioned = quick && showCats && !query.trim();
+  const sections = sectioned ? catOrder.map((c) => ({ c, list: pool.filter((i) => i.category === c) })).filter((x) => x.list.length)
+    : [{ c: "", list: query.trim() ? pool : pool.filter((i) => cat === "All" || i.category === cat) }];
+  const flat = sections.flatMap((x) => x.list);
+  const openSheet = (list) => (item) => setSheetAt({ list, index: Math.max(0, list.findIndex((x) => x.id === item.id)) });
+  const opener = (list) => (item) => (useSheet ? openSheet(list)(item) : canCustomise(item) ? setCustomizing(item) : null);
+  const hasVeg = items.some((i) => i.diet === "veg"), hasNon = items.some((i) => i.diet === "nonveg" || i.diet === "egg");
+  const chips = filtersOn ? [
+    hasVeg && hasNon && { id: "veg", on: diet === "veg", label: <><DietMark diet="veg" /> {t.dyn.veg}</>, tap: () => setDiet(diet === "veg" ? "" : "veg") },
+    hasVeg && hasNon && { id: "non", on: diet === "nonveg", label: <><DietMark diet="nonveg" /> {t.dyn.nonveg}</>, tap: () => setDiet(diet === "nonveg" ? "" : "nonveg") },
+    items.some((i) => i.price > 0 && i.price <= 50) && items.some((i) => i.price > 50) && { id: "under", on: quickF === "under", label: t.dyn.under(rupees(50)), tap: () => setQuickF(quickF === "under" ? "" : "under") },
+    items.some((i) => i.spice) && { id: "spicy", on: quickF === "spicy", label: <>🌶 {t.dyn.spicy}</>, tap: () => setQuickF(quickF === "spicy" ? "" : "spicy") },
+    popular.length > 0 && !shopFilters.some((f) => /best/i.test(`${f.id} ${f.label}`)) && { id: "best", on: quickF === "best", label: <>★ {t.dyn.best}</>, tap: () => setQuickF(quickF === "best" ? "" : "best") },
+  ].filter(Boolean) : [];
+  const popItems = O("live") ? popular.map((id) => byId.get(id)).filter((i) => i && !i.counter_only && i.price > 0).slice(0, 8) : [];
+  const favItems = favOn ? favs.map((id) => byId.get(id)).filter(Boolean) : [];
+  const mini = (list, i) => (
+    <button key={i.id} type="button" className="dyn-mini" onClick={() => opener(list)(i) ?? null}>
+      <span className="dyn-mini-pic"><span aria-hidden="true">{foodIcon(i)}</span>{i.photo_url && <img src={i.photo_url} alt="" loading="lazy" decoding="async" onError={(e) => { e.currentTarget.style.display = "none"; }} />}</span>
+      <strong>{i.name}</strong>
+      <span className="dyn-mini-foot"><b>{rupees(i.price)}</b>
+        {!browse && !i.counter_only && <span role="button" tabIndex={0} className="dyn-mini-add" aria-label={`${t.add} ${i.name}`}
+          onClick={(e) => { e.stopPropagation(); addOne(i, e.currentTarget); }} onKeyDown={(e) => { if (e.key === "Enter") { e.stopPropagation(); addOne(i, e.currentTarget); } }}>{qtyOf(i.id) ? qtyOf(i.id) : "+"}</span>}
+      </span>
+    </button>
+  );
+  const card = (list) => (i, idx) => (
+    <DynCard key={i.id} item={i} idx={idx} qty={qtyOf(i.id)} popular={popSet.has(i.id)} fav={favs.includes(i.id)} t={t} browse={browse} big={big} quick={quick}
+      onAdd={(el) => addOne(i, el)} onMinus={() => onMinus(i)} onOpen={useSheet || canCustomise(i) ? opener(list) : null} onFav={favOn ? toggleFav : null}
+      onPay={!table && count === 0 ? () => quickPay(i) : null} />
+  );
+  const closedNow = hours && !hours.open;
+
   return (
-    <main className="cust" style={{ paddingBottom: 110 }}>
-      <header className="cust-hero">
-        {shop.cover_url && (
-          <div className="cust-cover shop-cover-wrap">
-            <img className="shop-cover" src={shop.cover_url} alt={shop.name} loading="eager" decoding="async" onError={(e) => { e.currentTarget.parentElement.style.display = "none"; }} />
+    <main className={`cust dyn${anim ? " anim" : ""}`} style={{ paddingBottom: 110 }}>
+      <header className={`dyn-hero${shop.cover_url ? " has-cover" : ""}`}>
+        {shop.cover_url && <img className="dyn-cover" src={shop.cover_url} alt="" loading="eager" decoding="async" onError={(e) => { e.currentTarget.style.display = "none"; }} />}
+        <div className="dyn-hero-shade" aria-hidden="true" />
+        <div className="wrap dyn-hero-in">
+          <div className="dyn-icons">
+            <LangToggle lang={lang} setLang={setLang} label={t.language} />
+            <ThemeToggle label={t.darkMode} />
+            <a href={shareUrl} target="_blank" rel="noreferrer" className="cust-icon-btn cust-share" aria-label={t.share}><span aria-hidden="true">↗</span></a>
+            {!embed && <HelpButton who="customer" shopId={shopId} lang={lang} />}
           </div>
-        )}
-        <div className={`wrap cust-card-wrap${shop.cover_url ? " has-cover" : ""}`}>
-          <div className="cust-shopcard">
-            <div className="cust-shop-top">
-              <span className="cust-avatar" aria-hidden="true">{(shop.name || "?").trim().charAt(0).toUpperCase()}</span>
-              <div className="cust-shop-id">
-                <h1>{shop.name}</h1>
-                <p className="cust-sub">{shop.area ? `${shop.area} · ` : ""}{t.tagline}</p>
-              </div>
-            </div>
-            <div className="cust-badges">
-              <span className={`cust-open ${hours && !hours.open ? "is-closed" : shop.accepting_orders ? "is-open" : "is-paused"}`}>
-                <i aria-hidden="true" />{hours && !hours.open ? t.closed : shop.accepting_orders ? t.openNow : t.pausedShort}
-              </span>
-              {shop.wait && !browse && <span className={`cust-wait${shop.wait.min >= 15 ? " long" : ""}`}>⏱️ {shop.wait.orders ? t.waitMin(shop.wait.min) : t.waitNone}</span>}
-              <span className="verified-chip" title={t.verifyPay(shop.name)}>✓ {t.verified}</span>
-              <ByPaytoken label={t.by} />
-            </div>
-            <div className="cust-icons">
-              <LangToggle lang={lang} setLang={setLang} label={t.language} />
-              <ThemeToggle label={t.darkMode} />
-              <a href={shareUrl} target="_blank" rel="noreferrer" className="cust-icon-btn cust-share" aria-label={t.share}><span aria-hidden="true">↗</span> {t.share}</a>
-              {!embed && <HelpButton who="customer" shopId={shopId} lang={lang} />}
+          <div className="dyn-id">
+            <span className="dyn-avatar" aria-hidden="true">{(shop.name || "?").trim().charAt(0).toUpperCase()}</span>
+            <div>
+              <h1>{shop.name}</h1>
+              <p>{shop.area ? `${shop.area} · ` : ""}{t.tagline}</p>
             </div>
           </div>
+          <div className="dyn-pills">
+            <span className={`cust-open ${closedNow ? "is-closed" : shop.accepting_orders ? "is-open" : "is-paused"}`}><i aria-hidden="true" />{closedNow ? t.closed : shop.accepting_orders ? t.openNow : t.pausedShort}</span>
+            {O("live") && !browse && <span className="dyn-livechip"><i className="dyn-live-dot" aria-hidden="true" />{t.dyn.live}</span>}
+            {!O("crowd") && shop.show_wait !== false && shop.wait && !browse && <span className={`cust-wait${shop.wait.min >= 15 ? " long" : ""}`}>⏱️ {shop.wait.orders ? t.waitMin(shop.wait.min) : t.waitNone}</span>}
+            <span className="verified-chip" title={t.verifyPay(shop.name)}>✓ {t.verified}</span>
+            <ByPaytoken label={t.by} />
+          </div>
+          {O("crowd") && !browse && <CrowdMeter wait={shop.wait} t={t} />}
         </div>
       </header>
       {shop.payment_mode === "test" && <div className="banner">{t.testMode}</div>}
       {table && <TableBar shopId={shopId} table={table} t={t} />}
-      <div className="wrap" style={{ maxWidth: 760, paddingTop: 16 }}>
+      <div className="wrap dyn-wrap">
+        {O("tod") && !browse && <div className="dyn-greet"><b>{t.dyn.greet[slot]}</b><span>{t.dyn.ask}</span></div>}
         {!table && <MyToken shopId={shopId} t={t} />}
         {!table && (shop.can_book || shop.wallet_on || shop.wallet_closed) && (
           <div className="cust-tiles">
@@ -291,7 +396,7 @@ export default function CustomerMenu({ params }) {
         )}
         {remote && !browse && <p className="night-note" role="status">💬 {t.fromWa}</p>}
         {shop.night && !browse && <p className="night-note" role="status">🌙 {t.nightNote(shop.night.extra, shop.night.until, shop.night.some)}</p>}
-        {hours && !hours.open && (
+        {closedNow && (
           <div className="card closed-card" role="status">
             <div style={{ fontSize: 40 }} aria-hidden="true">🌙</div>
             <h2 style={{ fontSize: 24 }}>{t.closed}</h2>
@@ -304,74 +409,70 @@ export default function CustomerMenu({ params }) {
           <p className="card" style={{ textAlign: "center", fontSize: 18 }}>{t.noMenu}</p>
         ) : (
           <>
-            {!browse && <UsualBanner lines={usual} t={t} noteLabel={noteLabel} onReorder={reorder} />}
+            {!browse && favOn && <UsualBanner lines={usual} t={t} noteLabel={noteLabel} onReorder={reorder} />}
             {!browse && specials.length > 0 && (
-              <div className="card special-row" style={{ marginBottom: 14, borderColor: "var(--sun, #f5b400)", borderWidth: 2, display: "grid", gap: 8 }}>
-                <div style={{ fontWeight: 800 }}>⭐ {t.special}</div>
-                {specials.map((i) => (
-                  <div key={i.id} className="row" style={{ justifyContent: "space-between", gap: 8 }}>
-                    <span style={{ flex: "1 1 140px" }}>{i.name} · <strong>{rupees(i.price)}</strong></span>
-                    <span className="row" style={{ gap: 6 }}>
-                      {qtyOf(i.id) > 0 && <span className="muted" aria-label={`${qtyOf(i.id)} in cart`}>✓ {qtyOf(i.id)}</span>}
-                      <button className="btn-soft" style={{ padding: "0 14px", minHeight: 34, fontSize: 14 }} onClick={() => onAdd(i)}>+ {t.add}</button>
-                    </span>
-                  </div>
-                ))}
-              </div>
+              <section className="dyn-strip special">
+                <h2>⭐ {t.special}</h2>
+                <div className="dyn-strip-row">{specials.map((i) => mini(specials, i))}</div>
+              </section>
             )}
-            {!browse && !query && suggested.length > 0 && (
-              <div className="suggest">
-                <div className="suggest-title">{t.slot[suggest.slot]}</div>
-                <div className="suggest-row">
-                  {suggested.map((i) => (
-                    <button key={i.id} type="button" className="suggest-chip" onClick={() => onAdd(i)}>
-                      <strong>{i.name}</strong><span>₹{i.price} · +</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
+            {!query && favItems.length > 0 && (
+              <section className="dyn-strip">
+                <h2>{t.dyn.favourites}</h2>
+                <div className="dyn-strip-row">{favItems.map((i) => mini(favItems, i))}</div>
+              </section>
             )}
-            <div className="cust-sticky">
-            <div className="search-box">
-              <span aria-hidden="true">🔍</span>
-              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.search} aria-label={t.search} enterKeyHint="search" />
-              {query && <button type="button" className="search-clear" onClick={() => setQuery("")} aria-label={t.clearSearch}>×</button>}
-            </div>
-            <div className="menu-filters">
-              {hasDiet && (
-                <div className="diet-toggle" role="group" aria-label={t.vegOnly}>
-                  <button type="button" aria-pressed={diet === "veg"} onClick={() => setDiet(diet === "veg" ? "" : "veg")}><DietMark diet="veg" /> {t.vegOnly}</button>
-                  <button type="button" aria-pressed={diet === "nonveg"} onClick={() => setDiet(diet === "nonveg" ? "" : "nonveg")}><DietMark diet="nonveg" /> {t.nonVegOnly}</button>
-                </div>
-              )}
-              {shopFilters.length > 0 && (
-                <div className="tabs shop-tags" role="group" aria-label="Filters">
-                  {shopFilters.map((f) => (
-                    <button key={f.id} type="button" className="chip tag-chip" aria-pressed={tag === f.id} onClick={() => setTag(tag === f.id ? "" : f.id)}>{f.label}</button>
-                  ))}
+            {!browse && !query && popItems.length > 0 && (
+              <section className="dyn-strip hot">
+                <h2>{t.dyn.popularNow}</h2>
+                <div className="dyn-strip-row">{popItems.map((i) => mini(popItems, i))}</div>
+              </section>
+            )}
+            {!browse && !query && O("tod") && suggested.length > 0 && (
+              <section className="dyn-strip">
+                <h2>{t.slot[suggest.slot]}</h2>
+                <div className="dyn-strip-row">{suggested.map((i) => mini(suggested, i))}</div>
+              </section>
+            )}
+            <div className="cust-sticky dyn-sticky">
+              <div className={`search-box dyn-search${voice.listening ? " listening" : ""}`}>
+                <span aria-hidden="true">🔍</span>
+                <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={voice.listening ? t.dyn.listening : t.search} aria-label={t.search} enterKeyHint="search" />
+                {query && <button type="button" className="search-clear" onClick={() => setQuery("")} aria-label={t.clearSearch}>×</button>}
+                {O("voice") && voice.supported && (
+                  <button type="button" className={`dyn-mic${voice.listening ? " on" : ""}`} onClick={voice.listening ? voice.stop : voice.start} aria-label={t.dyn.voice} aria-pressed={voice.listening}>🎤</button>
+                )}
+              </div>
+              {voice.failed && !voice.listening && O("voice") && <p className="dyn-voice-no" role="status">{t.dyn.voiceNo}</p>}
+              {(chips.length > 0 || shopFilters.length > 0 || (!filtersOn && hasDiet)) && (
+                <div className="dyn-chips" role="group" aria-label="Filters">
+                  {!filtersOn && hasDiet && <>
+                    <button type="button" className="dyn-chip" aria-pressed={diet === "veg"} onClick={() => setDiet(diet === "veg" ? "" : "veg")}><DietMark diet="veg" /> {t.vegOnly}</button>
+                    <button type="button" className="dyn-chip" aria-pressed={diet === "nonveg"} onClick={() => setDiet(diet === "nonveg" ? "" : "nonveg")}><DietMark diet="nonveg" /> {t.nonVegOnly}</button>
+                  </>}
+                  {chips.map((c) => <button key={c.id} type="button" className="dyn-chip" aria-pressed={c.on} onClick={c.tap}>{c.label}</button>)}
+                  {shopFilters.map((f) => <button key={f.id} type="button" className="dyn-chip" aria-pressed={tag === f.id} onClick={() => setTag(tag === f.id ? "" : f.id)}>{f.label}</button>)}
                 </div>
               )}
               {!query && showCats && (
-                <div className="tabs">
-                  {cats.map((c) => (
-                    <button key={c} className="chip" aria-pressed={c === cat} onClick={() => setCat(c)}>{c === "All" ? t.all : c}</button>
-                  ))}
+                <div className="dyn-cats">
+                  {sectioned
+                    ? sections.map((x, k) => <button key={x.c} type="button" className={`dyn-cat${(activeCat || sections[0]?.c) === x.c ? " on" : ""}`}
+                        onClick={() => { setActiveCat(x.c); secRefs.current[k]?.scrollIntoView({ behavior: anim ? "smooth" : "auto", block: "start" }); }}>{x.c}<small>{x.list.length}</small></button>)
+                    : cats.map((c) => <button key={c} type="button" className={`dyn-cat${c === cat ? " on" : ""}`} aria-pressed={c === cat} onClick={() => setCat(c)}>{c === "All" ? t.all : c}</button>)}
                 </div>
               )}
             </div>
-            </div>
-            {query && shown.length === 0 && <p className="card muted" style={{ textAlign: "center" }}>{t.noMatch(query.trim())}</p>}
-            {!query && shown.length === 0 && (tag || diet || cat !== "All") && (
-              <p className="card muted" style={{ textAlign: "center" }}>🔍 <button type="button" className="chip" onClick={() => { setTag(""); setDiet(""); setCat("All"); }}>{t.all}</button></p>
+            {query && flat.length === 0 && <p className="card muted" style={{ textAlign: "center" }}>{t.noMatch(query.trim())}</p>}
+            {!query && flat.length === 0 && (tag || diet || quickF || cat !== "All") && (
+              <p className="card muted" style={{ textAlign: "center" }}>🔍 <button type="button" className="dyn-chip" onClick={() => { setTag(""); setDiet(""); setQuickF(""); setCat("All"); }}>{t.all}</button></p>
             )}
-            <div className="grid cust-grid">
-              {shown.map((i) => (
-                <ItemCard key={i.id} item={i} qty={qtyOf(i.id)} popular={popular.includes(i.id)} t={t} browse={browse}
-                  onAdd={() => onAdd(i)} onMinus={() => onMinus(i)}
-                  onPay={!table && count === 0 ? () => quickPay(i) : null}
-                  onCustomise={canCustomise(i) ? () => setCustomizing(i) : null} />
-              ))}
-            </div>
+            {sections.map((x, k) => (
+              <section key={x.c || "all"} className="dyn-sec" data-cat={x.c} ref={(el) => { if (sectioned) secRefs.current[k] = el; }}>
+                {sectioned && <h2 className="dyn-sec-title">{x.c} <small>{t.dyn.items(x.list.length)}</small></h2>}
+                <div className={`dyn-grid${big ? " big" : ""}`}>{x.list.map(card(x.list))}</div>
+              </section>
+            ))}
           </>
         )}
       </div>
@@ -385,6 +486,7 @@ export default function CustomerMenu({ params }) {
         </footer>
         <PoweredBy text={t.ownShop} />
       </div>}
+      {toast && <div className="dyn-toast" role="status" aria-live="polite">{toast}</div>}
       {!browse && <CartBar count={count} total={total} t={t} onOpen={() => { setAutoPay(false); setCartOpen(true); }}
         onPay={!table ? () => { setAutoPay(true); setCartOpen(true); } : null} />}
       {upi && (
@@ -393,6 +495,12 @@ export default function CustomerMenu({ params }) {
           onFallback={async () => { const c = upi.cashfree; setUpi(null); await openCashfreeCheckout(c); }}
           onClose={() => router.push(upi.tokenUrl)} />
       )}
+      {sheetAt && (
+        <ItemSheet list={sheetAt.list} start={sheetAt.index} t={t} noteLabel={noteLabel} withOptions={withOptions} browse={browse} pairs={pairsFor}
+          onClose={() => setSheetAt(null)}
+          onAdd={(item, notes, qty, el) => { addLine(item.id, notes, qty); addFx(item, el, qty); setSheetAt(null); }}
+          onAddPair={(item, el) => { addLine(item.id, [], 1); addFx(item, el); }} />
+      )}
       {customizing && (
         <CustomizeSheet item={customizing} t={t} noteLabel={noteLabel} onClose={() => setCustomizing(null)}
           onAdd={(notes, qty) => { addLine(customizing.id, notes, qty); setCustomizing(null); }} />
@@ -400,7 +508,7 @@ export default function CustomerMenu({ params }) {
       {cartOpen && (
         <CartSheet shop={shop} table={table} remote={remote} lines={lines} t={t} noteLabel={noteLabel} onChange={changeLine}
           autoPay={autoPay} onClose={() => { setCartOpen(false); setAutoPay(false); }} onPaid={onPaid} onSoldOut={removeSoldOut}
-          upsellItem={upsellItem} onAddUpsell={() => upsellItem && addLine(upsellItem.id, [], 1)} />
+          upsellItem={O("combo") ? upsellItem : null} onAddUpsell={() => upsellItem && addLine(upsellItem.id, [], 1)} />
       )}
     </main>
   );

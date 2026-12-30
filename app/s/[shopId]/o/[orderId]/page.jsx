@@ -17,6 +17,8 @@ import PaytokenLoader from "@/components/brand/PaytokenLoader";
 import ReadyAlert from "@/components/customer/ReadyAlert";
 import CancelOrder from "@/components/customer/CancelOrder";
 import AddToHome from "@/components/customer/AddToHome";
+import Confetti from "@/components/customer/Confetti";
+import { useShopTheme } from "@/components/customer/useShopTheme";
 
 // Buzz and chime once when the order becomes ready.
 function announceReady() {
@@ -42,6 +44,16 @@ function TokenView({ orderId }) {
   const [o, setO] = useState(null);
   const [error, setError] = useState(false);
   const wasReady = useRef(null);
+  useShopTheme(!!o, o?.dark !== false); // same look as the shop's menu
+  const [burst, setBurst] = useState(0); // fun token screen: confetti when paid and when ready (once each)
+  useEffect(() => {
+    if (!o?.fun || !o.token) return;
+    const moment = o.status === "paid" && o.ready ? "ready" : o.status === "paid" ? "paid" : "";
+    if (!moment) return;
+    const key = `pt_fun_${orderId}_${moment}`;
+    try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, "1"); } catch {}
+    setBurst((b) => b + 1);
+  }, [o?.fun, o?.token, o?.status, o?.ready, orderId]);
 
   useEffect(() => {
     if (!code) return setError(true);
@@ -127,11 +139,13 @@ function TokenView({ orderId }) {
   if (!o) return <PaytokenLoader label={t.loading} />;
 
   const step = o.status === "handed_over" ? 4 : o.status === "paid" ? (o.ready ? 3 : 2) : 0;
+  const fun = o.fun === true;
   const cash = o.paymentMode === "cash";
   const steps = [(cash && o.cashDue) || o.dineIn ? t.stepOrdered : t.stepPaid, t.stepPreparing, t.stepReady, t.stepCollected];
 
   return (
-    <div className="card" style={{ textAlign: "center", padding: 22 }}>
+    <div className={`card${fun ? " token-fun-wrap" : ""}`} style={{ textAlign: "center", padding: 22 }}>
+      {fun && <Confetti fire={burst} />}
       <div className="row" style={{ justifyContent: "space-between" }}>
         <span style={{ textAlign: "left" }}><strong>{o.shopName}</strong><ByPaytoken label={t.by} /></span>
         <div className="row" style={{ gap: 6 }}><HelpButton who="customer" shopId={o.shopId || ""} orderId={orderId} lang={lang} /><LangToggle lang={lang} setLang={setLang} label={t.language} /></div>
@@ -139,7 +153,9 @@ function TokenView({ orderId }) {
       {o.token ? (
         <>
           <p style={{ fontSize: 18, fontWeight: 600, marginBottom: 0 }}>{t.yourToken}</p>
-          <div style={{ fontSize: 112, fontWeight: 800, lineHeight: 1, color: "var(--red)" }}>{o.token}</div>
+          {fun ? (
+            <div className={`token-fun${o.status === "paid" && o.ready ? " ready" : ""}`}><span key={`${o.token}-${o.ready}`}>{o.token}</span></div>
+          ) : <div style={{ fontSize: 112, fontWeight: 800, lineHeight: 1, color: "var(--red)" }}>{o.token}</div>}
           {o.addedTo && <p className="token-added">➕ {t.addedTo(o.token)}</p>}
           <p style={{ margin: "6px 0 0" }}>{o.dineIn ? `${t.sentKitchen}. ${t.tableServe}` : o.table ? t.tableServe : t.showToken}</p>
           {(o.table || o.pickupAt) && (
@@ -155,9 +171,20 @@ function TokenView({ orderId }) {
       )}
 
       {step > 0 && (
-        <div className="steps" aria-label={t.progress}>
-          {steps.map((label, i) => <div key={label} className={i < step ? "on" : ""}>{label}</div>)}
-        </div>
+        fun ? (
+          <div className="fun-steps" aria-label={t.progress} style={{ "--done": `${((step - 1) / 3) * 100}%` }}>
+            <div className="fun-track" aria-hidden="true"><span /></div>
+            {steps.map((label, i) => (
+              <div key={label} className={`${i < step ? "on" : ""}${i === step - 1 && step < 4 ? " now" : ""}`}>
+                <b aria-hidden="true">{["💳", "👨‍🍳", "🔔", "✅"][i]}</b><span>{label}</span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="steps" aria-label={t.progress}>
+            {steps.map((label, i) => <div key={label} className={i < step ? "on" : ""}>{label}</div>)}
+          </div>
+        )
       )}
 
       {o.status === "awaiting_payment" && (

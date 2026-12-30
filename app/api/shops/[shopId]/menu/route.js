@@ -22,7 +22,7 @@ export async function GET(_req, { params }) {
   if (!isUuid(shopId)) return NextResponse.json({ error: "Shop not found" }, { status: 404 });
   const db = supabaseAdmin();
   const { data: shop, error: shopError } = await selectCompat((c) => db.from("shops").select(c).eq("id", shopId).maybeSingle(),
-    "id, name, area, owner_id, payment_mode, accepting_orders, upsell_item_id, opens_at, closes_at, closed_days, suspended, business_type, allow_cash, features, table_count, cf_vendor_id, cf_vendor_status, menu_filters, bill_name, bill_address, bill_phone, owner_phone, geo_guard, geo_lat, geo_lng, instagram, show_diet_filter, show_cat_filter, loyalty_every, loyalty_cap, night_price, cover_url, bookings_on, upi_paused, wallet_on, wallet_bonus, show_wait, tips_on, comeback_off, comeback_days, delivery_on", ["show_wait", "tips_on", "comeback_off", "comeback_days", "delivery_on", "wallet_on", "wallet_bonus", "upi_paused", "cover_url", "bookings_on", "night_price", "loyalty_every", "loyalty_cap", "show_diet_filter", "show_cat_filter", "allow_cash", "features", "table_count", "menu_filters", "bill_name", "bill_address", "bill_phone", "owner_phone", "geo_guard", "geo_lat", "geo_lng", "instagram"]);
+    "id, name, area, owner_id, payment_mode, accepting_orders, upsell_item_id, opens_at, closes_at, closed_days, suspended, business_type, allow_cash, features, table_count, cf_vendor_id, cf_vendor_status, menu_filters, bill_name, bill_address, bill_phone, owner_phone, geo_guard, geo_lat, geo_lng, instagram, show_diet_filter, show_cat_filter, loyalty_every, loyalty_cap, night_price, cover_url, bookings_on, upi_paused, wallet_on, wallet_bonus, show_wait, tips_on, comeback_off, comeback_days, delivery_on, menu_opts", ["menu_opts", "show_wait", "tips_on", "comeback_off", "comeback_days", "delivery_on", "wallet_on", "wallet_bonus", "upi_paused", "cover_url", "bookings_on", "night_price", "loyalty_every", "loyalty_cap", "show_diet_filter", "show_cat_filter", "allow_cash", "features", "table_count", "menu_filters", "bill_name", "bill_address", "bill_phone", "owner_phone", "geo_guard", "geo_lat", "geo_lng", "instagram"]);
   if (shop) shop.allow_cash = shop.allow_cash === true; // cash option only once the database supports it
   if (shop) shop.menu_filters = Array.isArray(shop.menu_filters) ? shop.menu_filters : [];
   if (shopError) return NextResponse.json({ error: "Could not load the shop" }, { status: 500 });
@@ -56,6 +56,7 @@ export async function GET(_req, { params }) {
     .order("paid_at", { ascending: false })
     .limit(1500);
   // "About 6 min wait right now": orders still being made × how fast this shop is finishing them today.
+  // The same number feeds the live crowd meter (Settings → Customer menu). Wait time off = no meter either.
   if (shop.show_wait !== false) {
     // Only orders paid in the last hour: an old ticket nobody marked Ready shouldn't scare customers away.
     const hourAgo = Date.now() - 60 * 60000;

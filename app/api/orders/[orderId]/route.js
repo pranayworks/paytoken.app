@@ -94,7 +94,16 @@ export async function GET(req, { params }) {
       waLink = waOrderLink({ shopId: s.id, shopName: s.name, shopPhone: s.wa_order_phone, botNumber: bot });
     }
   }
+  // Fun token screen (Settings → Customer menu): on unless the owner turned it off (or before database update 067).
+  let fun = true, dark = true;
+  try {
+    const { data: mo, error: moErr } = await db.from("shops").select("menu_opts").eq("id", order.shop_id).maybeSingle();
+    if (!moErr && mo?.menu_opts?.token_fun === false) fun = false;
+    if (!moErr && mo?.menu_opts?.dark === false) dark = false;
+  } catch { /* keep defaults */ }
   return NextResponse.json({
+    fun,
+    dark,
     waLink,
     ready: !!order.ready_at,
     ahead,
