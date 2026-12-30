@@ -147,7 +147,7 @@ export default function KotTicket({ order, shopId, onPrint, onDone }) {
       )}
       {order.tip > 0 && <span className="kot-tip">💚 {tr("Tip {amt}", { amt: rupees(order.tip) })}</span>}
       {cash && !cashDue && <span className="okmsg" style={{ fontSize: 14 }}>✓ {tr("Cash {amt} received", { amt: rupees(order.amount) })}</span>}
-      {ready && <span className="okmsg" style={{ fontSize: 14 }}>{tr("Ready · customer notified")}</span>}
+      {ready && !order.instant && <span className="okmsg" style={{ fontSize: 14 }}>{tr("Ready · customer notified")}</span>}
       <ul style={{ margin: 0, paddingLeft: 20 }}>
         {order.items.map((i, idx) => (
           <li key={idx} style={i.qty <= 0 ? { textDecoration: "line-through", opacity: 0.6 } : undefined}>

@@ -2043,3 +2043,21 @@ html.pt-dark .dyn-toast { background: #f6f1e9; color: #1b1712; }
 .game-ready-card b { font-size: 22px; color: #fff; }
 .game-ready-card .game-go { width: 100%; background: linear-gradient(135deg, #86efac, #22c55e); }
 .game-ready-num { width: 120px; height: 120px; border-radius: 28px; display: grid; place-items: center; font-size: 56px; font-weight: 900; color: #fff; background: radial-gradient(circle at 30% 20%, #bbf7d0, #22c55e 50%, #15803d); animation: funReady 1s ease-in-out infinite; }
+/* Reward points settings */
+.pts-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.pts-grid label { display: grid; gap: 4px; font-weight: 600; font-size: 14px; }
+.pts-grid input { width: 100%; }
+.pts-preview { margin: 0; padding: 10px 12px; border-radius: 12px; background: #f0fdf4; color: #166534; font-size: 14px; }
+.pts-preview.warn { background: #fffbeb; color: #92400e; }
+@media (max-width: 420px) { .pts-grid { grid-template-columns: 1fr; } }
+/* Reward points (customer) */
+.pts-use { display: flex; gap: 10px; align-items: center; margin: 4px 0 10px; padding: 10px 12px; border-radius: 14px; border: 2px dashed #f2c14e; background: rgba(242,193,78,.1); cursor: pointer; font-weight: 700; }
+.pts-use.on { border-style: solid; background: rgba(242,193,78,.2); }
+.pts-use input { width: 20px; height: 20px; accent-color: #c98a00; }
+.pts-use span { display: grid; } .pts-use small { font-weight: 500; opacity: .75; }
+.pts-card { display: grid; gap: 4px; margin: 12px 0 4px; padding: 12px 14px; border-radius: 16px; text-align: center; background: linear-gradient(135deg, rgba(255,224,138,.25), rgba(242,193,78,.12)); border: 1px solid rgba(242,193,78,.5); }
+.pts-card b { font-size: 22px; color: #c98a00; animation: funPop .6s cubic-bezier(.2,1.6,.4,1); }
+html.pt-dark .pts-card b { color: #f2c14e; }
+.pts-card span { font-size: 14px; }
+.pts-bar { height: 8px; border-radius: 8px; background: rgba(0,0,0,.08); overflow: hidden; margin-top: 4px; }
+.pts-bar span { display: block; height: 100%; background: linear-gradient(90deg, #ffe08a, #f2c14e, #fb923c); border-radius: inherit; transition: width 1s; }

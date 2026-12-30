@@ -190,6 +190,14 @@ function TokenView({ orderId }) {
         )
       )}
 
+      {o.points && (o.points.earned > 0 || o.points.used > 0) && (
+        <div className="pts-card" role="status">
+          {o.points.earned > 0 && <b>{t.pts.earned(o.points.earned)}</b>}
+          {o.points.used > 0 && <span>{t.pts.used(o.points.used)}</span>}
+          {o.points.balance !== null && <span>{t.pts.balance(o.points.balance)} · {o.points.balance >= o.points.redeem ? t.pts.canUse(rupees(o.points.value)) : t.pts.toNext(o.points.redeem - o.points.balance, rupees(o.points.value))}</span>}
+          {o.points.balance !== null && <div className="pts-bar" aria-hidden="true"><span style={{ width: `${Math.min(100, (o.points.balance / o.points.redeem) * 100)}%` }} /></div>}
+        </div>
+      )}
       {o.games && o.token && o.status === "paid" && !o.ready && !o.table && (
         <button type="button" className="game-cta" onClick={() => setGameOpen(true)}>
           <span className="game-cta-icons" aria-hidden="true">🥟🫖</span>

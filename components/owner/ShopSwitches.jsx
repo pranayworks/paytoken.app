@@ -12,6 +12,7 @@ const GROUPS = [
     { key: "upi_paused", invert: true, label: "UPI payments", help: "Off = cash at the counter only, for now.", via: "pause" },
     { key: "allow_cash", label: "\"Pay cash at counter\"", help: "Customers get a token now and pay cash when they collect." },
     { key: "delivery_on", label: "Swiggy / Zomato orders", help: "Buttons on Live orders to add delivery-app orders to the kitchen screen." },
+    { key: "ready_step", label: "\"Ready\" step", help: "Off for canteens where food is already made: a paid order is ready to collect at once, and Live orders shows only \"Handed over\"." },
   ] },
   { title: "For customers", items: [
     { key: "show_wait", label: "Wait time on the menu", help: "Shows \"about 6 min wait\" so customers know before ordering." },

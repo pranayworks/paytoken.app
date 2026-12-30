@@ -18,6 +18,8 @@ import { DEMO_SHOP_ID } from "@/lib/site";
 import { nightPrice } from "@/lib/nightPrice";
 import { cleanSub } from "@/lib/push";
 import { loyaltyFor, comebackFor } from "@/lib/loyalty";
+import { pointsFor, pointsPass } from "@/lib/points";
+import { pointsUse } from "@/lib/pointsMath";
 import { cleanRequests, cleanRequestNote } from "@/lib/requests";
 
 export const dynamic = "force-dynamic";
@@ -35,7 +37,7 @@ export async function POST(req) {
 
   const db = supabaseAdmin();
   const { data: shop, error: shopError } = await selectCompat((c) => db.from("shops").select(c).eq("id", shopId).maybeSingle(),
-    "id, name, owner_id, payment_mode, accepting_orders, opens_at, closes_at, closed_days, suspended, cf_vendor_id, cf_vendor_status, split_percent, allow_cash, features, table_count, geo_guard, geo_lat, geo_lng, geo_radius_m, loyalty_every, loyalty_cap, night_price, upi_paused, wallet_on, comeback_off, comeback_days, tips_on", ["comeback_off", "comeback_days", "tips_on", "allow_cash", "features", "table_count", "geo_guard", "geo_lat", "geo_lng", "geo_radius_m", "loyalty_every", "loyalty_cap", "night_price", "upi_paused", "wallet_on"]);
+    "id, name, owner_id, payment_mode, accepting_orders, opens_at, closes_at, closed_days, suspended, cf_vendor_id, cf_vendor_status, split_percent, allow_cash, features, table_count, geo_guard, geo_lat, geo_lng, geo_radius_m, loyalty_every, loyalty_cap, night_price, upi_paused, wallet_on, comeback_off, comeback_days, tips_on, points_on, points_per_100, points_redeem, points_value, points_days", ["points_on", "points_per_100", "points_redeem", "points_value", "points_days", "comeback_off", "comeback_days", "tips_on", "allow_cash", "features", "table_count", "geo_guard", "geo_lat", "geo_lng", "geo_radius_m", "loyalty_every", "loyalty_cap", "night_price", "upi_paused", "wallet_on"]);
   if (shopError) return fail("Could not load the shop", 500, "failed");
   if (!shop) return fail("Shop not found", 404, "invalid");
   if (shop.suspended) return fail("This shop is not taking QR orders right now. Please order at the counter.", 400, "paused");
@@ -128,8 +130,19 @@ export async function POST(req) {
     // Comeback offer (the bigger of the two, never both).
     const cb = await comebackFor(db, shop, rewardPhone).catch(() => null);
     if (cb) reward = { discount: Math.max(reward.discount, Math.min(amount, cb.off)), key: reward.key || cb.key };
+    // Reward points (the shop's own): remembered from this phone's paid bills; spent only when the customer asks,
+    // only on a phone that ordered here before with this number (the pass), and never more than the bill.
+    const pts = await pointsFor(db, shop, rewardPhone).catch(() => null);
+    if (pts) {
+      reward.key = reward.key || pts.key;
+      reward.pass = pointsPass(pts.key);
+      if (body?.usePoints === true && typeof body?.pointsPass === "string" && safeEqual(reward.pass, body.pointsPass)) {
+        const use = pointsUse(pts.balance, amount - reward.discount, pts.rules);
+        if (use.points > 0) { reward.discount += use.off; reward.points = use.points; }
+      }
+    }
   }
-  const rewardCols = reward.key ? { discount: reward.discount, loyalty_key: reward.key } : {};
+  const rewardCols = reward.key ? { discount: reward.discount, loyalty_key: reward.key, ...(reward.points ? { points_used: reward.points } : {}) } : {};
   // The phone's "ready" alert address, if the customer allowed alerts when they tapped Pay.
   const sub = cleanSub(body?.pushSub);
   if (sub) rewardCols.push_sub = sub;
@@ -140,13 +153,13 @@ export async function POST(req) {
   // The reward covers the whole order: nothing to pay, the token comes straight away.
   if (amount === 0 && reward.discount > 0) {
     const { data: free, error: freeErr } = await writeCompat((row) => db.from("orders").insert(row).select("id, access_code").single(),
-      { shop_id: shopId, items, amount: 0, payment_mode: "cash", client_hash: client, ...extra, ...rewardCols }, ["table_no", "pickup_at", "push_sub", "discount", "loyalty_key", "notify_phone", "requests", "request_note", "parent_id"]);
+      { shop_id: shopId, items, amount: 0, payment_mode: "cash", client_hash: client, ...extra, ...rewardCols }, ["table_no", "pickup_at", "push_sub", "discount", "loyalty_key", "points_used", "notify_phone", "requests", "request_note", "parent_id"]);
     if (freeErr) return fail("Could not create the order", 500, "failed");
     const { error: tokErr } = await db.rpc("mark_order_paid", { p_order_id: free.id, p_mode: "cash", p_ref: "REWARD" });
     if (tokErr) return fail("Could not create the order", 500, "failed");
     alertStaffLater(db, free.id, after);
     await db.from("orders").update({ cash_received_at: new Date().toISOString() }).eq("id", free.id);
-    return NextResponse.json({ orderId: free.id, code: free.access_code, mode: "cash", amount: 0, discount: reward.discount, items });
+    return NextResponse.json({ orderId: free.id, code: free.access_code, pointsPass: reward.pass, mode: "cash", amount: 0, discount: reward.discount, items });
   }
 
   // Dine-in: every order from a table goes on that table's running bill and straight to the kitchen.
@@ -171,7 +184,7 @@ export async function POST(req) {
       if (tokErr) return fail("Could not create the order", 500, "failed");
     alertStaffLater(db, tabOrder.id, after);
       if (session.status === "billed") await db.from("table_sessions").update({ status: "open" }).eq("id", session.id); // bill must be printed again
-      return NextResponse.json({ orderId: tabOrder.id, code: tabOrder.access_code, mode: "table", amount, items });
+      return NextResponse.json({ orderId: tabOrder.id, code: tabOrder.access_code, pointsPass: reward.pass, mode: "table", amount, items });
     }
   }
 
@@ -202,12 +215,12 @@ export async function POST(req) {
       .eq("client_hash", client).eq("shop_id", shopId).eq("no_show", true).gte("created_at", new Date(Date.now() - 7 * 86400000).toISOString());
     if (!nsErr && (noShows || 0) >= 2) return fail("You didn't come for your earlier cash orders. Please pay by UPI this time.", 429, "noShowBlock");
     const { data: cashOrder, error: cashErr } = await writeCompat((row) => db.from("orders").insert(row).select("id, access_code").single(),
-      { shop_id: shopId, items, amount, payment_mode: "cash", client_hash: client, ...extra, ...rewardCols }, ["table_no", "pickup_at", "push_sub", "discount", "loyalty_key", "notify_phone", "requests", "request_note", "parent_id"]);
+      { shop_id: shopId, items, amount, payment_mode: "cash", client_hash: client, ...extra, ...rewardCols }, ["table_no", "pickup_at", "push_sub", "discount", "loyalty_key", "points_used", "notify_phone", "requests", "request_note", "parent_id"]);
     if (cashErr) return fail("Could not create the order", 500, "failed");
     const { error: tokErr } = await db.rpc("mark_order_paid", { p_order_id: cashOrder.id, p_mode: "cash", p_ref: "CASH" });
     if (tokErr) return fail("Could not create the order", 500, "failed");
     alertStaffLater(db, cashOrder.id, after);
-    return NextResponse.json({ orderId: cashOrder.id, code: cashOrder.access_code, mode: "cash", amount, discount: reward.discount, items });
+    return NextResponse.json({ orderId: cashOrder.id, code: cashOrder.access_code, pointsPass: reward.pass, mode: "cash", amount, discount: reward.discount, items });
   }
 
   // Pay from the shop's prepaid wallet: phone + PIN, balance taken and token given together.
@@ -224,7 +237,7 @@ export async function POST(req) {
     if (bad) return fail(bad.error, bad.status, bad.code);
     if (found.wallet.balance < amount) return fail(`Your wallet has ₹${found.wallet.balance}. This order is ₹${amount}. Please top up or pay another way.`, 400, "lowBalance");
     const { data: wOrder, error: wErr } = await writeCompat((row) => db.from("orders").insert(row).select("id, access_code").single(),
-      { shop_id: shopId, items, amount, payment_mode: "wallet", client_hash: client, ...extra, ...rewardCols }, ["table_no", "pickup_at", "push_sub", "discount", "loyalty_key", "notify_phone", "requests", "request_note", "parent_id"]);
+      { shop_id: shopId, items, amount, payment_mode: "wallet", client_hash: client, ...extra, ...rewardCols }, ["table_no", "pickup_at", "push_sub", "discount", "loyalty_key", "points_used", "notify_phone", "requests", "request_note", "parent_id"]);
     if (wErr) return fail("Could not create the order", 500, "failed");
     const { data: paid, error: payErr } = await db.rpc("wallet_pay", { p_wallet: found.wallet.id, p_order: wOrder.id });
     if (payErr || !paid?.ok) {
@@ -232,7 +245,7 @@ export async function POST(req) {
       return fail(paid?.code === "lowBalance" ? "Not enough balance in your wallet." : paid?.code === "refundOpen" ? "You asked for your wallet money back, so it can't be spent now. Cancel that request in 👛 Wallet, or pay another way." : "Wallet payment failed. Please try again.", 400, paid?.code || "failed");
     }
     alertStaffLater(db, wOrder.id, after);
-    return NextResponse.json({ orderId: wOrder.id, code: wOrder.access_code, mode: "wallet", amount, items, balance: paid.balance, discount: reward.discount });
+    return NextResponse.json({ orderId: wOrder.id, code: wOrder.access_code, pointsPass: reward.pass, mode: "wallet", amount, items, balance: paid.balance, discount: reward.discount });
   }
 
   const mode = shop.payment_mode;
@@ -252,11 +265,11 @@ export async function POST(req) {
   if ((recent || 0) >= 8) return fail("Too many unpaid orders from this phone. Please wait a few minutes.", 429, "tooMany");
 
   const { data: order, error } = await writeCompat((row) => db.from("orders").insert(row).select("id, access_code").single(),
-    { shop_id: shopId, items, amount, payment_mode: mode, client_hash: client, ...extra, ...rewardCols }, ["table_no", "pickup_at", "push_sub", "discount", "loyalty_key", "notify_phone", "requests", "request_note", "parent_id"]);
+    { shop_id: shopId, items, amount, payment_mode: mode, client_hash: client, ...extra, ...rewardCols }, ["table_no", "pickup_at", "push_sub", "discount", "loyalty_key", "points_used", "notify_phone", "requests", "request_note", "parent_id"]);
   if (error) return fail("Could not create the order", 500, "failed");
 
   if (mode === "test") {
-    return NextResponse.json({ orderId: order.id, code: order.access_code, mode: "test", amount, items });
+    return NextResponse.json({ orderId: order.id, code: order.access_code, pointsPass: reward.pass, mode: "test", amount, items });
   }
 
   const site = (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/+$/, "");
@@ -268,12 +281,12 @@ export async function POST(req) {
         creds: route.creds, split: route.split, // the shop's own account, or Easy Split to the shop's bank
       });
       return NextResponse.json({
-        orderId: order.id, code: order.access_code, mode: "cashfree",
+        orderId: order.id, code: order.access_code, pointsPass: reward.pass, mode: "cashfree",
         paymentSessionId: cf.paymentSessionId, cashfreeEnv: cashfreeEnv(), amount,
       });
     }
     const pay = await createPayment({ orderId: order.id, amountRupees: amount, redirectUrl: returnUrl });
-    return NextResponse.json({ orderId: order.id, code: order.access_code, mode: "phonepe", redirectUrl: pay.redirectUrl });
+    return NextResponse.json({ orderId: order.id, code: order.access_code, pointsPass: reward.pass, mode: "phonepe", redirectUrl: pay.redirectUrl });
   } catch (e) {
     await db.from("orders").update({ status: "cancelled" }).eq("id", order.id);
     if (mode === "cashfree" && await payStartFailed(db, route, e, shop.name)) return fail("Online payment is not working at this shop right now. Please choose Pay at counter.", 503, "payDown");

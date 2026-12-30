@@ -73,9 +73,10 @@ export default function KotBoard({ shop, switches = null, alerts = null, tools =
     seen.current = new Set(list.map((o) => o.id));
     const stillPaid = new Set(list.filter((o) => o.status === "paid").map((o) => o.token));
     setUnseen((u) => [...u.filter((t) => stillPaid.has(t)), ...fresh.map((o) => o.token)]);
-    setOrders(list);
+    // Canteen mode (Settings → "Ready step" off): a paid order is ready straight away, so only "Handed over" is left.
+    setOrders(shop.ready_step === false ? list.map((o) => (o.status === "paid" && !o.ready_at ? { ...o, ready_at: o.paid_at || o.created_at || new Date().toISOString(), instant: true } : o)) : list);
     if (fresh.length && canPrint && thermal.saved().auto) autoPrint(fresh);
-  }, [shop.id, cacheKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [shop.id, shop.ready_step, cacheKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     load();

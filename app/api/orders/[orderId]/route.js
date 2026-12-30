@@ -102,12 +102,35 @@ export async function GET(req, { params }) {
     if (!moErr && mo?.menu_opts?.dark === false) dark = false;
     if (!moErr && mo?.menu_opts?.games === false) games = false;
   } catch { /* keep defaults */ }
+  // Canteen mode (ready step off) and reward points (database update 070). Missing columns: as before.
+  let instantReady = false, points = null;
+  try {
+    const { data: sp, error: spErr } = await db.from("shops").select("id, ready_step, points_on, points_per_100, points_redeem, points_value, points_days").eq("id", order.shop_id).maybeSingle();
+    if (!spErr && sp) {
+      instantReady = sp.ready_step === false;
+      if (sp.points_on === true) {
+        const { data: ol } = await db.from("orders").select("loyalty_key, points_used, tip").eq("id", order.id).maybeSingle();
+        if (ol?.loyalty_key) {
+          const { pointsBalance } = await import("@/lib/points");
+          const { pointsRules, pointsEarned } = await import("@/lib/pointsMath");
+          const rules = pointsRules(sp);
+          const paidNow = ["paid", "handed_over"].includes(order.status) && (order.payment_mode !== "cash" || order.cash_received_at || order.status === "handed_over");
+          const bal = await pointsBalance(db, sp, ol.loyalty_key);
+          points = { earned: paidNow ? pointsEarned((Number(order.amount) || 0) - (Number(ol.tip) || 0), rules) : 0, used: Number(ol.points_used) || 0,
+            balance: bal?.balance ?? null, redeem: rules.redeem, value: rules.value };
+        }
+      }
+    }
+  } catch { /* keep defaults */ }
+  const readyNow = !!order.ready_at || (instantReady && order.status === "paid");
   return NextResponse.json({
     fun,
     dark,
     games,
+    points,
+    instantReady,
     waLink,
-    ready: !!order.ready_at,
+    ready: readyNow,
     ahead,
     etaMin,
     shopId: order.shop_id,

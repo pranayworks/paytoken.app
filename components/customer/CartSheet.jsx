@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { REQUESTS, REQUEST_ICONS, NOTE_MAX, cleanRequests, cleanRequestNote } from "@/lib/requests";
 import { getPushSub } from "@/lib/pushClient";
 import Sheet from "@/components/customer/Sheet";
+import { pointsRules, pointsUse, pointsEarned } from "@/lib/pointsMath";
 import { rupees } from "@/lib/format";
 import Upsell from "@/components/customer/Upsell";
 import { PinInput } from "@/components/customer/WalletSheet";
@@ -47,7 +48,8 @@ export default function CartSheet({ shop, table = null, remote = false, lines, t
   // Rewards (if the shop has them): progress for this phone, and the free item on the Nth order.
   const loyaltyOn = !dineIn && Number(shop.loyalty_every) > 0;
   const comebackOn = !dineIn && Number(shop.comeback_off) > 0;
-  const rewardsOn = loyaltyOn || comebackOn;
+  const pointsOn = !dineIn && shop.points_on === true;
+  const rewardsOn = loyaltyOn || comebackOn || pointsOn;
   const [reward, setReward] = useState(null);
   useEffect(() => {
     if (!rewardsOn || !isMobile(phone)) { setReward(null); return; }
@@ -59,10 +61,19 @@ export default function CartSheet({ shop, table = null, remote = false, lines, t
   const freeItem = reward?.freeNow && Number.isFinite(cheapest) ? Math.min(subtotal, reward.cap > 0 ? Math.min(cheapest, reward.cap) : cheapest) : 0;
   const comebackOff = reward?.comeback > 0 ? Math.min(subtotal, reward.comeback) : 0;
   const discount = Math.max(freeItem, comebackOff); // same rule as the server: the bigger one, never both
+  // Reward points: spendable only on a phone that ordered here before with this number (its pass, kept on the phone).
+  const rules = pointsRules(shop);
+  const [usePts, setUsePts] = useState(false);
+  const [pass, setPass] = useState("");
+  useEffect(() => { try { const v = JSON.parse(localStorage.getItem(`pt_ppass_${shop.id}`) || "null"); setPass(v && v.ph === phone ? v.pass : ""); } catch { setPass(""); } }, [shop.id, phone]);
+  const pts = pointsOn ? reward?.points : null;
+  const ptsUse = pts && pass ? pointsUse(pts.balance, subtotal - discount, rules) : { points: 0, off: 0 };
+  const pointsOff = usePts ? ptsUse.off : 0;
+  const allOff = discount + pointsOff;
   // Tip for the staff (shop's choice): ₹5 / ₹10 / ₹20 on top, never on a table bill.
   const tipsOn = shop.tips_on === true && !dineIn;
   const [tip, setTip] = useState(0);
-  const total = subtotal - discount + (tipsOn && subtotal - discount > 0 ? tip : 0);
+  const total = subtotal - allOff + (tipsOn && subtotal - allOff > 0 ? tip : 0);
   // Order for later (some plans): pick a time later today. Not for table orders: those are eaten now.
   // Orders from WhatsApp (remote): the customer is away, so "On my way" is picked for them (they can change it).
   const canLater = !table && (hasFeature(shop, "schedule") || (remote && hasFeature(shop, "wa_order")));
@@ -152,6 +163,7 @@ export default function CartSheet({ shop, table = null, remote = false, lines, t
           phone: needsPhone ? phone : undefined,
           rewardPhone: !needsPhone && rewardsOn && isMobile(phone) ? phone : undefined,
           ...(tipsOn && tip ? { tip } : {}),
+          ...(pointsOn && usePts && ptsUse.points > 0 && pass ? { usePoints: true, pointsPass: pass } : {}),
           notifyPhone: !needsPhone && !rewardsOn && shop.waReady && isMobile(phone) ? phone : undefined,
           table: table || undefined,
           pickupAt: later ? slot : undefined,
@@ -173,6 +185,7 @@ export default function CartSheet({ shop, table = null, remote = false, lines, t
         res = await send();
       }
       const order = await res.json().catch(() => ({ error: t.err.payFailed }));
+      if (res.ok && order.pointsPass && isMobile(phone)) try { localStorage.setItem(`pt_ppass_${shop.id}`, JSON.stringify({ ph: phone, pass: order.pointsPass })); } catch {}
       if (!res.ok) {
         const gone = Array.isArray(order.soldOut) ? order.soldOut : [];
         if (gone.length && onSoldOut) onSoldOut(gone);
@@ -234,13 +247,19 @@ export default function CartSheet({ shop, table = null, remote = false, lines, t
       )}
       <Upsell item={upsellItem} t={t} onAdd={onAddUpsell} disabled={busy} />
       <div className="row" style={{ justifyContent: "space-between", fontWeight: 800, fontSize: 20, margin: "14px 0 6px" }}>
-        <span>{t.total}</span><span>{discount > 0 ? <><s className="muted" style={{ fontWeight: 400, fontSize: 16 }}>{rupees(subtotal)}</s> {rupees(total)}</> : rupees(total)}</span>
+        <span>{t.total}</span><span>{allOff > 0 ? <><s className="muted" style={{ fontWeight: 400, fontSize: 16 }}>{rupees(subtotal)}</s> {rupees(total)}</> : rupees(total)}</span>
       </div>
       {tipsOn && subtotal - discount > 0 && (
         <div className="tip-row" role="group" aria-label={t.tipQ}>
           <span>💚 {t.tipQ}</span>
           {[0, 5, 10, 20].map((v) => <button key={v} type="button" className={tip === v ? "on" : ""} onClick={() => setTip(v)}>{v ? `₹${v}` : t.tipNo}</button>)}
         </div>
+      )}
+      {pts && ptsUse.points > 0 && (
+        <label className={`pts-use${usePts ? " on" : ""}`}>
+          <input type="checkbox" checked={usePts} onChange={(e) => setUsePts(e.target.checked)} disabled={busy} />
+          <span>🎁 {t.pts.use(ptsUse.points, rupees(ptsUse.off))}<small>{t.pts.have(pts.balance)}</small></span>
+        </label>
       )}
       {discount > 0 && <p className="reward-free" role="status">🎉 {comebackOff >= freeItem ? t.comebackFree(rupees(discount)) : t.rewardFree(rupees(discount))}</p>}
       {canLater && (
@@ -334,6 +353,8 @@ export default function CartSheet({ shop, table = null, remote = false, lines, t
             style={{ width: "100%", marginTop: 4, fontSize: 18, letterSpacing: 1 }} />}
           {loyaltyOn && <span className="reward-note">{reward?.every ? (reward.freeNow ? t.rewardNow : t.rewardProgress(reward.count, reward.every)) : t.rewardHow(shop.loyalty_every)}</span>}
           {comebackOn && !comebackOff && <span className="reward-note">{t.comebackHow(rupees(shop.comeback_off), shop.comeback_days || 14)}</span>}
+          {pointsOn && <span className="reward-note">🎁 {isMobile(phone) && pts ? t.pts.status(pts.balance, pointsEarned(total - (tipsOn ? tip : 0), rules)) : t.pts.how(rules.per100, rules.redeem, rupees(rules.value))}
+            {pts && !pass && pts.balance >= rules.redeem && <><br />{t.pts.firstHere}</>}</span>}
         </label>
       )}
       <p className="muted" style={{ fontSize: 14, margin: "0 0 12px" }}>{dineIn ? t.payAtEnd : <>{later ? `${t.laterNote(slotLabel(slot))} ` : ""}{payCash ? t.cashNote : payWallet ? t.tokenNote : shop.payment_mode === "test" ? t.testPay : t.tokenNote}</>}</p>
