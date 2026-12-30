@@ -19,7 +19,7 @@ test("switches: missing means on, false means off, only known true/false keys ar
   assert.equal(menuOpt({ menu_opts: { anim: true } }, "anim"), true);
   assert.deepEqual(cleanMenuOpts({ anim: false, hacker: true, dark: "yes", photos: true }), { anim: false, photos: true });
   assert.deepEqual(cleanMenuOpts([1, 2]), {});
-  assert.equal(MENU_OPTS.length, 13);
+  assert.equal(MENU_OPTS.length, 14);
 });
 
 test("time of day: India hours, and fitting categories come first", () => {

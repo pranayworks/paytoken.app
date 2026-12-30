@@ -18,6 +18,8 @@ import ReadyAlert from "@/components/customer/ReadyAlert";
 import CancelOrder from "@/components/customer/CancelOrder";
 import AddToHome from "@/components/customer/AddToHome";
 import Confetti from "@/components/customer/Confetti";
+import dynamic from "next/dynamic";
+const GameShell = dynamic(() => import("@/components/games/GameShell"), { ssr: false });
 import { useShopTheme } from "@/components/customer/useShopTheme";
 
 // Buzz and chime once when the order becomes ready.
@@ -45,6 +47,7 @@ function TokenView({ orderId }) {
   const [error, setError] = useState(false);
   const wasReady = useRef(null);
   useShopTheme(!!o, o?.dark !== false); // same look as the shop's menu
+  const [gameOpen, setGameOpen] = useState(false);
   const [burst, setBurst] = useState(0); // fun token screen: confetti when paid and when ready (once each)
   useEffect(() => {
     if (!o?.fun || !o.token) return;
@@ -186,6 +189,15 @@ function TokenView({ orderId }) {
           </div>
         )
       )}
+
+      {o.games && o.token && o.status === "paid" && !o.ready && !o.table && (
+        <button type="button" className="game-cta" onClick={() => setGameOpen(true)}>
+          <span className="game-cta-icons" aria-hidden="true">🥟🫖</span>
+          <span><b>{t.games.title}</b><small>{t.games.gulp} · {t.games.pour}</small></span>
+          <span aria-hidden="true">▶</span>
+        </button>
+      )}
+      {gameOpen && <GameShell orderId={orderId} code={code} token={o.token} ready={o.status === "handed_over" || !!o.ready} t={t} onClose={() => setGameOpen(false)} />}
 
       {o.status === "awaiting_payment" && (
         <div className="pay-check" role="status">
