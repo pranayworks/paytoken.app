@@ -10,6 +10,7 @@ import { supabaseBrowser } from "@/lib/supabaseBrowser";
 import { hasFeature } from "@/lib/features";
 import { OWNER_TEXT, PAGES } from "@/lib/ownerText";
 import { translate } from "@/lib/ownerTe";
+import { useNavBadges } from "@/components/owner/useNavBadges";
 
 const ICONS = { overview: LayoutDashboard, kot: ClipboardList, counter: ShoppingBag, tables: Armchair, reservations: CalendarClock, menu: BookOpen, report: BarChart3, qr: QrCode, staff: Users, settings: Settings, attendance: UserCheck, stock: Package };
 import HelpButton from "@/components/HelpButton";
@@ -62,6 +63,8 @@ export default function OwnerShell({ shop, page, actions, status = null, childre
   const role = shop.role || "owner";
   const base = `/dashboard/${shop.id}`;
   const nav = PAGES.filter(([, , roles, feature]) => roles.includes(role) && (!feature || role === "owner" || hasFeature(shop, feature)));
+  const badges = useNavBadges(shop.is_demo ? null : shop, nav.map(([key]) => key));
+  const anyBadge = Object.values(badges).some((n) => n > 0);
 
   return (
     <LangCtx.Provider value={{ lang, w, demo: !!shop.is_demo }}>
@@ -81,6 +84,7 @@ export default function OwnerShell({ shop, page, actions, status = null, childre
                 <Link key={key} href={href} className="ad-nav-item" aria-current={path === href ? "page" : undefined} onClick={() => setOpen(false)}>
                   <Icon size={18} strokeWidth={1.8} /> {w.nav[key]}
                   {locked && <span className="own-lock"><Lock size={12} /> {w.locked}</span>}
+                  {!locked && badges[key] > 0 && <span className="nav-badge" aria-label={`${badges[key]} ${translate(lang, "waiting")}`}>{badges[key] > 99 ? "99+" : badges[key]}</span>}
                 </Link>
               );
             })}
@@ -100,7 +104,7 @@ export default function OwnerShell({ shop, page, actions, status = null, childre
         {open && <div className="ad-scrim" onClick={() => setOpen(false)} aria-hidden="true" />}
         <div className="ad-main">
           <header className="ad-top no-print">
-            <button type="button" className="ad-icon-btn ad-only-mobile" aria-label="Open menu" onClick={() => setOpen(true)}><Menu size={20} /></button>
+            <button type="button" className="ad-icon-btn ad-only-mobile nav-menu-btn" aria-label="Open menu" onClick={() => setOpen(true)}><Menu size={20} />{anyBadge && <span className="nav-dot" aria-hidden="true" />}</button>
             <div className="ad-top-title">
               <h1>{w.nav[page] || shop.name}</h1>
               {w.sub[page] && <p>{w.sub[page]}</p>}
