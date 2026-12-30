@@ -1,0 +1,19 @@
+{
+  "id": "022-bakery-counter",
+  "title": "Before vs after: bakery counter, many small items in one cart (one UPI pay, one token)",
+  "scenes": [
+    { "type": "hook", "emoji": "😵", "main": "Before: 4 items\nనోటి లెక్క!", "sub": "Bakery అన్నా, total తప్పుతుందా? 👇",
+      "lines": [["2 × Veg puff", ""], ["1 × Osmania biscuit", ""], ["1 × Cake slice", ""], ["2 × Tea", ""]], "stamp": "Total?",
+      "voice": "Bakery అన్నా! Puff, cake, biscuit, tea. నాలుగు items నోటి లెక్క, total తప్పుతుందా?" },
+    { "type": "phone", "screen": "menu-te.png", "screen2": "cart-te.png", "main": "After: అన్నీ ఒకే cart ✓", "sub": "Customer phone లోనే pick",
+      "voice": "After Paytoken. Customer phone లోనే అన్నీ pick చేసి, ఒకే cart లో వేస్తాడు." },
+    { "type": "phone", "screen": "token-te.png", "main": "ఒక్క UPI pay → Token #", "sub": "Total app లెక్కిస్తుంది ✓", "sfx": "ding",
+      "voice": "Total app లెక్కిస్తుంది. ఒక్క UPI pay, token వస్తుంది." },
+    { "type": "card", "image": "kot-ticket.png", "main": "Counter లో\nitems + Paid ✓", "sub": "ఏం pack చేయాలో clear",
+      "voice": "Counter లో ఏం pack చేయాలో, screen మీద clear గా ఉంటుంది." },
+    { "type": "cta", "main": "మీకు తెలిసిన bakery\nఅన్న కి send చేయండి 👇", "pill": "FREE demo", "sub": "Hyderabad shops కోసం",
+      "voice": "మీకు తెలిసిన bakery అన్న కి ఈ video send చేయండి!" }
+  ],
+  "caption": "Puff, cake, biscuit, tea… నోటి లెక్క తో total తప్పుతుందా? 😵\nPaytoken: customer అన్నీ ఒకే cart లో pick చేస్తాడు → app total లెక్కిస్తుంది → ఒక్క UPI pay → token.\n\nమీ counter లో ఒక customer సాధారణంగా ఎన్ని items తీసుకుంటాడు? Comment చేయండి 👇\nమీకు తెలిసిన bakery అన్న కి share చేయండి 🙏\nFree demo కోసం WhatsApp: 80749 35169",
+  "hashtags": "#Paytoken #Bakery #BakeryShop #TeaStall #Hyderabad #SmallBusiness #QROrdering #UPI #TeluguReels #Telangana #ShopOwner"
+}
