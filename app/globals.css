@@ -1990,3 +1990,26 @@ html.pt-dark .dyn-toast { background: #f6f1e9; color: #1b1712; }
 .dyn-media img, .dyn-mini-pic img, .dyn-sheet-photo img { position: absolute; inset: 0; }
 .dyn-mini-pic, .dyn-sheet-photo { position: relative; }
 .dyn-card.row .dyn-badge { width: 22px; height: 22px; padding: 0; display: grid; place-items: center; border-radius: 50%; }
+
+/* Laptop and desktop: let the customer menu use the screen instead of a narrow phone column.
+   Phones (under 1024px) are unchanged. */
+@media (min-width: 1024px) {
+  .dyn-wrap, .dyn-hero-in { max-width: 1180px; }
+  .dyn .table-bar .wrap { max-width: 1180px; }
+  .dyn-greet b { font-size: 26px; }
+  .dyn-greet span { font-size: 16px; }
+  .dyn-grid.big { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .dyn-grid:not(.big) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .dyn-mini { flex-basis: 168px; }
+  .dyn-strip h2 { font-size: 19px; }
+  .dyn-sec-title { font-size: 22px; }
+  .dyn-sticky { margin: 0; padding: 10px 0 8px; }
+  .dyn-search { max-width: 640px; }
+  .cust-tiles { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+}
+@media (min-width: 1400px) {
+  .dyn-wrap, .dyn-hero-in { max-width: 1320px; }
+  .dyn .table-bar .wrap { max-width: 1320px; }
+  .dyn-grid.big { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .dyn-grid:not(.big) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
