@@ -5,10 +5,10 @@ import { shareFile, vibrate, beep } from "@/components/games/media";
 
 // The games only download when a customer taps Play (the token page stays fast).
 const SamosaGulp = dynamic(() => import("@/components/games/SamosaGulp"), { ssr: false });
-const ChaiPour = dynamic(() => import("@/components/games/ChaiPour"), { ssr: false });
+const ChaiTower = dynamic(() => import("@/components/games/ChaiTower"), { ssr: false });
 const LIST = [
   { id: "gulp", emoji: "🥟", cam: "🤳" },
-  { id: "pour", emoji: "🫖", cam: "📷" },
+  { id: "tower", emoji: "🍵", cam: "👆" },
 ];
 const dayKey = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
 
@@ -36,9 +36,7 @@ export default function GameShell({ orderId, code, token, ready, t, onClose }) {
   // order ready: buzz + sound once
   useEffect(() => { if (ready) { vibrate([200, 100, 200]); beep(880, 200, "triangle", 0.1); setTimeout(() => beep(1175, 260, "triangle", 0.1), 220); } }, [ready]);
 
-  const play = async (id) => {
-    // iPhone asks once for motion (Chai Pour tilt); must be from this tap
-    try { if (id === "pour" && typeof DeviceOrientationEvent !== "undefined" && DeviceOrientationEvent.requestPermission) await DeviceOrientationEvent.requestPermission(); } catch {}
+  const play = (id) => {
     setGame(id); setResult(null); setRound((n) => n + 1); setScreen("play");
   };
 
@@ -117,7 +115,7 @@ export default function GameShell({ orderId, code, token, ready, t, onClose }) {
       )}
 
       {screen === "play" && game === "gulp" && <SamosaGulp key={round} challenge={ch} paused={ready} onEnd={ended} t={g} />}
-      {screen === "play" && game === "pour" && <ChaiPour key={round} challenge={ch} paused={ready} onEnd={ended} t={g} />}
+      {screen === "play" && game === "tower" && <ChaiTower key={round} challenge={ch} paused={ready} onEnd={ended} t={g} />}
 
       {screen === "over" && (
         <div className="game-over">

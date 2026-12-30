@@ -1,11 +1,11 @@
--- Games on the token page (Samosa Gulp, Chai Pour): one best score per order per game, for "today's top
+-- Games on the token page (Samosa Gulp, Chai Tower): one best score per order per game, for "today's top
 -- scorers at this shop". Written only by the server. No names: the board shows token numbers. Safe to run again.
 create table if not exists public.game_scores (
   id uuid primary key default gen_random_uuid(),
   shop_id uuid not null references public.shops(id) on delete cascade,
   order_id uuid not null references public.orders(id) on delete cascade,
   day date not null,
-  game text not null check (game in ('gulp', 'pour')),
+  game text not null check (game in ('gulp', 'tower')),
   token integer not null default 0 check (token between 0 and 100000),
   score integer not null check (score between 0 and 100000),
   plays integer not null default 1 check (plays between 1 and 1000),

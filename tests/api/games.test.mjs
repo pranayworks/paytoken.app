@@ -27,7 +27,7 @@ test("rules: daily challenge is the same all day and changes by day; scores clea
   assert.equal(cleanScore("gulp", -1), null);
   assert.equal(cleanScore("gulp", 99999999), null);
   assert.equal(cleanScore("chess", 10), null);
-  assert.equal(cleanScore("pour", "abc"), null);
+  assert.equal(cleanScore("tower", "abc"), null);
 });
 
 test("save best score, see rank and today's board with token numbers only", async () => {
@@ -47,7 +47,7 @@ test("save best score, see rank and today's board with token numbers only", asyn
   assert.equal(JSON.stringify(r.json).includes("code-two"), false);
   assert.equal(db.game_scores.find((x) => x.order_id === O1).plays, 2);
   // games are separate
-  r = await call("GET", O1, "code-one", null, "pour");
+  r = await call("GET", O1, "code-one", null, "tower");
   assert.equal(r.json.best, null);
   assert.equal(r.json.top.length, 0);
 });
