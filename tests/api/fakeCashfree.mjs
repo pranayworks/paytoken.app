@@ -55,3 +55,11 @@ export const upiQr = async (sessionId) => {
   globalThis.upiQrSessions = [...(globalThis.upiQrSessions || []), sessionId];
   return "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 };
+
+// Payment attempts on an order: tests set globalThis.cashfreePays[orderId] = [{ status, message, utr, at }].
+globalThis.cashfreePays ||= {};
+export const getCashfreePayments = async (id) => globalThis.cashfreePays[id] || [];
+export const getCashfreeSession = async (id) => {
+  const s = globalThis.cashfreeStatus[id] || { status: "ACTIVE", amount: 0 };
+  return { status: s.status, sessionId: s.status === "ACTIVE" ? `session_retry_${id.slice(0, 4)}` : "", amount: s.amount };
+};

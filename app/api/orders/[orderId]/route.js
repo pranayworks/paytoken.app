@@ -3,6 +3,8 @@ import { selectCompat, writeCompat, missingColumn } from "@/lib/dbCompat";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { isUuid } from "@/lib/format";
 import { confirmPayment } from "@/lib/payments";
+import { cashfreeAskFor } from "@/lib/shopGateway";
+import { getCashfreePayments, getCashfreeSession } from "@/lib/cashfree";
 import { confirmTablePayment, tableDue } from "@/lib/tablePay";
 import { safeEqual } from "@/lib/secure";
 import { minutesPerOrder, estimateMinutes } from "@/lib/waitTime";
@@ -31,6 +33,28 @@ export async function GET(req, { params }) {
       if (await confirmPayment(order)) order = (await load()).data; // now paid: re-read token and PIN
     } catch {
       // Gateway unreachable or amount mismatch: keep waiting; the webhook may still confirm it.
+    }
+  }
+  // Still not paid (Cashfree): ask what happened to the customer's attempts, so the page can say
+  // "payment not done" at once instead of "checking…" forever, and show the bank reference (UTR) if there is one.
+  let payCheck = null;
+  if (order.status === "awaiting_payment" && order.payment_mode === "cashfree") {
+    const age = (Date.now() - new Date(order.created_at || Date.now()).getTime()) / 1000;
+    payCheck = { state: "none", age: Math.round(age) };
+    if (age > 6) {
+      try {
+        const [sess, pays] = await Promise.all([
+          cashfreeAskFor(db, order.shop_id, (c) => getCashfreeSession(order.id, c)).catch(() => null),
+          cashfreeAskFor(db, order.shop_id, (c) => getCashfreePayments(order.id, c)).catch(() => []),
+        ]);
+        const last = pays[0];
+        const utr = pays.find((p) => p.utr)?.utr || "";
+        if (sess && ["EXPIRED", "TERMINATED", "TERMINATION_REQUESTED"].includes(sess.status)) payCheck = { state: "failed", reason: "expired", utr, age: payCheck.age };
+        else if (pays.some((p) => p.status === "SUCCESS")) payCheck = { state: "confirming", utr, age: payCheck.age };
+        else if (pays.some((p) => p.status === "PENDING")) payCheck = { state: "pending", utr, age: payCheck.age };
+        else if (last && ["FAILED", "USER_DROPPED", "CANCELLED", "VOID"].includes(last.status)) payCheck = { state: "failed", reason: last.status === "USER_DROPPED" ? "dropped" : "failed", msg: last.message, utr, age: payCheck.age, canRetry: sess?.status === "ACTIVE" };
+        else payCheck = { state: "none", age: payCheck.age, canRetry: sess?.status === "ACTIVE" };
+      } catch { /* keep "none" */ }
     }
   }
 
@@ -129,6 +153,7 @@ export async function GET(req, { params }) {
     games,
     points,
     instantReady,
+    payCheck,
     waLink,
     ready: readyNow,
     ahead,

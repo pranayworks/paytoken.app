@@ -2061,3 +2061,13 @@ html.pt-dark .pts-card b { color: #f2c14e; }
 .pts-card span { font-size: 14px; }
 .pts-bar { height: 8px; border-radius: 8px; background: rgba(0,0,0,.08); overflow: hidden; margin-top: 4px; }
 .pts-bar span { display: block; height: 100%; background: linear-gradient(90deg, #ffe08a, #f2c14e, #fb923c); border-radius: inherit; transition: width 1s; }
+/* Payment check on the token page */
+.pay-check.bad { border-color: #fca5a5 !important; background: #fef2f2 !important; color: #7f1d1d; }
+html.pt-dark .pay-check.bad { background: rgba(239,68,68,.12) !important; color: #fecaca; border-color: rgba(239,68,68,.45) !important; }
+.pay-check.good { border-color: #86efac !important; background: #f0fdf4 !important; color: #14532d; }
+.pay-check-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 6px; }
+.pay-spin { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(204,31,60,.25); border-top-color: #cc1f3c; animation: funSpin .8s linear infinite; vertical-align: -2px; }
+.pay-cut { display: grid; gap: 6px; margin-top: 8px; padding: 12px; border-radius: 14px; background: rgba(255,255,255,.7); border: 1px dashed #f59e0b; text-align: left; color: inherit; }
+html.pt-dark .pay-cut { background: rgba(0,0,0,.25); }
+.pay-cut-code { font-size: 34px; font-weight: 900; letter-spacing: .12em; text-align: center; font-family: ui-monospace, monospace; }
+.pay-cut ol { margin: 4px 0 0; padding-left: 20px; display: grid; gap: 4px; font-size: 14px; }

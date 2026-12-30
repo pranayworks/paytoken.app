@@ -79,7 +79,8 @@ function TokenView({ orderId }) {
       const data = await r.json();
       setO(data);
       tries++;
-      if (data.status === "awaiting_payment" && tries < 60) timer = setTimeout(load, 3000);
+      if (data.status === "awaiting_payment" && data.payCheck?.state === "failed") timer = null; // the bank said no: stop and show it
+      else if (data.status === "awaiting_payment" && tries < 90) timer = setTimeout(load, tries < 30 ? 2000 : 3000);
       else if (data.tableBill && (data.tableBill.paying || (billReturn && data.tableBill.status !== "paid")) && tries < 90) timer = setTimeout(load, 3000);
       else if (data.status === "paid") timer = setTimeout(load, data.ready ? (document.hidden ? 60000 : 15000) : document.hidden ? 15000 : tries < 24 ? 5000 : 10000);
       else if (data.dineIn && data.tableBill && !["paid", "closed"].includes(data.tableBill.status)) timer = setTimeout(load, 20000); // bill can still be paid from here
@@ -207,16 +208,7 @@ function TokenView({ orderId }) {
       )}
       {gameOpen && <GameShell orderId={orderId} code={code} token={o.token} ready={o.status === "handed_over" || !!o.ready} t={t} onClose={() => setGameOpen(false)} />}
 
-      {o.status === "awaiting_payment" && (
-        <div className="pay-check" role="status">
-          <b>⏳ {t.payChecking}</b>
-          <span>{t.payDontAgain}</span>
-          {o.createdAt && Date.now() - new Date(o.createdAt).getTime() > 60000 && (
-            <span className="pay-check-code">{t.payStuck} <b>{o.refCode}</b> · {rupees(o.amount)}</span>
-          )}
-          <button type="button" className="btn-soft" onClick={() => setReloadKey((k) => k + 1)}>{t.checkAgain}</button>
-        </div>
-      )}
+      {o.status === "awaiting_payment" && <PayCheck o={o} t={t} orderId={orderId} code={code} shopId={o.shopId} onAgain={() => setReloadKey((k) => k + 1)} />}
       {o.cashDue && (
         <div className="cash-due" role="alert">
           <div className="cash-due-title">💵 {t.cashDue(rupees(o.amount))}</div>
@@ -330,5 +322,67 @@ export default function TokenPage({ params }) {
         <TokenView orderId={orderId} />
       </Suspense>
     </main>
+  );
+}
+
+// While a payment is being checked: the real answer from Cashfree (paid / bank still deciding / not done),
+// "Try again" on the same order, and "Money was cut?" with the code the counter staff can look up.
+function PayCheck({ o, t, orderId, code, shopId, onAgain }) {
+  const p = t.payc;
+  const c = o.payCheck || { state: "none", age: o.createdAt ? Math.round((Date.now() - new Date(o.createdAt).getTime()) / 1000) : 0 };
+  const [cut, setCut] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const late = c.state === "none" && c.age > 90;
+  const failed = c.state === "failed";
+  const retry = async () => {
+    setBusy(true); setErr("");
+    try {
+      const r = await fetch(`/api/orders/${orderId}/retry-pay?c=${encodeURIComponent(code)}`, { method: "POST" });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { setErr(j.error || p.retryFail); setBusy(false); return; }
+      const { openCashfreeCheckout } = await import("@/lib/cashfreeCheckout");
+      await openCashfreeCheckout({ paymentSessionId: j.paymentSessionId, env: j.env });
+    } catch { setErr(p.retryFail); }
+    setBusy(false);
+  };
+  return (
+    <div className={`pay-check${failed || late ? " bad" : c.state === "confirming" ? " good" : ""}`} role="status" aria-live="polite">
+      {failed ? <>
+        <b>❌ {p.notDone}</b>
+        <span>{c.reason === "dropped" ? p.dropped : c.reason === "expired" ? p.expired : p.failed}</span>
+        <span className="muted">{p.noMoney}</span>
+      </> : late ? <>
+        <b>⚠️ {p.notYet}</b>
+        <span>{p.notYetNote}</span>
+      </> : c.state === "pending" ? <>
+        <b>🏦 {p.bankDeciding}</b>
+        <span>{t.payDontAgain}</span>
+      </> : c.state === "confirming" ? <>
+        <b>✅ {p.received}</b>
+      </> : <>
+        <b><span className="pay-spin" aria-hidden="true" /> {t.payChecking}</b>
+        <span>{t.payDontAgain}</span>
+      </>}
+      <div className="pay-check-btns">
+        {(failed || late) && c.canRetry && o.paymentMode === "cashfree" && <button type="button" className="btn btn-red" disabled={busy} onClick={retry}>🔁 {p.tryAgain} · {rupees(o.amount)}</button>}
+        {(failed || late) && !c.canRetry && <a className="btn btn-red" href={`/s/${shopId}`}>{p.orderAgain}</a>}
+        {!failed && <button type="button" className="btn-soft" onClick={onAgain}>{t.checkAgain}</button>}
+        {(c.age > 15 || failed) && <button type="button" className="btn-soft" onClick={() => setCut((v) => !v)}>💸 {p.cutQ}</button>}
+      </div>
+      {err && <span className="err">{err}</span>}
+      {cut && (
+        <div className="pay-cut">
+          <span>{p.cutShow}</span>
+          <div className="pay-cut-code">{o.refCode}</div>
+          <span><b>{rupees(o.amount)}</b>{c.utr ? <> · UTR <b>{c.utr}</b></> : null}{o.createdAt ? <> · {new Date(o.createdAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })}</> : null}</span>
+          <ol>
+            <li>{p.cut1}</li>
+            <li>{p.cut2}</li>
+            <li>{p.cut3}</li>
+          </ol>
+        </div>
+      )}
+    </div>
   );
 }
