@@ -96,8 +96,17 @@ export async function GET(_req, { params }) {
   shop.geoGuard = guardOn(shop); // the phone sends its location with the order; the shop's own spot stays private
   const { suspended, owner_id, cf_vendor_id, cf_vendor_status, bill_name, bill_address, bill_phone, owner_phone, geo_guard, geo_lat, geo_lng, ...publicShop } = shop;
   if (suspended) publicShop.accepting_orders = false;
+  // Offers & festivals: the ones on now, or starting within 2 days (shown as "starts in…"). Before update 071: none.
+  const soon = new Date(Date.now() + 2 * 86400000).toISOString();
+  let offerRows = [];
+  try {
+    const r = await db.from("shop_offers").select("id, name, note, kind, value, min_bill, max_off, buy, get, item_ids, starts_at, ends_at, daily_from, daily_to, days, theme, stack")
+      .eq("shop_id", shopId).eq("active", true).gte("ends_at", new Date().toISOString()).limit(50);
+    if (!r.error) offerRows = r.data || [];
+  } catch { /* no offers table yet (update 071) */ }
+  const offers = (offerRows || []).filter((o) => !o.starts_at || o.starts_at <= soon).slice(0, 10);
   return NextResponse.json(
-    { shop: publicShop, items, popular: popularItemIds(today || []), suggest, hours },
+    { shop: publicShop, items, popular: popularItemIds(today || []), suggest, hours, offers },
     // Cached only 3 seconds, so the owner's changes (sold out, counter only, prices) show almost at once.
     // An empty menu (a shop still being set up) is never cached, so items show the moment they're added.
     { headers: { "Cache-Control": items.length ? "public, max-age=0, s-maxage=3" : "no-store" } },

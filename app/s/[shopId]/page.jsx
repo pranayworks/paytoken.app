@@ -14,6 +14,8 @@ import ThemeToggle from "@/components/customer/ThemeToggle";
 import DynCard from "@/components/customer/dyn/DynCard";
 import ItemSheet from "@/components/customer/dyn/ItemSheet";
 import CrowdMeter from "@/components/customer/dyn/CrowdMeter";
+import OfferBanner from "@/components/customer/dyn/OfferBanner";
+import { THEMES, offerLive } from "@/lib/offers";
 import { useVoice } from "@/components/customer/dyn/useVoice";
 import { flyToCart } from "@/components/customer/dyn/flyToCart";
 import { foodIcon } from "@/components/customer/dyn/foodIcon";
@@ -275,7 +277,7 @@ export default function CustomerMenu({ params }) {
 
   if (error) return <main className="wrap" style={{ padding: 40 }}><p className="err">{error === "notfound" ? t.shopNotFound : t.err.failed}</p></main>;
   if (!data) return <PaytokenLoader label={t.loading} />;
-  const { shop, popular = [], suggest, hours } = data;
+  const { shop, popular = [], suggest, hours, offers = [] } = data;
   const browse = (hours && !hours.open) || !shop.accepting_orders; // closed: the menu still shows, ordering doesn't
   const suggested = (suggest?.ids || []).map((id) => byId.get(id)).filter(Boolean);
   const dietOk = (i) => !diet || (diet === "veg" ? i.diet === "veg" : i.diet === "nonveg" || i.diet === "egg");
@@ -348,15 +350,30 @@ export default function CustomerMenu({ params }) {
     </button>
   );
   const card = (list) => (i, idx) => (
-    <DynCard key={i.id} item={i} idx={idx} qty={qtyOf(i.id)} popular={popSet.has(i.id)} fav={favs.includes(i.id)} t={t} browse={browse} big={big} quick={quick}
+    <DynCard key={i.id} item={i} idx={idx} deal={deals[i.id]} qty={qtyOf(i.id)} popular={popSet.has(i.id)} fav={favs.includes(i.id)} t={t} browse={browse} big={big} quick={quick}
       onAdd={(el) => addOne(i, el)} onMinus={() => onMinus(i)} onOpen={useSheet || canCustomise(i) ? opener(list) : null} onFav={favOn ? toggleFav : null}
       onPay={!table && count === 0 ? () => quickPay(i) : null} />
   );
   const closedNow = hours && !hours.open;
+  // Offers & festivals: names for offer texts, a tag on each item an offer is on, and the festival look.
+  const itemNames = Object.fromEntries(items.map((i) => [i.id, i.name]));
+  const liveOffers = offers.filter((o) => offerLive(o));
+  const deals = {};
+  for (const o of liveOffers) for (const id of o.item_ids || []) {
+    if (deals[id]) continue;
+    if (o.kind === "price") deals[id] = { price: o.value, tag: rupees(o.value) };
+    else if (o.kind === "bxgy") deals[id] = { tag: t.offer.free(o.buy, o.get) };
+    else if (o.kind === "combo") deals[id] = { tag: t.offer.combo("", rupees(o.value)).trim() };
+    else if (o.kind === "pct") deals[id] = { tag: t.offer.pct(o.value) };
+  }
+  for (const o of liveOffers) if (o.kind === "bxgy" && !(o.item_ids || []).length) for (const i of items) deals[i.id] ||= { tag: t.offer.free(o.buy, o.get) };
+  const festTheme = liveOffers.find((o) => o.theme && o.theme !== "none")?.theme;
+  const festEmoji = festTheme ? THEMES[festTheme]?.emoji : "";
 
   return (
     <main className={`cust dyn${anim ? " anim" : ""}`} style={{ paddingBottom: 110 }}>
-      <header className={`dyn-hero${shop.cover_url && !embed ? " has-cover" : ""}`}>
+      <header className={`dyn-hero${shop.cover_url && !embed ? " has-cover" : ""}${festEmoji ? ` fest th-${festTheme}` : ""}`}>
+        {festEmoji && <div className="dyn-fest" aria-hidden="true">{Array.from({ length: 7 }, (_, k) => <span key={k} style={{ "--k": k }}>{festEmoji}</span>)}</div>}
         {shop.cover_url && !embed && <img className="dyn-cover" src={shop.cover_url} alt="" loading="eager" decoding="async" onError={(e) => { e.currentTarget.style.display = "none"; }} />}
         <div className="dyn-hero-shade" aria-hidden="true" />
         <div className="wrap dyn-hero-in">
@@ -387,6 +404,7 @@ export default function CustomerMenu({ params }) {
       {table && <TableBar shopId={shopId} table={table} t={t} />}
       <div className="wrap dyn-wrap">
         {O("tod") && !browse && <div className="dyn-greet"><b>{t.dyn.greet[slot]}</b><span>{t.dyn.ask}</span></div>}
+        <OfferBanner offers={offers} names={itemNames} t={t} />
         {!table && !embed && <MyToken shopId={shopId} t={t} />}
         {!table && !embed && (shop.can_book || shop.wallet_on || shop.wallet_closed) && (
           <div className="cust-tiles">
@@ -508,6 +526,7 @@ export default function CustomerMenu({ params }) {
       {cartOpen && (
         <CartSheet shop={shop} table={table} remote={remote} lines={lines} t={t} noteLabel={noteLabel} onChange={changeLine}
           autoPay={autoPay} onClose={() => { setCartOpen(false); setAutoPay(false); }} onPaid={onPaid} onSoldOut={removeSoldOut}
+          offers={offers}
           upsellItem={O("combo") ? upsellItem : null} onAddUpsell={() => upsellItem && addLine(upsellItem.id, [], 1)} />
       )}
     </main>

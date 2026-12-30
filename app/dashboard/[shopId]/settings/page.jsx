@@ -16,6 +16,7 @@ import WalletSettings from "@/components/owner/WalletSettings";
 import ShopSwitches from "@/components/owner/ShopSwitches";
 import MenuStyle from "@/components/owner/MenuStyle";
 import RewardPoints from "@/components/owner/RewardPoints";
+import OffersCard from "@/components/owner/OffersCard";
 import PlanBilling from "@/components/owner/PlanBilling";
 import { hasFeature } from "@/lib/features";
 import { supabaseBrowser } from "@/lib/supabaseBrowser";
@@ -35,7 +36,7 @@ function Settings({ shop, reload }) {
   return (
     <div style={{ display: "grid", gap: 16, maxWidth: 980 }}>
       {(shop.role || "owner") === "owner" && <nav className="set-nav" aria-label={tr("Jump to")}>
-        {[["plan", "💳 " + tr("Plan & billing")], ["switches", "⚡ " + tr("All switches")], ["menu-style", "✨ " + tr("Customer menu")], ["points", "🎁 " + tr("Reward points")], ["online-payments", "🔗 " + tr("Online payments")], ["hours", "⏰ " + tr("Shop hours")], ["wallet", "👛 " + tr("Prepaid wallet")], ["bill", "🧾 " + tr("Bill & GST")], ["growth", "📈 " + tr("Customers & growth")], ["export", "📤 " + tr("Your data")]]
+        {[["plan", "💳 " + tr("Plan & billing")], ["switches", "⚡ " + tr("All switches")], ["menu-style", "✨ " + tr("Customer menu")], ["offers", "🎉 " + tr("Offers")], ["points", "🎁 " + tr("Reward points")], ["online-payments", "🔗 " + tr("Online payments")], ["hours", "⏰ " + tr("Shop hours")], ["wallet", "👛 " + tr("Prepaid wallet")], ["bill", "🧾 " + tr("Bill & GST")], ["growth", "📈 " + tr("Customers & growth")], ["export", "📤 " + tr("Your data")]]
           .map(([id, label]) => <a key={id} href={`#${id}`} className="set-nav-a">{label}</a>)}
       </nav>}
       {(shop.role || "owner") !== "owner" && (
@@ -53,6 +54,7 @@ function Settings({ shop, reload }) {
       <PlanBilling shop={shop} />
       <ShopSwitches shop={shop} onChange={reload} />
       <MenuStyle shop={shop} onChange={reload} />
+      <OffersCard shop={shop} />
       <RewardPoints shop={shop} onChange={reload} />
       {["owner", "manager"].includes(shop.role || "owner") && <OnlinePayments shop={shop} onChange={reload} />}
       {["owner", "manager"].includes(shop.role || "owner") && <ShopPhoto shop={shop} onChange={reload} />}

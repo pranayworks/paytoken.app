@@ -2079,3 +2079,57 @@ html.pt-dark .pay-cut { background: rgba(0,0,0,.25); }
 .nav-dot { position: absolute; top: 6px; right: 6px; width: 10px; height: 10px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 0 2px #fff; }
 .unhappy-x { flex: none; width: 32px; height: 32px; min-height: 0; padding: 0; border-radius: 10px; border: 1px solid #fecaca; background: #fff; color: #991b1b; font-size: 15px; cursor: pointer; }
 .unhappy li > div:last-child { display: flex; gap: 8px; align-items: center; }
+/* Offers & festivals (owner) */
+.off-fest { display: grid; gap: 6px; }
+.off-fest-row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
+.off-fest-chip { flex: none; display: inline-flex; gap: 6px; align-items: center; min-height: 40px; padding: 0 12px; border-radius: 12px; border: 1px dashed #f59e0b; background: #fffbeb; color: #78350f; font-weight: 600; cursor: pointer; }
+.off-fest-chip b { color: #cc1f3c; }
+.off-form { display: grid; gap: 12px; padding: 14px; border-radius: 14px; background: #f9fafb; border: 1px solid #eef0f3; }
+.off-form label { display: grid; gap: 4px; font-weight: 600; font-size: 14px; }
+.off-form input:not([type=checkbox]), .off-form select { width: 100%; }
+.off-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.off-days { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-weight: 600; font-size: 14px; }
+.off-items { display: grid; gap: 6px; }
+.off-items-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; max-height: 220px; overflow-y: auto; padding: 2px; }
+.off-items-list label { display: flex !important; gap: 6px; align-items: center; padding: 6px 8px; border-radius: 10px; background: #fff; border: 1px solid #e5e7eb; font-weight: 500 !important; }
+.off-items-list label.on { border-color: #cc1f3c; background: #fff1f2; }
+.off-items-list small { margin-left: auto; color: #6b7280; }
+.off-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.off-list li { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 12px; border-radius: 14px; border: 1px solid #eef0f3; background: #fff; flex-wrap: wrap; }
+.off-list li.st-ended, .off-list li.st-off { opacity: .65; }
+.off-list p { margin: 2px 0; font-size: 14px; }
+.off-chip { font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: #f3f4f6; color: #374151; vertical-align: 2px; }
+.off-chip.on { background: #dcfce7; color: #166534; } .off-chip.soon { background: #e0f2fe; color: #075985; } .off-chip.ended, .off-chip.off { background: #f3f4f6; color: #6b7280; }
+.off-actions { display: flex; gap: 6px; align-items: center; }
+.off-actions .btn-soft { min-height: 36px; padding: 0 10px; display: inline-flex; align-items: center; }
+.fest-nudge { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 12px 14px; border-radius: 16px; background: linear-gradient(120deg, #fff7ed, #fef3c7); border: 1px solid #fcd34d; margin-bottom: 12px; }
+.fest-nudge > div { flex: 1; min-width: 200px; display: grid; gap: 2px; } .fest-nudge span:not(.fest-emoji) { font-size: 14px; color: #78350f; }
+.fest-emoji { font-size: 34px; }
+.fest-x { width: 32px; height: 32px; min-height: 0; padding: 0; border: 0; border-radius: 10px; background: rgba(0,0,0,.06); cursor: pointer; }
+@media (max-width: 560px) { .off-grid, .off-items-list { grid-template-columns: 1fr; } }
+/* Offers & festivals (customer) */
+.offer-stack { display: grid; gap: 8px; }
+.offer-banner { position: relative; overflow: hidden; display: flex; gap: 12px; align-items: center; padding: 14px; border-radius: 18px; color: #1b1712;
+  background: linear-gradient(120deg, #ffe08a, #f2c14e 50%, #fb923c); box-shadow: 0 10px 30px rgba(242,193,78,.3); }
+.offer-banner.soon { background: linear-gradient(120deg, #e0f2fe, #bae6fd); box-shadow: none; }
+.offer-banner::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.45) 50%, transparent 70%); transform: translateX(-100%); animation: offerShine 3.5s ease-in-out infinite; pointer-events: none; }
+@keyframes offerShine { 60%, 100% { transform: translateX(100%); } }
+.offer-emoji { font-size: 38px; flex: none; animation: funFloat 2.6s ease-in-out infinite; }
+.offer-text { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.offer-text b { font-size: 17px; } .offer-text span { font-weight: 700; font-size: 15px; } .offer-text small { font-size: 13px; opacity: .8; }
+.offer-time { flex: none; display: grid; gap: 2px; text-align: right; font-weight: 800; font-size: 12.5px; background: rgba(255,255,255,.55); padding: 6px 9px; border-radius: 12px; }
+.offer-time small { font-weight: 600; font-size: 11px; opacity: .8; }
+.dyn-badge.deal { background: linear-gradient(135deg, #ff4d5e, #fb923c) !important; color: #fff !important; }
+.dyn-card.row .dyn-badge.deal { width: auto; height: auto; padding: 2px 6px; border-radius: 999px; }
+.dyn-was { color: var(--mute); font-size: 13px; margin-right: 2px; }
+.dyn-price.deal { color: #ef4444; }
+html.pt-dark .dyn-price.deal { color: #ff6b7a; }
+.offer-saved { background: linear-gradient(120deg, #fff7d6, #ffe7b3) !important; color: #7c2d12 !important; }
+/* festival decoration drifting across the menu header */
+.dyn-fest { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
+.dyn-fest span { position: absolute; top: -40px; left: calc(var(--k) * 15% + 2%); font-size: 26px; opacity: .85; animation: festFall calc(7s + var(--k) * 0.9s) linear infinite; animation-delay: calc(var(--k) * -1.3s); }
+@keyframes festFall { to { transform: translate(30px, 320px) rotate(40deg); opacity: 0; } }
+.dyn-hero.fest .dyn-hero-in { z-index: 2; }
+@media (prefers-reduced-motion: reduce) { .dyn-fest, .offer-banner::after { display: none; } .offer-emoji { animation: none; } }
+@media (max-width: 380px) { .offer-banner { flex-wrap: wrap; } .offer-time { text-align: left; } }
+.offer-banner > * { position: relative; z-index: 1; } .offer-banner::after { z-index: 0; opacity: .6; }

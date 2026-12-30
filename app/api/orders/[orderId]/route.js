@@ -133,14 +133,14 @@ export async function GET(req, { params }) {
     if (!spErr && sp) {
       instantReady = sp.ready_step === false;
       if (sp.points_on === true) {
-        const { data: ol } = await db.from("orders").select("loyalty_key, points_used, tip").eq("id", order.id).maybeSingle();
+        const { data: ol } = await db.from("orders").select("loyalty_key, points_used, tip, points_bonus").eq("id", order.id).maybeSingle();
         if (ol?.loyalty_key) {
           const { pointsBalance } = await import("@/lib/points");
           const { pointsRules, pointsEarned } = await import("@/lib/pointsMath");
           const rules = pointsRules(sp);
           const paidNow = ["paid", "handed_over"].includes(order.status) && (order.payment_mode !== "cash" || order.cash_received_at || order.status === "handed_over");
           const bal = await pointsBalance(db, sp, ol.loyalty_key);
-          points = { earned: paidNow ? pointsEarned((Number(order.amount) || 0) - (Number(ol.tip) || 0), rules) : 0, used: Number(ol.points_used) || 0,
+          points = { earned: paidNow ? pointsEarned((Number(order.amount) || 0) - (Number(ol.tip) || 0), rules) + (Number(ol.points_bonus) || 0) : 0, used: Number(ol.points_used) || 0,
             balance: bal?.balance ?? null, redeem: rules.redeem, value: rules.value };
         }
       }

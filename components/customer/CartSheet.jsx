@@ -4,6 +4,7 @@ import { REQUESTS, REQUEST_ICONS, NOTE_MAX, cleanRequests, cleanRequestNote } fr
 import { getPushSub } from "@/lib/pushClient";
 import Sheet from "@/components/customer/Sheet";
 import { pointsRules, pointsUse, pointsEarned } from "@/lib/pointsMath";
+import { bestOffer } from "@/lib/offers";
 import { rupees } from "@/lib/format";
 import Upsell from "@/components/customer/Upsell";
 import { PinInput } from "@/components/customer/WalletSheet";
@@ -14,7 +15,7 @@ import { pickupSlots, slotLabel, ARRIVE_CHOICES } from "@/lib/schedule";
 const isMobile = (p) => /^[6-9]\d{9}$/.test(p);
 
 // Cart preview: change quantities, remove items, then pay.
-export default function CartSheet({ shop, table = null, remote = false, lines, t, noteLabel, onChange, onClose, onPaid, upsellItem, onAddUpsell, onSoldOut, autoPay = false }) {
+export default function CartSheet({ shop, table = null, remote = false, lines, t, noteLabel, onChange, onClose, onPaid, upsellItem, onAddUpsell, onSoldOut, autoPay = false, offers = [] }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [phone, setPhone] = useState("");
@@ -60,7 +61,11 @@ export default function CartSheet({ shop, table = null, remote = false, lines, t
   const cheapest = Math.min(...lines.map((l) => l.item.price).filter((p) => p > 0));
   const freeItem = reward?.freeNow && Number.isFinite(cheapest) ? Math.min(subtotal, reward.cap > 0 ? Math.min(cheapest, reward.cap) : cheapest) : 0;
   const comebackOff = reward?.comeback > 0 ? Math.min(subtotal, reward.comeback) : 0;
-  const discount = Math.max(freeItem, comebackOff); // same rule as the server: the bigger one, never both
+  const rewardOff = Math.max(freeItem, comebackOff); // same rule as the server: the bigger one, never both
+  // Offers & festivals: the same best offer the server will use (the server always has the last word).
+  const best = dineIn ? { offer: null, off: 0 } : bestOffer(offers, lines.map((l) => ({ item_id: l.item.id, qty: l.qty, price: l.item.price })));
+  const offerOff = best.offer ? (best.offer.stack ? Math.min(subtotal, rewardOff + best.off) - rewardOff : Math.max(0, best.off - rewardOff)) : 0;
+  const discount = Math.min(subtotal, rewardOff + offerOff);
   // Reward points: spendable only on a phone that ordered here before with this number (its pass, kept on the phone).
   const rules = pointsRules(shop);
   const [usePts, setUsePts] = useState(false);
@@ -261,7 +266,8 @@ export default function CartSheet({ shop, table = null, remote = false, lines, t
           <span>🎁 {t.pts.use(ptsUse.points, rupees(ptsUse.off))}<small>{t.pts.have(pts.balance)}</small></span>
         </label>
       )}
-      {discount > 0 && <p className="reward-free" role="status">🎉 {comebackOff >= freeItem ? t.comebackFree(rupees(discount)) : t.rewardFree(rupees(discount))}</p>}
+      {offerOff > 0 && <p className="reward-free offer-saved" role="status">{t.offer.saved(best.offer.name, rupees(best.offer.stack ? best.off : discount))}</p>}
+      {rewardOff > 0 && (best.offer?.stack || !offerOff) && <p className="reward-free" role="status">🎉 {comebackOff >= freeItem ? t.comebackFree(rupees(rewardOff)) : t.rewardFree(rupees(rewardOff))}</p>}
       {canLater && (
         <fieldset className="when-choice" disabled={busy}>
           <legend>{t.whenReady}</legend>

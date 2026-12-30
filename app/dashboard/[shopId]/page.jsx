@@ -2,6 +2,7 @@
 import CashChecks from "@/components/owner/CashChecks";
 import MoneyToBank from "@/components/owner/MoneyToBank";
 import UnhappyCustomers from "@/components/owner/UnhappyCustomers";
+import FestivalNudge from "@/components/owner/FestivalNudge";
 import PlanBilling from "@/components/owner/PlanBilling";
 import StockReminder from "@/components/owner/StockReminder";
 import TodaysSpecial from "@/components/owner/TodaysSpecial";
@@ -81,6 +82,7 @@ function Overview({ shop }) {
         )}
       </div>
       <StockReminder shop={shop} />
+      <FestivalNudge shop={shop} />
       <UnhappyCustomers shop={shop} />
       <WalletOverview shop={shop} />
       {hasFeature(shop, "wa_order") && <TodaysSpecial shop={shop} />}

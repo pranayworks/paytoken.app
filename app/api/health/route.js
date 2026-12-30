@@ -93,6 +93,7 @@ export async function GET() {
     ["067 Customer menu style", "shops", "menu_opts"],
     ["068 Game scores", "game_scores", "score"],
     ["070 Reward points + Ready step", "shops", "points_on"],
+    ["071 Offers & festivals", "shop_offers", "kind"],
   ];
   const missing = [];
   await Promise.all(UPDATES.map(async ([name, tbl, col]) => {
