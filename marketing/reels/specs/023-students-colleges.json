@@ -1,0 +1,18 @@
+{
+  "id": "023-students-colleges",
+  "title": "Direct-question hook: shop near a college; students already pay by UPI, so meet them there (phone order, UPI, token, rush hours in the report)",
+  "scenes": [
+    { "type": "hook", "emoji": "🎓", "main": "College దగ్గర\nshop ఉందా?", "sub": "Students దగ్గర cash ఉండదు 👇",
+      "voice": "College దగ్గర shop అన్నా! Students దగ్గర cash ఉండదు, అందరూ UPI నే కదా?" },
+    { "type": "phone", "screen": "menu-te.png", "screen2": "cart-te.png", "main": "Break లో phone లోనే order", "sub": "QR scan → pick → UPI",
+      "voice": "Break లో students QR scan చేసి, phone లోనే order చేస్తారు." },
+    { "type": "phone", "screen": "token-te.png", "main": "UPI paid ✓ → Token #", "sub": "Change గొడవ లేదు", "sfx": "ding",
+      "voice": "UPI pay చేయగానే token వస్తుంది. Change గొడవ లేదు!" },
+    { "type": "phone", "screen": "insights-phone.png", "main": "ఏ time rush? Report లో ✓", "sub": "Busiest hours + Cash vs UPI",
+      "voice": "ఏ time rush, cash ఎంత, UPI ఎంత, report లో ఒక్క చూపులో." },
+    { "type": "cta", "main": "College దగ్గర shop ఉన్న\nఅన్న కి send చేయండి 👇", "pill": "FREE demo", "sub": "Hyderabad shops కోసం",
+      "voice": "College దగ్గర shop ఉన్న అన్న కి ఈ video send చేయండి!" }
+  ],
+  "caption": "College దగ్గర shop ఉందా? 🎓 Students దగ్గర cash ఉండదు, అందరూ UPI నే!\nPaytoken: break లో phone లోనే order + UPI pay → token → change గొడవ లేదు. Report లో ఏ time rush ఉందో కూడా చూడండి.\n\nమీ shop దగ్గర ఏ college ఉంది? Comment చేయండి 👇\nCollege దగ్గర shop ఉన్న అన్న కి share చేయండి 🙏\nFree demo కోసం WhatsApp: 80749 35169",
+  "hashtags": "#Paytoken #CollegeCanteen #Students #TeaStall #Hyderabad #UPI #QROrdering #SmallBusiness #TeluguReels #Telangana #ChaiShop"
+}
