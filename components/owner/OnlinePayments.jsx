@@ -177,7 +177,7 @@ export default function OnlinePayments({ shop, onChange }) {
         <ul className="gw-steps">
           {Object.keys(STEP).map((k) => {
             const st = steps.find((x) => x.key === k);
-            return <li key={k} className={st ? (st.ok ? "ok" : "bad") : "skip"}>{st ? (st.ok ? "✅" : "❌") : "⏸️"} {tr(STEP[k])}{st && !st.ok && st.detail ? <small> · {tr("Cashfree said:")} “{st.detail}”</small> : null}</li>;
+            return <li key={k} className={st ? (st.ok ? "ok" : "bad") : "skip"}>{st ? (st.ok ? (st.warn ? "⚠️" : "✅") : "❌") : "⏸️"} {tr(STEP[k])}{st?.ok && st.warn ? <small> · {tr("Works. Customers pay on Cashfree's page (direct UPI app buttons not allowed on this account).")}</small> : null}{st && !st.ok && st.detail ? <small> · {tr("Cashfree said:")} “{st.detail}”</small> : null}</li>;
           })}
         </ul>
       )}

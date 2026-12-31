@@ -228,12 +228,12 @@ test("full payment check: keys, a ₹1 order nobody pays, UPI on; Cashfree's wor
   const real = globalThis.cashfreeCreated;
   globalThis.upiLinksFail = true;
   r = await (g("POST", { action: "test" }));
-  assert.equal(r.json.check.ok, false);
-  assert.equal(r.json.check.issue, "upi");
-  assert.equal(r.json.status, "down");
+  assert.equal(r.json.check.ok, true, "UPI app links refused (no S2S) never switches payments off");
+  assert.equal(r.json.status, "ok");
+  assert.ok(r.json.check.steps.find((s) => s.key === "upi").warn);
   globalThis.upiLinksFail = false;
   r = await (g("POST", { action: "test" }));
-  assert.equal(r.json.status, "ok", "turns back on by itself when fixed");
+  assert.equal(r.json.status, "ok");
   assert.ok(real);
   // the team can run the check from Admin; a cashier can't
   assert.equal(((await g("POST", { action: "test" }, "cashier-token"))).status, 403);
