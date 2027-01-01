@@ -2149,3 +2149,15 @@ html.pt-dark .dyn-price.deal { color: #ff6b7a; }
 .ad-bell-ic.k-follow { background: #ede9fe; color: #5b21b6; }
 .ad-bell-ic.k-visit { background: #dcfce7; color: #166534; }
 .ad-bell-info { opacity: .75; }
+
+/* Compact top of the menu: slim "usual" bar + one small quick-picks row */
+.usual-slim { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 48px; margin: 0 0 10px; padding: 8px 12px; border-radius: 14px; border: 2px solid var(--gold); background: var(--card); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.usual-slim-txt { min-width: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.usual-slim b { flex: none; font-size: 13px; padding: 7px 10px; border-radius: 10px; background: var(--gold); color: #1b1712; }
+.dyn-quick { gap: 4px; margin-bottom: 4px; }
+.dyn-quick h2 { font-size: 15px; margin: 0; }
+.dyn-quick .dyn-mini { flex: 0 0 196px; display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: 14px; }
+.dyn-quick .dyn-mini-pic { flex: none; width: 48px; height: 48px; aspect-ratio: auto; border-radius: 10px; font-size: 24px; }
+.dyn-quick .dyn-mini strong { flex: 1; min-width: 0; font-size: 13px; }
+.dyn-quick .dyn-mini-foot { flex: none; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 13px; }
+.dyn-quick .dyn-mini-add { width: 28px; height: 28px; }

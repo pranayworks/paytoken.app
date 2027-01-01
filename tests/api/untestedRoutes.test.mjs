@@ -160,3 +160,14 @@ test("team reports and email/script check: team only, clear answers when not set
   assert.match(s.json.why, /GOOGLE_SCRIPT_URL is missing/);
   if (url0) process.env.GOOGLE_SCRIPT_URL = url0;
 });
+
+test("UPI app links refused as 'S2S not enabled': remembered, later customers skip straight to Cashfree's page", async () => {
+  const p = { params: { orderId: ORDER } };
+  db.shop_gateways.push({ shop_id: SHOP, status: "ok", issue: "", detail: "" });
+  globalThis.upiLinksFail = "s2s";
+  assert.equal((await call(upi, "POST", `/api/orders/${ORDER}/upi`, { ...p, body: { code: "secret-code-123", sessionId: "s" } })).status, 502);
+  assert.equal(db.shop_gateways[0].detail, "s2s_off");
+  assert.equal(db.shop_gateways[0].status, "ok", "never switches payments off");
+  globalThis.upiLinksFail = false; // even if Cashfree would answer now, the known-off shop is not asked (saves time)
+  assert.equal((await call(upi, "POST", `/api/orders/${ORDER}/upi`, { ...p, body: { code: "secret-code-123", sessionId: "s" } })).status, 502);
+});

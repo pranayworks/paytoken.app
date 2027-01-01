@@ -30,7 +30,7 @@ import UsualBanner from "@/components/customer/UsualBanner";
 import MyToken from "@/components/customer/MyToken";
 import UpiPicker from "@/components/customer/UpiPicker";
 import { pairFor } from "@/lib/pairing";
-import { openCashfreeCheckout } from "@/lib/cashfreeCheckout";
+import { openCashfreeCheckout, preloadCashfree } from "@/lib/cashfreeCheckout";
 import { whatsappMenuLink } from "@/lib/share";
 import { searchItems } from "@/lib/suggest";
 import { rupees } from "@/lib/format";
@@ -65,6 +65,8 @@ export default function CustomerMenu({ params }) {
   const [slot, setSlot] = useState("morning");
   useEffect(() => { setSlot(daySlot()); const t = setInterval(() => setSlot(daySlot()), 5 * 60000); return () => clearInterval(t); }, []);
   useEffect(() => { try { const v = JSON.parse(localStorage.getItem(favKey(shopId)) || "[]"); if (Array.isArray(v)) setFavs(v.slice(0, 50)); } catch {} }, [shopId]);
+  // Cart opened on an online-pay shop: load Cashfree's payment script now, so "Pay" opens it without waiting.
+  useEffect(() => { if (cartOpen && data?.shop?.payment_mode === "cashfree") preloadCashfree(); }, [cartOpen, data?.shop?.payment_mode]);
   const toggleFav = (item) => setFavs((cur) => {
     const next = cur.includes(item.id) ? cur.filter((x) => x !== item.id) : [item.id, ...cur].slice(0, 50);
     try { localStorage.setItem(favKey(shopId), JSON.stringify(next)); } catch {}
@@ -225,7 +227,7 @@ export default function CustomerMenu({ params }) {
     } catch {}
     if (cashfree) {
       // On a phone: straight to the customer's UPI app (GPay/PhonePe/Paytm buttons on our page), no Cashfree page.
-      if (/Android|iPhone|iPad/i.test(navigator.userAgent)) {
+      if (/Android|iPhone|iPad/i.test(navigator.userAgent) && data?.shop?.upi_direct !== false) {
         const r = await fetch(`/api/orders/${order.orderId}/upi`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: order.code, sessionId: cashfree.paymentSessionId }) }).catch(() => null);
         const j = r?.ok ? await r.json().catch(() => null) : null;
         if (j?.links) {
@@ -339,6 +341,7 @@ export default function CustomerMenu({ params }) {
   ].filter(Boolean) : [];
   const popItems = O("live") ? popular.map((id) => byId.get(id)).filter((i) => i && !i.counter_only && i.price > 0).slice(0, 8) : [];
   const favItems = favOn ? favs.map((id) => byId.get(id)).filter(Boolean) : [];
+  const quickPicks = [...new Map([...specials, ...favItems, ...popItems, ...suggested].filter((i) => !i.counter_only).map((i) => [i.id, i])).values()].slice(0, 8);
   const mini = (list, i) => (
     <button key={i.id} type="button" className="dyn-mini" onClick={() => opener(list)(i) ?? null}>
       <span className="dyn-mini-pic"><span aria-hidden="true">{foodIcon(i)}</span>{i.photo_url && <img src={i.photo_url} alt="" loading="lazy" decoding="async" onError={(e) => { e.currentTarget.style.display = "none"; }} />}</span>
@@ -403,7 +406,6 @@ export default function CustomerMenu({ params }) {
       {shop.payment_mode === "test" && <div className="banner">{t.testMode}</div>}
       {table && <TableBar shopId={shopId} table={table} t={t} />}
       <div className="wrap dyn-wrap">
-        {O("tod") && !browse && <div className="dyn-greet"><b>{t.dyn.greet[slot]}</b><span>{t.dyn.ask}</span></div>}
         <OfferBanner offers={offers} names={itemNames} t={t} />
         {!table && !embed && <MyToken shopId={shopId} t={t} />}
         {!table && !embed && (shop.can_book || shop.wallet_on || shop.wallet_closed) && (
@@ -428,28 +430,12 @@ export default function CustomerMenu({ params }) {
         ) : (
           <>
             {!browse && favOn && <UsualBanner lines={usual} t={t} noteLabel={noteLabel} onReorder={reorder} />}
-            {!browse && specials.length > 0 && (
-              <section className="dyn-strip special">
-                <h2>⭐ {t.special}</h2>
-                <div className="dyn-strip-row">{specials.map((i) => mini(specials, i))}</div>
-              </section>
-            )}
-            {!query && favItems.length > 0 && (
-              <section className="dyn-strip">
-                <h2>{t.dyn.favourites}</h2>
-                <div className="dyn-strip-row">{favItems.map((i) => mini(favItems, i))}</div>
-              </section>
-            )}
-            {!browse && !query && popItems.length > 0 && (
-              <section className="dyn-strip hot">
-                <h2>{t.dyn.popularNow}</h2>
-                <div className="dyn-strip-row">{popItems.map((i) => mini(popItems, i))}</div>
-              </section>
-            )}
-            {!browse && !query && O("tod") && suggested.length > 0 && (
-              <section className="dyn-strip">
-                <h2>{t.slot[suggest.slot]}</h2>
-                <div className="dyn-strip-row">{suggested.map((i) => mini(suggested, i))}</div>
+            {/* ONE small row of quick picks (today's specials, ❤️ favourites, popular, right for this time of day),
+                so the full menu starts right below instead of being pushed down by several big strips. */}
+            {!browse && !query && quickPicks.length > 0 && (
+              <section className="dyn-strip dyn-quick">
+                <h2>{t.dyn.quickPicks}</h2>
+                <div className="dyn-strip-row">{quickPicks.map((i) => mini(quickPicks, i))}</div>
               </section>
             )}
             <div className="cust-sticky dyn-sticky">

@@ -46,6 +46,7 @@ globalThis.cashfreeSettlements ||= [];
 export const getSettlements = async () => globalThis.cashfreeSettlements;
 // UPI app links for a payment session: globalThis.upiLinksFail = true makes Cashfree refuse.
 export const upiLinks = async (sessionId) => {
+  if (globalThis.upiLinksFail === "s2s") throw new CashfreeError("POST/orders/pay is not enabled or approved.", 400, "s2s");
   if (globalThis.upiLinksFail) throw new Error("cashfree down");
   return { gpay: `upi://pay?s=${sessionId}&app=gpay`, phonepe: `phonepe://pay?s=${sessionId}`, paytm: `paytmmp://pay?s=${sessionId}`, any: `upi://pay?s=${sessionId}` };
 };

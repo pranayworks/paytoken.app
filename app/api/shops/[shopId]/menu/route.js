@@ -10,7 +10,7 @@ import { isUuid, indiaToday } from "@/lib/format";
 import { popularItemIds } from "@/lib/order";
 import { isOpenAt, nextOpening, nextOpeningParts, hoursText, indiaClock } from "@/lib/hours";
 import { suggestForHour } from "@/lib/suggest";
-import { onlinePayDown } from "@/lib/shopGateway";
+import { onlinePayDown, upiDirectOff } from "@/lib/shopGateway";
 import { DEMO_SHOP_ID } from "@/lib/site";
 import { nightPrice, nightNote } from "@/lib/nightPrice";
 
@@ -83,6 +83,7 @@ export async function GET(_req, { params }) {
   // A paused shop (plan not paid) shows the "ordering is paused" message, like the owner's own pause.
   // Online payment off (the shop's Cashfree account has a problem): customers are sent to the counter.
   shop.online_pay_down = shop.upi_paused === true || await onlinePayDown(db, shop);
+  shop.upi_direct = shop.payment_mode === "cashfree" && !shop.online_pay_down && !(await upiDirectOff(db, shopId)); // false: go straight to Cashfree's page
   // Wallet: UPI top-up only to the shop's own account (or test mode); otherwise customers pay cash at the counter.
   // Wallet off (or shop paused) but customers still hold money: show "👛 Wallet: get your money back".
   if (!shop.wallet_on || shop.suspended) {
