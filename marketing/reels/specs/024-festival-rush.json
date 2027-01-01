@@ -1,0 +1,18 @@
+{
+  "id": "024-festival-rush",
+  "title": "Before vs after: festival rush (Sankranti crowds handled by tokens)",
+  "scenes": [
+    { "type": "hook", "emoji": "🎉", "main": "Festival rush లో\nఒకేసారి 100 మంది? 😰", "sub": "Before vs After 👇",
+      "voice": "Shop అన్నా! Sankranti rush లో, ఒకేసారి వంద మంది వస్తే ఎలా?" },
+    { "type": "phone", "screen": "menu-te.png", "screen2": "cart-te.png", "main": "After: phone లోనే order", "sub": "QR scan → UPI pay",
+      "voice": "ఇప్పుడు చూడు. Customer QR scan చేసి, phone లోనే order చేసి pay చేస్తాడు." },
+    { "type": "phone", "screen": "token-te.png", "main": "Pay చేయగానే Token #", "sub": "UPI paid ✓", "sfx": "ding",
+      "voice": "Pay చేయగానే token number. గోల లేదు, line లేదు." },
+    { "type": "card", "image": "kot-ticket.png", "main": "Counter లో\norders వరుసగా ✓", "sub": "Token match అయితేనే hand over",
+      "voice": "Counter లో orders వరుసగా. Token చూసి hand over చేయండి." },
+    { "type": "cta", "main": "Festival rush ఉండే shop\nఅన్న కి send చేయండి 👇", "pill": "FREE demo", "sub": "Hyderabad shops కోసం",
+      "voice": "Festival rush ఉండే shop అన్న కి ఈ video send చేయండి!" }
+  ],
+  "caption": "Festival rush లో ఒకేసారి 100 మంది? 🎉 Sankranti వస్తోంది!\nBefore: గోల, \"అన్నా నా tea?\"\nAfter: QR scan → UPI pay → token # → counter లో orders వరుసగా.\n\nమీ shop లో ఏ festival కి ఎక్కువ rush? Comment చేయండి 👇\nFestival rush ఉండే shop అన్న కి share చేయండి 🙏\nFree demo కోసం WhatsApp: 80749 35169",
+  "hashtags": "#Paytoken #Sankranti #FestivalRush #TeaStall #Hyderabad #SmallBusiness #QROrdering #UPI #TeluguReels #Telangana"
+}
