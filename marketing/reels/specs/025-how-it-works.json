@@ -1,0 +1,18 @@
+{
+  "id": "025-how-it-works",
+  "title": "Countdown hook: how Paytoken works in 15 seconds (scan → pick + UPI pay → token)",
+  "scenes": [
+    { "type": "hook", "emoji": "⏱️", "main": "Paytoken ఎలా పని\nచేస్తుంది? 15 sec!", "sub": "Scan → Pay → Token 👇",
+      "voice": "Shop అన్నా! Paytoken ఎలా పని చేస్తుందో, పదిహేను seconds లో చూడు!" },
+    { "type": "phone", "screen": "menu-te.png", "main": "1. QR scan → menu", "sub": "Customer కి app అవసరం లేదు",
+      "voice": "One. Customer QR scan చేస్తే, phone లో menu వస్తుంది." },
+    { "type": "phone", "screen": "options-te.png", "screen2": "cart-te.png", "main": "2. Pick చేసి UPI pay", "sub": "Less sugar? Phone లోనే",
+      "voice": "Two. Tea pick చేసి, UPI తో pay చేస్తాడు." },
+    { "type": "phone", "screen": "token-te.png", "main": "3. Token # వస్తుంది ✓", "sub": "Token చూపిస్తే tea", "sfx": "ding",
+      "voice": "Three. Token number వస్తుంది. Token చూపిస్తే, tea చేతికి!" },
+    { "type": "cta", "main": "మీకు తెలిసిన tea shop\nఅన్న కి send చేయండి 👇", "pill": "FREE demo", "sub": "Hyderabad shops కోసం",
+      "voice": "మీకు తెలిసిన tea shop అన్న కి ఈ video send చేయండి!" }
+  ],
+  "caption": "Paytoken ఎలా పని చేస్తుంది? 15 seconds లో ⏱️\n1. QR scan → menu  2. Pick చేసి UPI pay  3. Token # → token చూపిస్తే tea ✓\nCustomer కి app అవసరం లేదు.\n\nమీ shop లో ఒక tea ఇవ్వడానికి ఎంత time పడుతుంది? Comment చేయండి 👇\nమీకు తెలిసిన tea shop అన్న కి share చేయండి 🙏\nFree demo కోసం WhatsApp: 80749 35169",
+  "hashtags": "#Paytoken #HowItWorks #TeaStall #ChaiShop #Hyderabad #QROrdering #UPI #SmallBusiness #TeluguReels #Telangana"
+}
