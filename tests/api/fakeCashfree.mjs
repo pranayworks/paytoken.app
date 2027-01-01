@@ -19,6 +19,7 @@ export const checkCashfreeKeys = async (creds) => {
 export const createCashfreeOrder = async (args) => {
   const issue = args.creds && globalThis.cashfreeKeyIssue[args.creds.id];
   if (issue) throw new CashfreeError("refused", issue === "keys" ? 401 : issue === "account" ? 403 : 503, issue);
+  if (globalThis.cashfreeFail) throw new CashfreeError("cashfree down", 503, "cashfree");
   globalThis.cashfreeCreated.push(args); return { paymentSessionId: "session_test" };
 };
 export const vendorIdFor = (shopId) => "PT_" + shopId.replace(/-/g, "").slice(0, 24);

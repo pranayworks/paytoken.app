@@ -12,6 +12,7 @@ import { usageReport } from "@/lib/usage";
 import { sendTeamEmail } from "@/lib/teamEmail";
 import { recheck, deepCheck, isTeamOwner } from "@/lib/shopGateway";
 import { graceDays } from "@/lib/planPay";
+import { teamPush } from "@/lib/teamPush";
 import { isDeletedShop } from "@/lib/deletedShop";
 import { teamEmail } from "@/lib/teamEmail";
 import { scriptConfigured, emailConfigured, scriptEmail } from "@/lib/googleScript";
@@ -166,6 +167,11 @@ export async function GET(req) {
       result.gateways.down = gws.filter((g) => g.status === "down").length;
     }
   } catch { /* the check is a bonus */ }
+  // Morning buzz for the team: follow-ups due today (and overdue ones), so no shop is forgotten.
+  try {
+    const { data: due } = await db.from("prospects").select("shop_name, next_follow_up").lte("next_follow_up", indiaToday()).not("status", "in", "(won,lost)").limit(100);
+    if (due?.length) await teamPush(db, { title: `📅 ${due.length} follow-up${due.length === 1 ? "" : "s"} due today`, body: due.slice(0, 4).map((d) => d.shop_name).join(", ") + (due.length > 4 ? "…" : ""), url: "/admin/visits", tag: "followups" });
+  } catch { /* never stop the daily run for an alert */ }
   return NextResponse.json({ ...result, morning });
 }
 

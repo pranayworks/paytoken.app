@@ -239,3 +239,11 @@ test("full payment check: keys, a ₹1 order nobody pays, UPI on; Cashfree's wor
   assert.equal(((await g("POST", { action: "test" }, "cashier-token"))).status, 403);
   assert.equal(((await g("POST", { action: "test" }, "admin-token"))).status, 200);
 });
+
+test("a stop caused only by 'POST/orders/pay is not enabled' is treated as a false stop and cleared", async () => {
+  const { falseStop } = await import("../../lib/shopGateway.js");
+  assert.equal(falseStop({ status: "down", issue: "account", detail: "POST/orders/pay is not enabled or approved. Please reach out to care@cashfree.com." }), true);
+  assert.equal(falseStop({ status: "down", issue: "s2s", detail: "" }), true);
+  assert.equal(falseStop({ status: "down", issue: "account", detail: "KYC pending" }), false);
+  assert.equal(falseStop({ status: "ok", issue: "", detail: "" }), false);
+});

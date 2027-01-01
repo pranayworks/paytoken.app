@@ -7,6 +7,7 @@ import { isUuid } from "@/lib/format";
 import { indiaToday } from "@/lib/dates";
 import { TYPE_KEYS } from "@/lib/businessTypes";
 import { PROSPECT_STATUSES, PROSPECT_SOURCES, keys } from "@/lib/salesConfig";
+import { teamPush } from "@/lib/teamPush";
 
 export const dynamic = "force-dynamic";
 const fail = (message, status = 400) => NextResponse.json({ error: message }, { status });
@@ -68,6 +69,7 @@ export async function POST(req) {
     if (error) return fail("Could not save", 500);
     if (visitedNow) await db.from("prospect_visits").insert({ prospect_id: data.id, note: cleanText(b.visitNote, 500) });
     await logActivity(db, actor, { action: visitedNow ? "Added shop & logged visit" : "Added shop to visit", type: "prospect", id: data.id, name: p.shop_name });
+    if (visitedNow) await teamPush(db, { title: "📍 Field visit logged", body: [p.shop_name, cleanText(b.visitNote, 100)].filter(Boolean).join(" · "), url: "/admin/visits", tag: `visit-${data.id}` });
     return NextResponse.json({ ok: true, id: data.id });
   }
 
@@ -93,6 +95,7 @@ export async function POST(req) {
     if (b.status && keys(PROSPECT_STATUSES).includes(b.status)) patch.status = b.status;
     await db.from("prospects").update(patch).eq("id", cur.id);
     await logActivity(db, actor, { action: "Logged visit", type: "prospect", id: cur.id, name: cur.shop_name, details: cleanText(b.note, 200) });
+    await teamPush(db, { title: "📍 Field visit logged", body: [cur.shop_name, cleanText(b.note, 100)].filter(Boolean).join(" · "), url: "/admin/visits", tag: `visit-${cur.id}` });
     return NextResponse.json({ ok: true });
   }
   if (b.action === "delete") {

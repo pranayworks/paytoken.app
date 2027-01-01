@@ -7,6 +7,7 @@ import { sendTeamEmail } from "@/lib/teamEmail";
 import { logoImg } from "@/lib/leadEmail";
 import { phoneOf } from "@/lib/staffLogin";
 import { TOPICS as T } from "@/lib/help";
+import { teamPush } from "@/lib/teamPush";
 
 const TOPICS = Object.fromEntries(Object.entries(T).map(([k, v]) => [k, v[0]]));
 
@@ -77,6 +78,7 @@ export async function POST(req) {
     <p>${wa ? `<a href="${esc(wa)}" style="display:inline-block;background:#25d366;color:#08321a;text-decoration:none;font-weight:700;padding:10px 16px;border-radius:8px;margin-right:6px">Reply on WhatsApp</a>` : ""}
     <a href="${site()}/admin/help" style="display:inline-block;background:#CC1F3C;color:#fff;text-decoration:none;font-weight:700;padding:10px 16px;border-radius:8px">Open in admin</a></p></div>`;
   const emailed = await sendTeamEmail({ subject: `🆘 Help: ${TOPICS[row.topic]} · ${shop?.name || WHO[who]}`, html, key: `help-${saved.id}` }).catch(() => false);
+  await teamPush(db, { title: `🆘 Help: ${TOPICS[row.topic]}`, body: `${shop?.name || WHO[who]}: ${message.slice(0, 120)}`, url: "/admin/help", tag: `help-${saved.id}` });
   return NextResponse.json({ ok: true, id: saved.id, emailed: !!emailed });
 }
 

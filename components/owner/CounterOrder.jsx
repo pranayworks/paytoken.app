@@ -112,7 +112,7 @@ export default function CounterOrder({ shop }) {
           <>
             <h2>{tr("Scan and pay ₹{amount}", { amount: fmtINR(pay.amount) })}</h2>
             <img src={pay.qr} alt={tr("Payment QR for ₹{amount}", { amount: fmtINR(pay.amount) })} className="counter-qr" width={300} height={300} />
-            <p className="muted">{tr("Any UPI app: GPay, PhonePe, Paytm, BHIM. The amount is already filled in.")}</p>
+            <p className="muted">{pay.payLink ? tr("Customer scans with the phone camera or Google Lens, then pays with any UPI app on the page that opens.") : tr("Any UPI app: GPay, PhonePe, Paytm, BHIM. The amount is already filled in.")}</p>
             <p className="counter-wait" role="status">⏳ {tr("Waiting for payment…")}</p>
             {pay.mode === "test" && <button type="button" className="btn-soft" onClick={testPaid}>{tr("Mark paid (test)")}</button>}
             <button type="button" className="btn-soft" onClick={() => { if (window.confirm(tr("Start a new order? If this customer still pays, their order goes to the kitchen."))) reset(); }}>{tr("New order")}</button>

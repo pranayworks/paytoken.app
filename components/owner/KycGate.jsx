@@ -7,7 +7,14 @@ import { useTr } from "@/components/owner/OwnerShell";
 import { ID_TYPES, KYC_PHOTOS } from "@/lib/kyc";
 import PaytokenLoader from "@/components/brand/PaytokenLoader";
 
-const token = async () => (await supabaseBrowser().auth.getSession()).data.session?.access_token || "";
+// A fresh sign-in token. Taking the photos can take long (or the phone slept), so an old one is renewed first.
+const token = async (renew = false) => {
+  const auth = supabaseBrowser().auth;
+  const s = (await auth.getSession()).data.session;
+  if (!renew && s?.access_token && (s.expires_at || 0) * 1000 > Date.now() + 60000) return s.access_token;
+  const r = await auth.refreshSession().catch(() => null);
+  return r?.data?.session?.access_token || s?.access_token || "";
+};
 // Checked once while the app is open, so switching tabs doesn't ask again.
 const known = new Map();
 const PHOTO_HELP = {
@@ -42,7 +49,8 @@ function KycForm({ shop, state, onDone, onLater }) {
     for (const [k, v] of Object.entries(f)) body.append(k, String(v));
     for (const k of Object.keys(KYC_PHOTOS)) body.append(k, pics[k].blob, `${k}.jpg`);
     try {
-      const r = await fetch(`/api/shops/${shop.id}/kyc`, { method: "POST", headers: { Authorization: `Bearer ${await token()}` }, body });
+      let r = await fetch(`/api/shops/${shop.id}/kyc`, { method: "POST", headers: { Authorization: `Bearer ${await token()}` }, body });
+      if (r.status === 401) r = await fetch(`/api/shops/${shop.id}/kyc`, { method: "POST", headers: { Authorization: `Bearer ${await token(true)}` }, body }); // login expired: renew once
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setErr(tr(j.error || "Could not save. Please try again.")); setBusy(false); return; }
       onDone();

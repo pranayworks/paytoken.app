@@ -208,7 +208,7 @@ function TokenView({ orderId }) {
       )}
       {gameOpen && <GameShell orderId={orderId} code={code} token={o.token} ready={o.status === "handed_over" || !!o.ready} t={t} onClose={() => setGameOpen(false)} />}
 
-      {o.status === "awaiting_payment" && <PayCheck o={o} t={t} orderId={orderId} code={code} shopId={o.shopId} onAgain={() => setReloadKey((k) => k + 1)} />}
+      {o.status === "awaiting_payment" && <PayCheck o={o} t={t} orderId={orderId} code={code} shopId={o.shopId} autoPay={search.get("pay") === "1"} onAgain={() => setReloadKey((k) => k + 1)} />}
       {o.cashDue && (
         <div className="cash-due" role="alert">
           <div className="cash-due-title">💵 {t.cashDue(rupees(o.amount))}</div>
@@ -327,7 +327,7 @@ export default function TokenPage({ params }) {
 
 // While a payment is being checked: the real answer from Cashfree (paid / bank still deciding / not done),
 // "Try again" on the same order, and "Money was cut?" with the code the counter staff can look up.
-function PayCheck({ o, t, orderId, code, shopId, onAgain }) {
+function PayCheck({ o, t, orderId, code, shopId, autoPay, onAgain }) {
   const p = t.payc;
   const c = o.payCheck || { state: "none", age: o.createdAt ? Math.round((Date.now() - new Date(o.createdAt).getTime()) / 1000) : 0 };
   const [cut, setCut] = useState(false);
@@ -346,6 +346,20 @@ function PayCheck({ o, t, orderId, code, shopId, onAgain }) {
     } catch { setErr(p.retryFail); }
     setBusy(false);
   };
+  // Scanned the counter's QR (?pay=1): open Cashfree's payment screen straight away, once.
+  const autoTried = useRef(false);
+  useEffect(() => {
+    if (!autoPay || autoTried.current) return;
+    autoTried.current = true;
+    retry();
+  }, [autoPay]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (autoPay && !failed && !late) return (
+    <div className="pay-check" role="status" aria-live="polite">
+      <b>{p.payNow} · ₹{o.amount}</b>
+      <button type="button" className="btn btn-primary" style={{ width: "100%", marginTop: 8 }} disabled={busy} onClick={retry}>{busy ? "…" : p.payNow}</button>
+      {err && <p className="err" style={{ marginTop: 6 }}>{err}</p>}
+    </div>
+  );
   return (
     <div className={`pay-check${failed || late ? " bad" : c.state === "confirming" ? " good" : ""}`} role="status" aria-live="polite">
       {failed ? <>

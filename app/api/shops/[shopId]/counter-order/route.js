@@ -113,8 +113,15 @@ export async function POST(req, { params }) {
       returnUrl: `${site}/s/${shopId}/o/${order.id}?c=${order.access_code}`, notifyUrl: `${site}/api/cashfree/webhook`,
       creds: route.creds, split: route.split,
     });
-    const qr = await upiQr(cf.paymentSessionId);
-    return NextResponse.json({ orderId: order.id, code: order.access_code, mode: "cashfree", amount, items, qr });
+    let qr, payLink = false;
+    try { qr = await upiQr(cf.paymentSessionId); } catch {
+      // Cashfree didn't give a UPI QR (some accounts aren't allowed that extra: "POST/orders/pay is not enabled").
+      // The order is still open at Cashfree, so the QR opens this order's page, which starts Cashfree's payment
+      // screen right away. The customer pays there with any UPI app; the token appears when the bank confirms.
+      qr = await QRCode.toDataURL(`${site}/s/${shopId}/o/${order.id}?c=${order.access_code}&pay=1`, { margin: 1, width: 360 });
+      payLink = true;
+    }
+    return NextResponse.json({ orderId: order.id, code: order.access_code, mode: "cashfree", amount, items, qr, payLink });
   } catch (e) {
     await db.from("orders").update({ status: "cancelled" }).eq("id", order.id).eq("status", "awaiting_payment");
     if (await payStartFailed(db, route, e, shop.name)) return fail("Online payment is not working right now. Please take cash.", 503, "payDown");

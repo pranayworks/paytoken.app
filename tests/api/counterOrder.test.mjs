@@ -88,9 +88,19 @@ test("sold out, short stock, empty and junk orders refused", async () => {
   assert.equal(db.orders.length, 0);
 });
 
-test("QR fails: order cancelled, staff told to take cash", async () => {
+test("Cashfree gives no UPI QR (e.g. orders/pay not enabled): QR opens the order's pay page instead", async () => {
   globalThis.upiQrFail = true;
   const r = await call("cash-token", { lines: [{ itemId: "tea", qty: 1 }], pay: "qr" });
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.equal(r.json.payLink, true);
+  assert.match(r.json.qr, /^data:image\/png;base64,/);
+  assert.equal(db.orders[0].status, "awaiting_payment", "order stays open for the customer to pay");
+});
+
+test("QR fails because the Cashfree order itself fails: order cancelled, staff told to take cash", async () => {
+  globalThis.cashfreeFail = true;
+  const r = await call("cash-token", { lines: [{ itemId: "tea", qty: 1 }], pay: "qr" });
+  globalThis.cashfreeFail = false;
   assert.ok(r.status >= 500);
   assert.equal(db.orders[0].status, "cancelled");
 });

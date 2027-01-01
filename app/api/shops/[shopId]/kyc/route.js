@@ -6,28 +6,36 @@ import { imageType } from "@/lib/imageType";
 import { isTeamOwner } from "@/lib/shopGateway";
 import { logActivity } from "@/lib/activity";
 import { KYC_BUCKET, KYC_MAX, KYC_PHOTOS, kycState, checkKycFields } from "@/lib/kyc";
+import { teamPush } from "@/lib/teamPush";
 
 export const dynamic = "force-dynamic";
 const fail = (error, status = 400) => NextResponse.json({ error }, { status });
 const tableMissing = (e) => /shop_kyc|relation .* does not exist|schema cache/i.test(String(e?.message || ""));
 
-// Only the signed-in OWNER of this shop (not staff).
+// Only the signed-in OWNER of this shop, or a co-owner (partner). Not staff.
+// { err: 401 } when the sign-in has expired (the page then refreshes it and tries again), { err: 403 } otherwise.
 async function ownerOf(req, shopId) {
   const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
-  if (!token || token.length > 4096 || !isUuid(shopId)) return null;
+  if (!isUuid(shopId)) return { err: 403 };
+  if (!token || token.length > 4096) return { err: 401 };
   const db = supabaseAdmin();
   const { data, error } = await db.auth.getUser(token);
-  if (error || !data?.user?.id) return null;
+  if (error || !data?.user?.id) return { err: 401 };
   const { data: shop } = await db.from("shops").select("id, name, owner_id, owner_name, owner_phone, created_at, is_demo").eq("id", shopId).maybeSingle();
-  if (!shop || shop.owner_id !== data.user.id) return null;
+  if (!shop) return { err: 403 };
+  if (shop.owner_id !== data.user.id) {
+    const { data: m } = await db.from("shop_members").select("role").eq("shop_id", shopId).eq("user_id", data.user.id).maybeSingle();
+    if (m?.role !== "partner") return { err: 403 };
+  }
   return { db, user: data.user, shop };
 }
+const refused = (me) => me.err === 401 ? fail("Your login has expired. Please sign in again.", 401) : fail("Only the shop owner can send these details.", 403);
 
 // Does this owner still need to verify? Never shows photos back.
 export async function GET(req, { params }) {
   const { shopId } = await params;
   const me = await ownerOf(req, shopId);
-  if (!me) return fail("Not allowed", 403);
+  if (me.err) return refused(me);
   if (me.shop.is_demo || isTeamOwner(me.shop.owner_id)) return NextResponse.json({ needed: false, locked: false, status: "skip" });
   const { data, error } = await me.db.from("shop_kyc").select("status, reject_reason, submitted_at, owner_name").eq("shop_id", shopId).maybeSingle();
   // Database update not run yet: never lock the owner out.
@@ -44,7 +52,7 @@ export async function GET(req, { params }) {
 export async function POST(req, { params }) {
   const { shopId } = await params;
   const me = await ownerOf(req, shopId);
-  if (!me) return fail("Not allowed", 403);
+  if (me.err) return refused(me);
   if (Number(req.headers.get("content-length") || 0) > 4 * KYC_MAX) return fail("Photos are too big. Please try again.", 413);
   const form = await req.formData().catch(() => null);
   if (!form) return fail("Invalid request");
@@ -86,5 +94,6 @@ export async function POST(req, { params }) {
   if (error) { await bucket.remove(Object.values(saved)); return fail("Could not save. Please try again.", 500); }
   if (had) { const old = [had.selfie_path, had.id_path, had.shop_photo_path].filter(Boolean); if (old.length) await bucket.remove(old); }
   await logActivity(me.db, { id: me.user.id, email: me.user.email }, { action: had ? "Sent verification again" : "Sent owner verification", type: "client", id: shopId, name: me.shop.name, details: `${chk.row.owner_name} · ${chk.row.id_type} ending ${chk.row.id_last4}` });
+  await teamPush(me.db, { title: "🪪 Owner verification to check", body: `${me.shop.name} · ${chk.row.owner_name}`, url: "/admin/clients?filter=kyc", tag: `kyc-${shopId}` });
   return NextResponse.json({ ok: true, status: "pending" });
 }

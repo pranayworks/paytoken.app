@@ -32,6 +32,8 @@ export default function ClientsPage() {
   const [adding, setAdding] = useState(false);
   const [payFor, setPayFor] = useState("");
   useEffect(() => {
+    const want = new URLSearchParams(window.location.search).get("filter");
+    if (want && FILTERS.some(([k]) => k === want)) setFilter(want); // from the bell: "Owner verification to check"
     const id = new URLSearchParams(window.location.search).get("pay");
     if (id) { setPayFor(id); setFilter("all"); }
   }, []);

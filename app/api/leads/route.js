@@ -6,6 +6,7 @@ import { logActivity } from "@/lib/activity";
 import { sendLeadEmail } from "@/lib/leadEmail";
 import { getPlans } from "@/lib/plansData";
 import { selectCompat, writeCompat } from "@/lib/dbCompat";
+import { teamPush } from "@/lib/teamPush";
 
 export const dynamic = "force-dynamic";
 
@@ -73,6 +74,7 @@ export async function POST(req) {
   const { data: saved, error } = await writeCompat((r) => db.from("leads").insert(r).select("id").single(), { ...row, client_hash: client }, ["plan_key", "billing_cycle"]);
   if (error) return fail("Could not send. Please try again or WhatsApp us.", 500);
   await sendLeadEmail({ ...lead, id: saved?.id }); // never throws; the lead is already saved
+  await teamPush(db, { title: lead.source === "referral" ? "🤝 New referral" : "📩 New demo request", body: [lead.shop_name, lead.name, lead.area].filter(Boolean).join(" · "), url: "/admin/leads", tag: `lead-${saved?.id}` });
   return NextResponse.json({ ok: true });
 }
 

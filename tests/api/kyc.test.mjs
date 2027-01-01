@@ -52,12 +52,14 @@ test("new shop: locked, owner sends everything, photos stored privately, then pe
   assert.equal(r.json.locked, true);
   assert.equal(r.json.prefill.owner_phone, "9876543210");
   assert.equal((await get("other-token")).status, 403);
-  assert.equal((await get(null)).status, 403);
+  assert.equal((await get(null)).status, 401, "no sign-in: asks to sign in again");
+  assert.equal((await get("expired-token")).status, 401, "expired sign-in: the page renews it and tries again");
 
   assert.equal((await post(form(good, ["selfie", "id"]))).status, 400, "missing shop photo");
   assert.equal((await post(form(good, ["selfie", "id", "shop"], Buffer.from("not an image at all")))).status, 400);
   assert.equal((await post(form({ ...good, confirm: "false" }))).status, 400);
   assert.equal((await post(form(), "other-token")).status, 403);
+  assert.match((await post(form(), "expired-token")).json.error, /login has expired/);
   assert.equal(Object.keys(fakeStorage).filter((k) => k.startsWith("owner-kyc/")).length, 0, "nothing saved on a bad try");
 
   r = await post(form());
@@ -107,4 +109,19 @@ test("old shop: reminder only, demo/team shops skipped, missing table never lock
   assert.equal(r.json.deadline, KYC_DEADLINE);
   db.shops[0].is_demo = true;
   assert.equal((await get()).json.needed, false);
+});
+
+test("co-owner (partner) can send it; staff can't; the team's phones get an alert", async () => {
+  fakeUsers["partner-token"] = { id: "partner-1", email: "p@example.com" };
+  fakeUsers["staff-token"] = { id: "staff-1", email: "s@example.com" };
+  db.shop_members.push({ shop_id: SHOP, user_id: "partner-1", role: "partner" }, { shop_id: SHOP, user_id: "staff-1", role: "manager" });
+  db.team_push_subs.push({ endpoint: "https://fcm.googleapis.com/team1", user_id: "admin-id-1", sub: { endpoint: "https://fcm.googleapis.com/team1", keys: { p256dh: "k", auth: "a" } }, fails: 0 });
+  globalThis.webPush = { ok: true }; globalThis.webPushSent = [];
+  assert.equal((await post(form(), "staff-token")).status, 403);
+  const r = await post(form(), "partner-token");
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  assert.equal(globalThis.webPushSent.length, 1);
+  assert.match(globalThis.webPushSent[0].payload.title, /verification/);
+  assert.equal(globalThis.webPushSent[0].payload.url, "/admin/clients?filter=kyc");
+  globalThis.webPush = undefined;
 });

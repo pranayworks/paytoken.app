@@ -174,3 +174,9 @@ test("shop bank link (Easy Split vendor): bank or UPI details sent, errors expla
   await assert.rejects(cf.getVendorStatus("PT_3"), /IFSC invalid/);
   assert.equal(cf.vendorIdFor(ORDER), "PT_aaaaaaaa2222433384445555");
 });
+
+test("Cashfree's 'POST/orders/pay is not enabled' is the harmless S2S extra, not a stopped account", () => {
+  assert.equal(cf.cashfreeIssue(400, "POST/orders/pay is not enabled or approved. Please reach out to care@cashfree.com."), "s2s");
+  assert.equal(cf.cashfreeIssue(403, "POST/orders/pay is not enabled"), "s2s");
+  assert.equal(cf.cashfreeIssue(403, "merchant KYC pending"), "account");
+});
