@@ -2161,3 +2161,15 @@ html.pt-dark .dyn-price.deal { color: #ff6b7a; }
 .dyn-quick .dyn-mini strong { flex: 1; min-width: 0; font-size: 13px; }
 .dyn-quick .dyn-mini-foot { flex: none; flex-direction: column; align-items: flex-end; gap: 2px; font-size: 13px; }
 .dyn-quick .dyn-mini-add { width: 28px; height: 28px; }
+
+/* "Opening secure UPI payment…" the instant Pay is tapped */
+.pay-opening { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; background: rgba(12, 10, 8, .72); backdrop-filter: blur(3px); animation: payOpenIn .12s ease-out; }
+.pay-opening-box { width: min(86vw, 320px); display: grid; justify-items: center; gap: 8px; padding: 22px 20px; border-radius: 20px; background: var(--card, #fff); color: var(--ink, #1b1712); text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+.pay-opening-lock { font-size: 34px; }
+.pay-opening-box b { font-size: 17px; }
+.pay-opening-box span { font-size: 14px; opacity: .8; }
+.pay-opening-bar { width: 100%; height: 6px; border-radius: 6px; overflow: hidden; background: rgba(127,127,127,.2); margin-top: 6px; }
+.pay-opening-bar i { display: block; height: 100%; width: 40%; border-radius: 6px; background: var(--gold, #f5b301); animation: payOpenBar 1s ease-in-out infinite; }
+@keyframes payOpenIn { from { opacity: 0; } }
+@keyframes payOpenBar { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
+@media (prefers-reduced-motion: reduce) { .pay-opening, .pay-opening-bar i { animation: none; } }

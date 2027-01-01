@@ -30,6 +30,12 @@ const fail = (message, status = 400, code = "invalid", extra = {}) => NextRespon
 const isMobile = (p) => typeof p === "string" && /^[6-9]\d{9}$/.test(p);
 
 // Customer places an order. The server sets the prices from the database.
+// GET: a no-op "wake up" ping the menu sends when the cart opens, so the server is already running (no cold
+// start) when the customer taps Pay.
+export async function GET() {
+  return new NextResponse(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+}
+
 export async function POST(req) {
   const body = await req.json().catch(() => null);
   const shopId = body?.shopId;

@@ -134,6 +134,12 @@ export default function CartSheet({ shop, table = null, remote = false, lines, t
   });
   // Speed: if the phone already allowed location for this site, find it while the customer looks at the cart,
   // so "Pay" doesn't wait for GPS. (Never asks for permission before the Pay tap.)
+  // Back from Cashfree with the phone's back button: the page may come back from memory still "busy". Reset it.
+  useEffect(() => {
+    const back = (e) => { if (e.persisted) setBusy(false); };
+    window.addEventListener("pageshow", back);
+    return () => window.removeEventListener("pageshow", back);
+  }, []);
   const early = useRef(null);
   useEffect(() => {
     if (!shop.geoGuard || early.current || !navigator.permissions?.query) return;
@@ -169,9 +175,10 @@ export default function CartSheet({ shop, table = null, remote = false, lines, t
       // Ask for the "ready" alert now (part of the Pay tap), so it arrives even after they switch apps. But never
       // make paying wait for it: if it isn't ready in under a second, the order goes without it and the token page
       // turns the alert on by itself once the phone has allowed alerts.
-      const subP = dineIn ? Promise.resolve(null) : getPushSub();
-      subP.then((x) => { if (x) try { localStorage.setItem("pt_alert_auto", "1"); } catch {} }).catch(() => {});
-      const pushSub = await Promise.race([subP.catch(() => null), new Promise((r) => setTimeout(() => r(null), 900))]);
+      // Started now (the phone only shows the "allow alerts" question during a tap), but Pay doesn't wait for it:
+      // the token page turns the alert on by itself once alerts are allowed.
+      if (!dineIn) { try { localStorage.setItem("pt_alert_auto", "1"); } catch {} getPushSub().catch(() => {}); }
+      const pushSub = null;
       const body = {
           shopId: shop.id,
           pay: dineIn ? "table" : payWallet ? "wallet" : payCash ? "cash" : "upi",
@@ -378,6 +385,17 @@ export default function CartSheet({ shop, table = null, remote = false, lines, t
       {shop.geoGuard && !dineIn && <p className="muted" style={{ fontSize: 13, margin: "0 0 10px" }}>{t.geoNote}</p>}
       {!dineIn && !payCash && !payWallet && shop.payment_mode === "cashfree" && <p className="verify-note">🛡️ {t.verifyPay(shop.name)}</p>}
       {error && <p className="err" role="alert">{error}</p>}
+      {/* The moment Pay is tapped: a clear full-screen "opening payment" screen, so it never feels stuck. */}
+      {busy && !locating && !dineIn && !payCash && !payWallet && shop.payment_mode === "cashfree" && (
+        <div className="pay-opening" role="status" aria-live="assertive">
+          <div className="pay-opening-box">
+            <div className="pay-opening-lock" aria-hidden="true">🔒</div>
+            <b>{t.dyn.openingPay}</b>
+            <span>{rupees(total)} · UPI</span>
+            <div className="pay-opening-bar" aria-hidden="true"><i /></div>
+          </div>
+        </div>
+      )}
       <div className="row">
         <button className="btn-soft" onClick={onClose} disabled={busy}>{t.addMore}</button>
         <button className="btn-ok" style={{ flex: 1, fontSize: 17, minHeight: 50 }} onClick={pay} disabled={busy || !lines.length}>

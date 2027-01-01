@@ -66,7 +66,9 @@ export default function CustomerMenu({ params }) {
   useEffect(() => { setSlot(daySlot()); const t = setInterval(() => setSlot(daySlot()), 5 * 60000); return () => clearInterval(t); }, []);
   useEffect(() => { try { const v = JSON.parse(localStorage.getItem(favKey(shopId)) || "[]"); if (Array.isArray(v)) setFavs(v.slice(0, 50)); } catch {} }, [shopId]);
   // Cart opened on an online-pay shop: load Cashfree's payment script now, so "Pay" opens it without waiting.
-  useEffect(() => { if (cartOpen && data?.shop?.payment_mode === "cashfree") preloadCashfree(); }, [cartOpen, data?.shop?.payment_mode]);
+  // From the first item added (not only when the cart opens), so everything is warm by the time they tap Pay.
+  const hasItems = Object.keys(cart).length > 0;
+  useEffect(() => { if ((cartOpen || hasItems) && data?.shop?.payment_mode === "cashfree") preloadCashfree(); }, [cartOpen, hasItems, data?.shop?.payment_mode]);
   const toggleFav = (item) => setFavs((cur) => {
     const next = cur.includes(item.id) ? cur.filter((x) => x !== item.id) : [item.id, ...cur].slice(0, 50);
     try { localStorage.setItem(favKey(shopId), JSON.stringify(next)); } catch {}
