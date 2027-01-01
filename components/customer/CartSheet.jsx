@@ -129,9 +129,16 @@ export default function CartSheet({ shop, table = null, remote = false, lines, t
     navigator.geolocation.getCurrentPosition(
       (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy || 0) }),
       () => resolve(null),
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 120000 },
     );
   });
+  // Speed: if the phone already allowed location for this site, find it while the customer looks at the cart,
+  // so "Pay" doesn't wait for GPS. (Never asks for permission before the Pay tap.)
+  const early = useRef(null);
+  useEffect(() => {
+    if (!shop.geoGuard || early.current || !navigator.permissions?.query) return;
+    navigator.permissions.query({ name: "geolocation" }).then((st) => { if (st.state === "granted" && !early.current) early.current = where(); }).catch(() => {});
+  }, [shop.geoGuard]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // One tap: "Pay ₹X" on the cart bar, or "Same as last time", pays straight away when nothing else is needed.
   const autoDone = useRef(false);
@@ -152,15 +159,19 @@ export default function CartSheet({ shop, table = null, remote = false, lines, t
       let loc;
       if (shop.geoGuard) {
         setLocating(true);
-        loc = await where();
+        loc = await (early.current || where());
+        early.current = null; // a fresh one next time
         setLocating(false);
         const outsideOk = canLater && (later || when === "way") && !payCash && !dineIn;
         if (!loc && !outsideOk) throw new Error(t.err.needLocation);
       }
       if (needsPhone || payWallet || ((rewardsOn || shop.waReady) && isMobile(phone))) try { localStorage.setItem("nk_phone", phone); } catch {}
-      // Ask for the "ready" alert now (part of the Pay tap), so it arrives even after they switch apps.
-      const pushSub = dineIn ? null : await getPushSub();
-      if (pushSub) try { localStorage.setItem("pt_alert_auto", "1"); } catch {}
+      // Ask for the "ready" alert now (part of the Pay tap), so it arrives even after they switch apps. But never
+      // make paying wait for it: if it isn't ready in under a second, the order goes without it and the token page
+      // turns the alert on by itself once the phone has allowed alerts.
+      const subP = dineIn ? Promise.resolve(null) : getPushSub();
+      subP.then((x) => { if (x) try { localStorage.setItem("pt_alert_auto", "1"); } catch {} }).catch(() => {});
+      const pushSub = await Promise.race([subP.catch(() => null), new Promise((r) => setTimeout(() => r(null), 900))]);
       const body = {
           shopId: shop.id,
           pay: dineIn ? "table" : payWallet ? "wallet" : payCash ? "cash" : "upi",

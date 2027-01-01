@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { inAppBrowser, chromeLink } from "@/lib/pushClient";
 
 const b64 = (s) => { const p = "=".repeat((4 - (s.length % 4)) % 4); const raw = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from([...raw].map((c) => c.charCodeAt(0))); };
@@ -16,6 +16,17 @@ export default function ReadyAlert({ orderId, code, t, alreadyOn = false }) {
     try { if (localStorage.getItem(key)) setState(localStorage.getItem(key)); } catch {}
   }, [key, alreadyOn]);
   const save = (v) => { setState(v); try { localStorage.setItem(key, v); } catch {} };
+  // Alerts were allowed on this phone before (at a Pay tap), but this order went without waiting for them:
+  // turn them on now by themselves, no tap and no question.
+  const auto = useRef(false);
+  useEffect(() => {
+    if (alreadyOn || auto.current) return;
+    try {
+      if (localStorage.getItem(key) || localStorage.getItem("pt_alert_auto") !== "1" || Notification.permission !== "granted") return;
+    } catch { return; }
+    auto.current = true;
+    turnOn();
+  }); // eslint-disable-line react-hooks/exhaustive-deps
 
   const turnOn = async () => {
     setState("busy");

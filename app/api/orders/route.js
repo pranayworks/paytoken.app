@@ -37,6 +37,9 @@ export async function POST(req) {
   if (!isUuid(shopId) || !lines) return fail("Invalid order", 400, "invalid");
 
   const db = supabaseAdmin();
+  // Speed: the menu is read at the same time as the shop (it only needs the shop id).
+  const menuP = selectCompat((c) => db.from("menu_items").select(c).eq("shop_id", shopId),
+    "id, name, category, price, available, counter_only, spice, stock", ["spice", "stock"]).catch(() => ({ data: null }));
   const { data: shop, error: shopError } = await selectCompat((c) => db.from("shops").select(c).eq("id", shopId).maybeSingle(),
     "id, name, owner_id, payment_mode, accepting_orders, opens_at, closes_at, closed_days, suspended, cf_vendor_id, cf_vendor_status, split_percent, allow_cash, features, table_count, geo_guard, geo_lat, geo_lng, geo_radius_m, loyalty_every, loyalty_cap, night_price, upi_paused, wallet_on, comeback_off, comeback_days, tips_on, points_on, points_per_100, points_redeem, points_value, points_days", ["points_on", "points_per_100", "points_redeem", "points_value", "points_days", "comeback_off", "comeback_days", "tips_on", "allow_cash", "features", "table_count", "geo_guard", "geo_lat", "geo_lng", "geo_radius_m", "loyalty_every", "loyalty_cap", "night_price", "upi_paused", "wallet_on"]);
   if (shopError) return fail("Could not load the shop", 500, "failed");
@@ -95,8 +98,7 @@ export async function POST(req) {
     }
   }
 
-  const { data: menu } = await selectCompat((c) => db.from("menu_items").select(c).eq("shop_id", shopId),
-    "id, name, category, price, available, counter_only, spice, stock", ["spice", "stock"]);
+  const { data: menu } = await menuP;
   // Something sold out while the customer was choosing: tell them, never silently drop it.
   const soldOut = [...new Set(lines.map((l) => (menu || []).find((m) => m.id === l.itemId)).filter((m) => m && !m.available))];
   if (soldOut.length) {
@@ -121,31 +123,40 @@ export async function POST(req) {
     return NextResponse.json({ error: m.stock > 0 ? `Only ${m.stock} ${m.name} left. Please change the quantity.` : `Sorry, ${m.name} just sold out.`, code: "lowStock", soldOut: short.filter((x) => x.stock === 0).map((x) => x.id) }, { status: 409 });
   }
   const client = clientHash(req);
+  // Speed: which Cashfree account takes the money, and the flood-guard count, are looked up now, side by side with
+  // the rewards below, instead of one after another. (.catch here only stops an early "unhandled" warning: the
+  // real error still comes out where they are awaited.)
+  const routeP = shop.payment_mode === "cashfree" && shop.upi_paused !== true ? payRoute(db, shop) : Promise.resolve(null);
+  routeP.catch(() => {});
+  const recentP = db.from("orders").select("id", { count: "exact", head: true })
+    .eq("client_hash", client).eq("status", "awaiting_payment").gte("created_at", new Date(Date.now() - 10 * 60 * 1000).toISOString());
   // Rewards: "every Nth order, one item free", counted by the customer's phone (stored only as a one-way code).
   // Not for table bills (paid together at the end).
   let reward = { discount: 0, key: null };
   const rewardPhone = typeof body?.phone === "string" ? body.phone : typeof body?.rewardPhone === "string" ? body.rewardPhone : "";
   const counterBill = !(tableNo && !pickupAt); // not table bills (paid together at the end)
   let pts = null;
+  const offersP = amount > 0 && counterBill
+    ? Promise.resolve(db.from("shop_offers").select("id, name, kind, value, min_bill, max_off, buy, get, item_ids, starts_at, ends_at, daily_from, daily_to, days, active, stack")
+      .eq("shop_id", shopId).eq("active", true).gte("ends_at", new Date().toISOString()).limit(100)).then((r) => (r.error ? [] : r.data || []), () => [])
+    : Promise.resolve([]);
   if (amount > 0 && counterBill) {
-    const l = await loyaltyFor(db, shop, rewardPhone).catch(() => null);
+    const [l, cb, p] = await Promise.all([ // side by side, not one after another
+      loyaltyFor(db, shop, rewardPhone).catch(() => null),
+      comebackFor(db, shop, rewardPhone).catch(() => null),
+      pointsFor(db, shop, rewardPhone).catch(() => null),
+    ]);
     if (l) reward = { discount: Math.min(amount, loyaltyReward(items, l.every, l.cap, l.count)), key: l.key };
     // Comeback offer (the bigger of the two, never both).
-    const cb = await comebackFor(db, shop, rewardPhone).catch(() => null);
     if (cb) reward = { discount: Math.max(reward.discount, Math.min(amount, cb.off)), key: reward.key || cb.key };
-    pts = await pointsFor(db, shop, rewardPhone).catch(() => null);
+    pts = p;
     if (pts) { reward.key = reward.key || pts.key; reward.pass = pointsPass(pts.key); }
   }
   // Offers & festivals (the shop's own): the best one that is on right now, worked out here, never trusted from the
   // phone. "Combine" offers add to the reward above; others replace it when they save more.
   let offerUsed = null, doublePoints = false;
   if (amount > 0 && counterBill) {
-    let offers = [];
-    try {
-      const r = await db.from("shop_offers").select("id, name, kind, value, min_bill, max_off, buy, get, item_ids, starts_at, ends_at, daily_from, daily_to, days, active, stack")
-        .eq("shop_id", shopId).eq("active", true).gte("ends_at", new Date().toISOString()).limit(100);
-      if (!r.error) offers = r.data || [];
-    } catch { /* no offers table yet (update 071) */ }
+    const offers = await offersP; // [] when there is no offers table yet (update 071)
     const best = bestOffer(offers || [], items);
     doublePoints = best.doublePoints;
     if (best.offer && best.off > 0) {
@@ -220,7 +231,7 @@ export async function POST(req) {
   // Which Cashfree account takes the money. If the shop's online payment is off, customers pay at the counter.
   // The owner switched to "cash only for now": no UPI, cash at the counter always allowed.
   const upiOff = shop.upi_paused === true;
-  const route = shop.payment_mode === "cashfree" && !upiOff ? await payRoute(db, shop) : null;
+  const route = await routeP;
   if (payCash && shop.allow_cash !== true && !route?.down && !upiOff) return fail("This shop doesn't take cash orders by QR. Please pay by UPI.", 400, "noCash");
   if (payCash) {
     // Stops fake cash orders: one phone can have at most 3 cash orders waiting for payment.
@@ -278,13 +289,7 @@ export async function POST(req) {
   if (mode === "cashfree" && !isMobile(body?.phone)) return fail("Please enter a valid 10-digit mobile number.", 400, "phone");
 
   // Flood guard: one device can't pile up more than 8 unpaid orders in 10 minutes.
-  const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();
-  const { count: recent } = await db
-    .from("orders")
-    .select("id", { count: "exact", head: true })
-    .eq("client_hash", client)
-    .eq("status", "awaiting_payment")
-    .gte("created_at", since);
+  const { count: recent } = await recentP;
   if ((recent || 0) >= 8) return fail("Too many unpaid orders from this phone. Please wait a few minutes.", 429, "tooMany");
 
   const { data: order, error } = await writeCompat((row) => db.from("orders").insert(row).select("id, access_code").single(),
