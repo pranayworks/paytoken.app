@@ -447,7 +447,7 @@ export default function CustomerMenu({ params }) {
                   <button type="button" className={`dyn-mic${voice.listening ? " on" : ""}`} onClick={voice.listening ? voice.stop : voice.start} aria-label={t.dyn.voice} aria-pressed={voice.listening}>🎤</button>
                 )}
               </div>
-              {voice.failed && !voice.listening && O("voice") && <p className="dyn-voice-no" role="status">{t.dyn.voiceNo}</p>}
+              {voice.failed && !voice.listening && O("voice") && <p className="dyn-voice-no" role="status">{voice.failed === "blocked" ? t.dyn.voiceBlocked : t.dyn.voiceNo}</p>}
               {(chips.length > 0 || shopFilters.length > 0 || (!filtersOn && hasDiet)) && (
                 <div className="dyn-chips" role="group" aria-label="Filters">
                   {!filtersOn && hasDiet && <>

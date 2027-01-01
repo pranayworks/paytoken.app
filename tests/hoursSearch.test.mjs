@@ -77,3 +77,12 @@ test("real orders at this hour beat the time-of-day guess", () => {
   assert.equal(s.basis, "history");
   assert.deepEqual(s.ids.slice(0, 2), ["sam", "jui"]);
 });
+
+test("spoken phrases find the item: filler words, numbers, and everyday names", () => {
+  assert.deepEqual(searchItems(menu, "one tea please").map((i) => i.id), ["tea"]);
+  assert.deepEqual(searchItems(menu, "i want 2 samosa").map((i) => i.id), ["sam"]);
+  assert.deepEqual(searchItems(menu, "chai").map((i) => i.id), ["tea"], "chai finds tea");
+  assert.deepEqual(searchItems(menu, "give me kaapi").map((i) => i.id), ["cof"], "kaapi finds coffee");
+  assert.equal(searchItems(menu, "please give me").length, 0, "only filler: nothing");
+  assert.equal(searchItems(menu, "pizza").length, 0);
+});
