@@ -47,7 +47,7 @@ export async function POST(req) {
   const menuP = selectCompat((c) => db.from("menu_items").select(c).eq("shop_id", shopId),
     "id, name, category, price, available, counter_only, spice, stock", ["spice", "stock"]).catch(() => ({ data: null }));
   const { data: shop, error: shopError } = await selectCompat((c) => db.from("shops").select(c).eq("id", shopId).maybeSingle(),
-    "id, name, owner_id, payment_mode, accepting_orders, opens_at, closes_at, closed_days, suspended, cf_vendor_id, cf_vendor_status, split_percent, allow_cash, features, table_count, geo_guard, geo_lat, geo_lng, geo_radius_m, loyalty_every, loyalty_cap, night_price, upi_paused, wallet_on, comeback_off, comeback_days, tips_on, points_on, points_per_100, points_redeem, points_value, points_days", ["points_on", "points_per_100", "points_redeem", "points_value", "points_days", "comeback_off", "comeback_days", "tips_on", "allow_cash", "features", "table_count", "geo_guard", "geo_lat", "geo_lng", "geo_radius_m", "loyalty_every", "loyalty_cap", "night_price", "upi_paused", "wallet_on"]);
+    "id, name, owner_id, payment_mode, accepting_orders, opens_at, closes_at, closed_days, suspended, cf_vendor_id, cf_vendor_status, split_percent, allow_cash, features, table_count, geo_guard, geo_lat, geo_lng, geo_radius_m, loyalty_every, loyalty_cap, night_price, upi_paused, wallet_on, comeback_off, comeback_days, tips_on, points_on, points_per_100, points_redeem, points_value, points_days, court_id", ["court_id", "points_on", "points_per_100", "points_redeem", "points_value", "points_days", "comeback_off", "comeback_days", "tips_on", "allow_cash", "features", "table_count", "geo_guard", "geo_lat", "geo_lng", "geo_radius_m", "loyalty_every", "loyalty_cap", "night_price", "upi_paused", "wallet_on"]);
   if (shopError) return fail("Could not load the shop", 500, "failed");
   if (!shop) return fail("Shop not found", 404, "invalid");
   if (shop.suspended) return fail("This shop is not taking QR orders right now. Please order at the counter.", 400, "paused");
@@ -307,7 +307,13 @@ export async function POST(req) {
   }
 
   const site = (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/+$/, "");
-  const returnUrl = `${site}/s/${shopId}/o/${order.id}?c=${order.access_code}`;
+  // Ordered from a food court (one cart, several shops): after paying, back to the court's pay screen, which
+  // shows this token and the next shop to pay. Only when this shop really is in that court.
+  let returnUrl = `${site}/s/${shopId}/o/${order.id}?c=${order.access_code}`;
+  if (typeof body?.court === "string" && /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(body.court) && shop.court_id) {
+    const { data: ct } = await db.from("food_courts").select("slug").eq("id", shop.court_id).maybeSingle();
+    if (ct?.slug === body.court) returnUrl = `${site}/c/${ct.slug}/pay`;
+  }
   try {
     if (mode === "cashfree") {
       const cf = await createCashfreeOrder({

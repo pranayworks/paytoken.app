@@ -269,16 +269,30 @@ export default function WalletSettings({ shop }) {
   );
 }
 
-// Live orders (owner/manager): wallet tools in one place, with money-back requests on top.
+// Live orders, at the TOP (owner/manager): only customers waiting right now (cash to take for the wallet,
+// money-back requests). Shows nothing when nobody waits. On a phone the Tools box is closed and at the
+// bottom, so waiting customers must never sit only in there.
+export function WalletWaiting({ shop }) {
+  const [d, setD] = useState(null);
+  const load = useCallback(() => api(shop.id, "GET").then(setD).catch(() => {}), [shop.id]);
+  useEffect(() => { load(); const iv = setInterval(load, 15000); return () => clearInterval(iv); }, [load]);
+  if (!d || (!(d.counter || []).length && !(d.refunds || []).length)) return null;
+  return (
+    <div className="card wallet-kot wallet-waiting">
+      <WalletCounterReqs shop={shop} reqs={d.counter} onDone={load} />
+      <WalletRefunds shop={shop} refunds={d.refunds} onDone={load} />
+    </div>
+  );
+}
+
+// Live orders (owner/manager): wallet tools in one place (waiting customers are also shown on top).
 export function WalletCounter({ shop }) {
   const [d, setD] = useState(null);
   const load = useCallback(() => api(shop.id, "GET").then(setD).catch(() => {}), [shop.id]);
   useEffect(() => { load(); const iv = setInterval(load, 15000); return () => clearInterval(iv); }, [load]); // new cash requests show up by themselves
   return (
     <>
-      {d && <WalletCounterReqs shop={shop} reqs={d.counter} onDone={load} />}
-      {d && <WalletRefunds shop={shop} refunds={d.refunds} onDone={load} />}
-      <div style={{ height: 10 }} />
+      {/* Waiting customers (cash for the wallet, money back) show at the top of Live orders: WalletWaiting. */}
       <WalletCash shop={shop} bonus={shop.wallet_bonus || 0} onDone={load} />
       <div style={{ height: 10 }} />
       <WalletFind shop={shop} />

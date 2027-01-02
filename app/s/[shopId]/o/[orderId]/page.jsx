@@ -157,11 +157,14 @@ function TokenView({ orderId }) {
       {o.token ? (
         <>
           <p style={{ fontSize: 18, fontWeight: 600, marginBottom: 0 }}>{t.yourToken}</p>
-          {fun ? (
-            <div className={`token-fun${o.status === "paid" && o.ready ? " ready" : ""}`}><span key={`${o.token}-${o.ready}`}>{o.token}</span></div>
-          ) : <div style={{ fontSize: 112, fontWeight: 800, lineHeight: 1, color: "var(--red)" }}>{o.token}</div>}
+          {/* A cancelled order's token is shown faded, and no longer says "show it at the counter". */}
+          <div style={o.status === "cancelled" ? { opacity: 0.35, filter: "grayscale(1)" } : undefined}>
+            {fun ? (
+              <div className={`token-fun${o.status === "paid" && o.ready ? " ready" : ""}`}><span key={`${o.token}-${o.ready}`}>{o.token}</span></div>
+            ) : <div style={{ fontSize: 112, fontWeight: 800, lineHeight: 1, color: "var(--red)" }}>{o.token}</div>}
+          </div>
           {o.addedTo && <p className="token-added">➕ {t.addedTo(o.token)}</p>}
-          <p style={{ margin: "6px 0 0" }}>{o.dineIn ? `${t.sentKitchen}. ${t.tableServe}` : o.table ? t.tableServe : t.showToken}</p>
+          {o.status !== "cancelled" && <p style={{ margin: "6px 0 0" }}>{o.dineIn ? `${t.sentKitchen}. ${t.tableServe}` : o.table ? t.tableServe : t.showToken}</p>}
           {(o.table || o.pickupAt) && (
             <div className="token-tags">
               {o.table && <span className="token-tag">🍽️ {t.table(o.table)}</span>}
@@ -202,7 +205,7 @@ function TokenView({ orderId }) {
       {o.games && o.token && o.status === "paid" && !o.ready && !o.table && (
         <button type="button" className="game-cta" onClick={() => setGameOpen(true)}>
           <span className="game-cta-icons" aria-hidden="true">🥟🫖</span>
-          <span><b>{t.games.title}</b><small>{t.games.gulp} · {t.games.pour}</small></span>
+          <span><b>{t.games.title}</b><small>{t.games.gulp} · {t.games.tower}</small></span>
           <span aria-hidden="true">▶</span>
         </button>
       )}

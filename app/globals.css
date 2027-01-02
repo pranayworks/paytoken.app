@@ -43,7 +43,7 @@ input, select { min-height: 44px; border: 1px solid var(--line); border-radius: 
 .tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
 .tabs a { flex: none; text-decoration: none; padding: 10px 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); font-weight: 600; }
 .tabs a[aria-current="page"] { background: var(--red); border-color: var(--red); color: #fff; }
-.sheet-backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / .5); display: flex; align-items: flex-end; justify-content: center; z-index: 20; animation: fade .15s ease-out; }
+.sheet-backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / .5); display: flex; align-items: flex-end; justify-content: center; z-index: 100; /* above the sticky search bar (20) and cart bar */ animation: fade .15s ease-out; }
 .sheet { background: var(--card); color: var(--ink); width: min(560px, 100%); max-height: 88vh; overflow: auto; border-radius: 22px 22px 0 0; padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); animation: rise .2s ease-out; outline: none; }
 @keyframes rise { from { transform: translateY(40px); opacity: .4; } }
 @keyframes fade { from { opacity: 0; } }
@@ -2173,3 +2173,75 @@ html.pt-dark .dyn-price.deal { color: #ff6b7a; }
 @keyframes payOpenIn { from { opacity: 0; } }
 @keyframes payOpenBar { 0% { transform: translateX(-100%); } 100% { transform: translateX(250%); } }
 @media (prefers-reduced-motion: reduce) { .pay-opening, .pay-opening-bar i { animation: none; } }
+
+/* The browser's own ✕ in search boxes: hidden, the menu has its own clear button */
+input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; appearance: none; display: none; }
+
+/* ---------- Food court / drive-in: one QR, many shops ---------- */
+.court { min-height: 100vh; background: var(--bg); color: var(--ink); }
+.court-wrap { max-width: 720px; margin: 0 auto; padding: 16px 16px 0; }
+.court-head h1 { margin: 0; font-size: 26px; line-height: 1.15; }
+.court-head p { margin: 4px 0 0; color: var(--mute); font-size: 14px; }
+.court-head-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.court-lang select { min-height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 0 8px; font: inherit; }
+.court-how { margin-top: 10px !important; padding: 10px 12px; border-radius: 12px; background: var(--soft); color: var(--ink) !important; font-size: 14px; line-height: 1.45; }
+.court-left { margin-top: 8px !important; font-weight: 700; color: var(--red) !important; }
+.court-sticky { position: sticky; top: 0; z-index: 20; background: var(--bg); padding: 10px 0 8px; margin-top: 8px; }
+.court-search { width: 100%; min-height: 46px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 0 14px; font: inherit; font-size: 16px; }
+.court-tabs { display: flex; gap: 8px; overflow-x: auto; padding-top: 8px; scrollbar-width: none; }
+.court-tabs button { flex: none; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; }
+.court-tabs button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.court-shop { margin-top: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); overflow: hidden; }
+.court-shop.is-closed { opacity: .6; }
+.court-shop-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.court-shop-head h2 { margin: 0; font-size: 18px; }
+.court-meta { font-size: 13px; color: var(--mute); }
+.court-pay { flex: none; font-size: 12px; font-weight: 700; padding: 4px 9px; border-radius: 999px; }
+.court-pay.upi { background: #dcfce7; color: #166534; }
+.court-pay.cash { background: #fef3c7; color: #92400e; }
+.court-items { list-style: none; margin: 0; padding: 0; }
+.court-item { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.court-item:last-child { border-bottom: 0; }
+.court-item img, .court-item-ph { flex: none; width: 52px; height: 52px; border-radius: 12px; object-fit: cover; background: var(--soft); display: grid; place-items: center; font-weight: 800; color: var(--mute); }
+.court-item-txt { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.court-item-txt strong { font-size: 15px; overflow-wrap: anywhere; }
+.court-item-txt span { font-size: 14px; color: var(--mute); }
+.court-add { flex: none; min-height: 40px; min-width: 76px; border-radius: 10px; border: 0; background: var(--red); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.court-qty { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.court-qty button { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-size: 20px; cursor: pointer; }
+.court-qty b { min-width: 18px; text-align: center; }
+.court-qty.small button { width: 34px; height: 34px; font-size: 18px; }
+.court-empty { padding: 14px; color: var(--mute); margin: 0; }
+.court-toast { position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 60; background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 999px; font-size: 14px; }
+.court-bar { position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 50; max-width: 696px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 10px 10px 16px; border-radius: 16px; background: var(--ink); color: var(--bg); box-shadow: 0 10px 30px rgba(0,0,0,.25); }
+.court-bar span { display: grid; }
+.court-bar small { opacity: .8; font-size: 12px; }
+.court-bar button { min-height: 46px; padding: 0 18px; border-radius: 12px; border: 0; background: var(--red); color: #fff; font: inherit; font-weight: 800; cursor: pointer; }
+.court-sheet { max-height: 88vh; overflow: auto; }
+.court-sheet-head { display: flex; justify-content: space-between; align-items: center; }
+.court-sheet-head h2 { margin: 0; }
+.court-sheet-head button { width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-size: 22px; cursor: pointer; }
+.court-group { margin-top: 12px; border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }
+.court-group.is-closed { opacity: .6; }
+.court-group-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.court-line { display: grid; grid-template-columns: 1fr auto 64px; align-items: center; gap: 8px; padding: 4px 0; font-size: 15px; }
+.court-amt { text-align: right; font-weight: 700; }
+.court-sub { border-top: 1px dashed var(--line); margin-top: 4px; padding-top: 8px; color: var(--mute); }
+.court-note { margin: 4px 0; font-size: 13px; color: var(--mute); }
+.court-phone { display: grid; gap: 6px; margin-top: 14px; font-size: 14px; font-weight: 600; }
+.court-phone input { min-height: 46px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 0 12px; font: inherit; font-size: 17px; }
+.court-place { width: 100%; margin-top: 14px; min-height: 52px; font-size: 16px; font-weight: 800; border: 0; border-radius: 14px; background: #138a4b; color: #fff; cursor: pointer; }
+.court-place:disabled { opacity: .6; cursor: default; }
+.court-run { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 12px; }
+.court-run-card { border: 2px solid var(--line); border-radius: 16px; padding: 14px; background: var(--card); }
+.court-run-card.is-paid { border-color: #22c55e; }
+.court-run-card.is-failed { border-color: #fca5a5; }
+.court-run-head { display: flex; justify-content: space-between; font-size: 17px; margin-bottom: 8px; }
+.court-token { display: flex; align-items: baseline; gap: 10px; }
+.court-token span { font-size: 14px; color: var(--mute); }
+.court-token b { font-size: 44px; line-height: 1; color: var(--red); }
+.court-cash { margin: 8px 0 0; padding: 8px 10px; border-radius: 10px; background: #fef3c7; color: #78350f; font-weight: 600; font-size: 14px; }
+.court-link { display: inline-block; margin-top: 8px; font-weight: 700; color: var(--red); }
+.court-paybtn { width: 100%; min-height: 50px; font-size: 16px; font-weight: 800; border: 0; border-radius: 14px; background: #138a4b; color: #fff; cursor: pointer; box-shadow: 0 6px 16px rgb(19 138 75 / .25); }
+.court-paybtn:disabled { opacity: .6; cursor: default; }
+.court-back { display: inline-block; margin: 18px 0 30px; font-weight: 700; color: var(--ink); }

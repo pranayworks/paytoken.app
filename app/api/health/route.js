@@ -95,6 +95,7 @@ export async function GET() {
     ["070 Reward points + Ready step", "shops", "points_on"],
     ["071 Offers & festivals", "shop_offers", "kind"],
     ["072 Team phone alerts", "team_push_subs", "endpoint"],
+    ["073 Food courts", "food_courts", "slug"],
   ];
   const missing = [];
   await Promise.all(UPDATES.map(async ([name, tbl, col]) => {
