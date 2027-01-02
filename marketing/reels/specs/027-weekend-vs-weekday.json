@@ -1,0 +1,18 @@
+{
+  "id": "027-weekend-vs-weekday",
+  "title": "Weekend vs weekday: pick any day in the report (this-or-that hook)",
+  "scenes": [
+    { "type": "hook", "emoji": "📅", "main": "Sunday ఎక్కువా?\nMonday ఎక్కువా?", "sub": "మీ shop sales, guess కాదు 👇",
+      "voice": "Shop అన్నా! Sunday ఎక్కువ అమ్ముతారా, Monday నా? Guess చేయొద్దు!" },
+    { "type": "phone", "screen": "report-phone.png", "main": "ఏ day అయినా select", "sub": "Money · Orders · vs last week", "sfx": "ding",
+      "voice": "Paytoken report లో ఏ day అయినా select చేసి, ఆ రోజు sales చూడండి." },
+    { "type": "phone", "screen": "insights-phone.png", "main": "ఆ రోజు ఏది\nఅమ్ముడైంది?", "sub": "What sold · Busiest hours",
+      "voice": "ఏ item ఎక్కువ అమ్ముడైంది, rush ఏ time లో, అన్నీ తెలుస్తాయి." },
+    { "type": "list", "bg": "cream", "main": "Weekend vs Weekday తెలిస్తే", "items": ["🥛 Rush day కి stock ఎక్కువ", "👨‍🍳 Rush day కి helper", "📉 Slow day కి తక్కువ stock"],
+      "voice": "Rush day కి stock ఎక్కువ, slow day కి తక్కువ. Simple!" },
+    { "type": "cta", "main": "Weekend rush ఉండే\nఅన్న కి send చేయండి 👇", "pill": "FREE demo", "sub": "Hyderabad shops కోసం",
+      "voice": "Weekend rush ఉండే shop అన్న కి ఈ video send చేయండి!" }
+  ],
+  "caption": "Sunday ఎక్కువా, Monday ఎక్కువా? 📅 Guess చేయొద్దు.\nPaytoken report లో ఏ day అయినా select చేయండి: money, orders, vs last week, top items, busiest hours.\n\nమీ shop లో ఏ day ఎక్కువ rush? Comment చేయండి 👇\nWeekend rush ఉండే అన్న కి share చేయండి 🙏\nFree demo కోసం WhatsApp: 80749 35169",
+  "hashtags": "#Paytoken #TeaStall #ChaiShop #Hyderabad #SmallBusiness #SalesReport #UPI #TeluguReels #Telangana #WeekendRush"
+}
